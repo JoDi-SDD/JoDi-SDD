@@ -1,0 +1,41 @@
+name: Kit request
+description: A tool or product built on the kit needs something its public surface doesn't expose yet (bin/jsdd --json, the shipped skills/, or the release files).
+labels: [kit-request]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One issue per need. Say what you need and why, not which release it should go in: grouping and versioning are the kit's call. See "Requests from dependents" in CONTRIBUTING.md.
+  - type: input
+    id: requested-by
+    attributes:
+      label: Requested by
+      description: The repository or product that needs this. Issues here are public, so describe the need without private details.
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need
+      description: The capability, in terms of the public surface. For example a command's `--json` output, a field in a schema, or a file attached to each release.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What it unblocks for you, and what you'd have to do without it. Link your decision or plan item.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: How we'll know it's done
+      description: Checks a reviewer can run against a release, for example a command and the output you expect.
+    validations:
+      required: true
+  - type: input
+    id: lands-with
+    attributes:
+      label: Must land with
+      description: Other kit requests this only works together with, if any (#n, #m).

@@ -23,6 +23,25 @@ Every PR merged into `main` is released by [the Release workflow](.github/workfl
 - Don't edit `version` by hand.
 - A change that asks something of projects set up before it (a file to move, a setting to choose) gets an upgrade notice: an id in `NOTICES` in `bin/jsdd` and a `notice_<id>` function that prints the notice only where it applies. The session-start hook shows each one once per clone. Also write the steps under `### Upgrading` in the changelog entry.
 
+## Requests from dependents
+
+Tools and products built on the kit use it only at a pinned release, through `bin/jsdd --json`, the shipped `skills/`, and the release files. When one needs something the kit doesn't expose, it opens a **Kit request** issue here. It never works around the kit or reads its internals.
+
+**Asking**
+
+- Open one issue per need, with the Kit request form. Describe the capability, why you need it, and the checks that show it's done.
+- Don't say which release it belongs in or how to batch it. Grouping, order, and versioning are the kit's call. If two needs only work together, link them under "Must land with".
+- Issues here are public. Describe the need without private code, plans, or product names.
+- Track the issue from your own plan by linking it. Keep the details in the issue, not a copy in your repository.
+- Once the issue is closed and the release that delivers it is published, bump your pin in a PR of your own that names that release.
+
+**Answering**
+
+- Triage each request: accept it, ask questions on the issue, or close it as not planned with the reason. A request that belongs in the asking repository is closed with a pointer there.
+- The kit decides grouping and order. A milestone can name the target version when several requests should ship together.
+- The PR that delivers a request says `Closes #n`, and its `## Unreleased` entry in `CHANGELOG.md` cites the issue. The release label follows [Releasing](#releasing). A change to a `--json` schema follows the versioning in [docs/machine-output.md](docs/machine-output.md).
+- Every merge to `main` is released, so a request is delivered in the release made from the PR that closes it.
+
 ## Layout
 
 | Path | What |

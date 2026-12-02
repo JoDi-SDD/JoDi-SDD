@@ -13,26 +13,55 @@ JSDD_VERSION="0.9.0"
 
 # The plugin this script ships in, and the project it works on: $SDD_ROOT, else
 # the git checkout of the current directory, else the current directory.
-PLUGIN_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+#
+# Every process this script starts costs about 15 ms in Git Bash on Windows
+# (against well under 1 ms on Linux and macOS), and the hooks run it on every tool call. So
+# the startup below and the helpers called in loops stay in bash: no $(...),
+# pipe, or external command where parameter expansion or a read loop does.
+_self=${0%/*}; [ "$_self" != "$0" ] || _self=.
+PLUGIN_DIR="$(cd "$_self/.." && pwd)"
+unset _self
 TEMPLATES="$PLUGIN_DIR/templates"
 STARTERS="$PLUGIN_DIR/starters"
-ROOT="${SDD_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
-SPECS_DIR="$ROOT/specs"
-STATUSES="draft approved planned in-progress done blocked dropped"
 
 # Claims: see "claims" below. Local mode keeps them in the git common dir, so
 # every worktree of this clone shares them. Remote mode (git config
 # jsdd.claims remote) keeps them as refs on a git remote, shared by every clone,
 # and reads them through a cache in the git common dir. $SDD_CLAIMS overrides
 # the config for one command (SDD_CLAIMS=local to work offline).
+# One git call finds the checkout and its common dir, from the folder it runs in
+# ($SDD_ROOT, else the current one); the last line is that folder.
+_nl=$'\n'; _cr=$'\r'; _tab=$'\t'
+_git=$(cd "${SDD_ROOT:-.}" 2>/dev/null && { git rev-parse --show-toplevel --git-common-dir 2>/dev/null || :; } && printf '%s' "$PWD") || _git=""
+_top=""; _common=""; _here=${_git##*"$_nl"}
+case $_git in *"$_nl"*"$_nl"*) _top=${_git%%"$_nl"*}; _common=${_git#*"$_nl"}; _common=${_common%%"$_nl"*} ;; esac
+ROOT="${SDD_ROOT:-${_top:-$PWD}}"
+SPECS_DIR="$ROOT/specs"
+STATUSES="draft approved planned in-progress done blocked dropped"
 GIT_COMMON=""
-if GIT_COMMON=$(cd "$ROOT" && git rev-parse --git-common-dir 2>/dev/null); then
-  GIT_COMMON="$(cd "$ROOT" && cd "$GIT_COMMON" && pwd)"
+if [ -n "$_common" ]; then
+  case $_common in /*|[A-Za-z]:*) ;; *) _common="$_here/$_common" ;; esac
+  GIT_COMMON="$(cd "$_common" && pwd)"
   LOCAL_CLAIMS="$GIT_COMMON/sdd-claims"
 else
-  GIT_COMMON=""; LOCAL_CLAIMS="$SPECS_DIR/.claims"
+  LOCAL_CLAIMS="$SPECS_DIR/.claims"
 fi
+unset _git _top _common _here
 gitcfg() { [ -z "$GIT_COMMON" ] || git -C "$ROOT" config --get "$1" 2>/dev/null || true; }
+# The jsdd.* git settings read at startup, from one git call: lowercase name,
+# then value (git config --get keeps the last of several values; so does this).
+GITCFG_JSDD=""
+[ -z "$GIT_COMMON" ] || GITCFG_JSDD=$(git -C "$ROOT" config --get-regexp '^jsdd\.' 2>/dev/null || :)
+# gitcfg_jsdd <lowercase name>: a jsdd.* setting from GITCFG_JSDD, into REPLY.
+gitcfg_jsdd() {
+  local rest="$GITCFG_JSDD$_nl" l
+  REPLY=""
+  while [ -n "$rest" ]; do
+    l=${rest%%"$_nl"*}; rest=${rest#*"$_nl"}
+    case $l in "$1 "*) REPLY=${l#"$1 "} ;; "$1") REPLY="" ;; esac
+  done
+  return 0
+}
 
 # Profiles: a named, built-in set of settings for an environment, picked with
 # $SDD_PROFILE (never in specs/jsdd.yml, so a clone that pulls is unchanged).
@@ -47,33 +76,75 @@ cloud  SDD_MODE=autopilot SDD_CLAIMS=remote JSDD_OUTPUT=json JSDD_UNATTENDED=1'
 PROFILE="${SDD_PROFILE:-local}"
 PROFILE_SET=" "   # the variables the profile filled in
 profile_row() { printf '%s\n' "$PROFILES" | awk -v p="$1" '$1 == p'; }
-if [ -z "$(profile_row "$PROFILE")" ]; then
+# table_find <table> <key>: the table's row whose first word is the key, into
+# ROW; fails when there is none. In bash, as the tables are read in loops.
+table_find() {
+  local rest="$1$_nl" l
+  ROW=""
+  while [ -n "$rest" ]; do
+    l=${rest%%"$_nl"*}; rest=${rest#*"$_nl"}
+    case $l in "$2"|"$2"[[:space:]]*) ROW=$l; return 0 ;; esac
+  done
+  return 1
+}
+# nth_word <text> <n>: its nth word (split on blanks, as awk does), into REPLY.
+nth_word() {
+  local t=$1 n=$2
+  REPLY=""
+  while :; do
+    t=${t#"${t%%[![:space:]]*}"}
+    [ -n "$t" ] || return 0
+    n=$((n - 1))
+    [ "$n" -gt 0 ] || { REPLY=${t%%[[:space:]]*}; return 0; }
+    case $t in *[[:space:]]*) t=${t#*[[:space:]]} ;; *) return 0 ;; esac
+  done
+}
+if ! table_find "$PROFILES" "$PROFILE"; then
   echo "unknown profile '$PROFILE' in SDD_PROFILE (profiles: $(printf '%s\n' "$PROFILES" | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $1 }'))" >&2
   exit 2
 fi
-for _kv in $(profile_row "$PROFILE" | cut -d' ' -f2- | tr -s ' ' '\n' | grep '=' || true); do
+set -f
+for _kv in ${ROW#"$PROFILE"}; do
+  case $_kv in *=*) ;; *) continue ;; esac
   _k=${_kv%%=*}
   eval "_cur=\${$_k:-}"
   # shellcheck disable=SC2154  # set by the eval above
   if [ -z "$_cur" ]; then eval "$_k=\${_kv#*=}"; PROFILE_SET="$PROFILE_SET$_k "; fi
 done
+set +f
 unset _kv _k _cur
 
 # jsdd_yml_top <key>: a top-level scalar in specs/jsdd.yml, read before the
-# config parser (the claims mode is needed by everything).
+# config parser (the claims mode is needed by everything), into REPLY. Without
+# its comment (a # after a space), and without the spaces and quotes around it.
 jsdd_yml_top() {
-  [ -f "$SPECS_DIR/jsdd.yml" ] || return 0
-  awk -v k="$1" '{ sub(/\r$/, ""); sub(/[ \t]+#.*$/, "") } index($0, k ":") == 1 { v = substr($0, length(k) + 2); gsub(/^[ \t"'\'']+|[ \t"'\'']+$/, "", v); print v; exit }' "$SPECS_DIR/jsdd.yml"
+  local f="$SPECS_DIR/jsdd.yml" line v
+  REPLY=""
+  [ -f "$f" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    case $line in "$1:"*) ;; *) continue ;; esac
+    line=${line%"$_cr"}
+    v=${line#"$1:"}
+    case $v in *[[:blank:]]\#*) v=${v%%[[:blank:]]\#*} ;; esac
+    while :; do case $v in [[:blank:]\"\']*) v=${v#?} ;; *) break ;; esac; done
+    while :; do case $v in *[[:blank:]\"\']) v=${v%?} ;; *) break ;; esac; done
+    REPLY=$v
+    return 0
+  done <"$f"
+  return 0
 }
-CLAIMS_MODE="${SDD_CLAIMS:-$(gitcfg jsdd.claims)}"; CLAIMS_MODE="${CLAIMS_MODE:-$(jsdd_yml_top claims)}"
+gitcfg_jsdd jsdd.claims; _gc=$REPLY
+_yc=""; [ -n "${SDD_CLAIMS:-}" ] || [ -n "$_gc" ] || { jsdd_yml_top claims; _yc=$REPLY; }
+CLAIMS_MODE="${SDD_CLAIMS:-$_gc}"; CLAIMS_MODE="${CLAIMS_MODE:-$_yc}"
 case $CLAIMS_MODE in remote) ;; *) CLAIMS_MODE=local ;; esac
 if [ -n "${SDD_CLAIMS:-}" ]; then
   CLAIMS_SOURCE=SDD_CLAIMS; case $PROFILE_SET in *" SDD_CLAIMS "*) CLAIMS_SOURCE="profile $PROFILE" ;; esac
-elif [ -n "$(gitcfg jsdd.claims)" ]; then CLAIMS_SOURCE="git config jsdd.claims"
-elif [ -n "$(jsdd_yml_top claims)" ]; then CLAIMS_SOURCE="specs/jsdd.yml"
+elif [ -n "$_gc" ]; then CLAIMS_SOURCE="git config jsdd.claims"
+elif [ -n "$_yc" ]; then CLAIMS_SOURCE="specs/jsdd.yml"
 else CLAIMS_SOURCE="built-in default"
 fi
-CLAIMS_REMOTE="$(gitcfg jsdd.claimsRemote)"; CLAIMS_REMOTE="${CLAIMS_REMOTE:-origin}"
+unset _gc _yc
+gitcfg_jsdd jsdd.claimsremote; CLAIMS_REMOTE="${REPLY:-origin}"
 MAIN_BRANCH="${SDD_MAIN_BRANCH:-main}"
 CLAIMS="$LOCAL_CLAIMS"
 [ "$CLAIMS_MODE" != remote ] || [ -z "$GIT_COMMON" ] || CLAIMS="$GIT_COMMON/sdd-claims-remote"
@@ -92,33 +163,41 @@ REMOTE_TIMEOUT="${SDD_CLAIMS_TIMEOUT:-15}"  # seconds before a fetch or push is 
 # docs/<name>; kit_path maps such a name to the project's path.
 KIT_DOCS="intent.md requirements.md decisions.md capabilities legacy"
 # docs_dir_norm <dir>: the folder without a leading ./ or trailing slashes.
-docs_dir_norm() { printf '%s' "$1" | sed -e 's|^\(\./\)*||' -e 's|/*$||'; }
-# docs_dir_problem <dir>: why the folder cannot hold the kit's documents; nothing when it can.
-docs_dir_problem() {
-  local d; d=$(docs_dir_norm "$1")
+# norm_docs_dir <dir>: the same, into REPLY.
+norm_docs_dir() {
+  REPLY=$1
+  while :; do case $REPLY in ./*) REPLY=${REPLY#./} ;; *) break ;; esac; done
+  while :; do case $REPLY in */) REPLY=${REPLY%/} ;; *) break ;; esac; done
+}
+docs_dir_norm() { norm_docs_dir "$1"; printf '%s' "$REPLY"; }
+# check_docs_dir <dir>: why the folder cannot hold the kit's documents, into
+# REPLY; empty when it can. docs_dir_problem prints it.
+check_docs_dir() {
+  local d; norm_docs_dir "$1"; d=$REPLY
   case $d in
-    "") echo "is empty" ;;
-    /*|[A-Za-z]:*) echo "must be relative to the repository root" ;;
-    *[!A-Za-z0-9._/-]*) echo "may only use letters, digits, '.', '_', '-', and '/'" ;;
-    .|*//*|*/.|*/./*) echo "must name a folder below the repository root" ;;
-    ..|../*|*/..|*/../*) echo "must stay inside the repository (no '..')" ;;
-    specs|specs/*) echo "cannot be inside specs/" ;;
-    *) [ ! -e "$ROOT/$d" ] || [ -d "$ROOT/$d" ] || echo "is a file, not a folder" ;;
+    "") REPLY="is empty" ;;
+    /*|[A-Za-z]:*) REPLY="must be relative to the repository root" ;;
+    *[!A-Za-z0-9._/-]*) REPLY="may only use letters, digits, '.', '_', '-', and '/'" ;;
+    .|*//*|*/.|*/./*) REPLY="must name a folder below the repository root" ;;
+    ..|../*|*/..|*/../*) REPLY="must stay inside the repository (no '..')" ;;
+    specs|specs/*) REPLY="cannot be inside specs/" ;;
+    *) REPLY=""; [ ! -e "$ROOT/$d" ] || [ -d "$ROOT/$d" ] || REPLY="is a file, not a folder" ;;
   esac
 }
+docs_dir_problem() { check_docs_dir "$1"; [ -z "$REPLY" ] || echo "$REPLY"; }
 # set_docs_dir <dir>: point DOCS_REL and the paths built from it at the folder.
 set_docs_dir() {
-  DOCS_REL=$(docs_dir_norm "$1")
+  norm_docs_dir "$1"; DOCS_REL=$REPLY
   DOCS_DIR="$ROOT/$DOCS_REL"
   REQUIREMENTS="${SDD_REQUIREMENTS:-$DOCS_DIR/requirements.md}"
   CAP_DIR="$DOCS_DIR/capabilities"
   DECISIONS="$DOCS_DIR/decisions.md"
 }
 if [ -n "${SDD_DOCS_DIR:-}" ]; then DOCS_SOURCE=SDD_DOCS_DIR; _d=$SDD_DOCS_DIR
-elif _d=$(jsdd_yml_top docs_dir) && [ -n "$_d" ]; then DOCS_SOURCE="specs/jsdd.yml docs_dir"
+elif jsdd_yml_top docs_dir && [ -n "$REPLY" ]; then DOCS_SOURCE="specs/jsdd.yml docs_dir"; _d=$REPLY
 else DOCS_SOURCE="built-in default"; _d=docs
 fi
-_p=$(docs_dir_problem "$_d")
+check_docs_dir "$_d"; _p=$REPLY
 if [ -n "$_p" ]; then
   echo "the docs folder '$_d' (from $DOCS_SOURCE) $_p" >&2
   exit 2
@@ -273,20 +352,20 @@ next_id() {
   local max=0 n d
   for d in "$SPECS_DIR"/[0-9][0-9][0-9]-*/; do
     [ -d "$d" ] || continue
-    n=$(basename "$d" | cut -c1-3)
+    d=${d%/}; d=${d##*/}; n=${d%"${d#???}"}
     n=$((10#$n))
     [ "$n" -gt "$max" ] && max=$n
   done
   # Specs already on the remote's main branch, which this branch may not have yet.
   for d in $( [ -z "$GIT_COMMON" ] || git -C "$ROOT" ls-tree --name-only "refs/remotes/$CLAIMS_REMOTE/$MAIN_BRANCH" -- specs/ 2>/dev/null || true); do
-    d=$(basename "$d"); case $d in [0-9][0-9][0-9]-*) ;; *) continue ;; esac
-    n=$(printf '%s' "$d" | cut -c1-3); n=$((10#$n))
+    d=${d%/}; d=${d##*/}; case $d in [0-9][0-9][0-9]-*) ;; *) continue ;; esac
+    n=${d%"${d#???}"}; n=$((10#$n))
     [ "$n" -gt "$max" ] && max=$n
   done
   # IDs reserved by other sessions, worktrees, or clones that are not visible here yet.
   for d in "$CLAIMS"/id-[0-9][0-9][0-9]/; do
     [ -d "$d" ] || continue
-    n=$(basename "$d" | cut -c4-6)
+    d=${d%/}; d=${d##*/}; d=${d#id-}; n=${d%"${d#???}"}
     n=$((10#$n))
     [ "$n" -gt "$max" ] && max=$n
   done
@@ -373,24 +452,76 @@ count() {
 # records: one tab-separated line per spec:
 # id, type, status, phase, depends_on, done, total, open questions, title, dir,
 # spec claim ("-" if none), task note ("-" if none), parked ("<gate>: <reason>", or "-")
+# spec_facts <spec.md> <progress file> [plan.md]: what records needs from a
+# spec's files, read by one awk, as shell assignments of f_id, f_type,
+# f_status, f_phase, f_deps, f_title, f_parked (as fm reads them; f_deps without
+# brackets, quotes, or spaces, f_parked with tabs as spaces), and f_done,
+# f_total, f_open (as count counts them: the spec and plan through one
+# uncomment, the progress file through another).
+spec_facts() {
+  local plan=/dev/null
+  [ $# -lt 3 ] || plan=$3
+  DONE_RE='^[[:space:]]*- \[[xX]\]' TOTAL_RE='^[[:space:]]*- \[[ xX]\]' awk '
+    function unq(v,   out, j, c) {
+      gsub(/^[ \t]+|[ \t]+$/, "", v)
+      if (length(v) >= 2 && v ~ /^".*"$/) {
+        v = substr(v, 2, length(v) - 2); out = ""
+        for (j = 1; j <= length(v); j++) {
+          c = substr(v, j, 1)
+          if (c == "\\" && j < length(v)) { j++; c = substr(v, j, 1) }
+          out = out c
+        }
+        return out
+      }
+      gsub(/^"|"$/, "", v); return v
+    }
+    function sq(v) { gsub(/\047/, "\047\\\047\047", v); return "\047" v "\047" }
+    { sub(/\r$/, "") }
+    role != cur { cur = role; if (role == "progress") incomment = 0 }
+    role == "spec" && FNR == 1 { infm = ($0 == "---") }
+    role == "spec" && FNR > 1 && infm {
+      if ($0 == "---") infm = 0
+      else {
+        i = index($0, ":")
+        if (i) { k = substr($0, 1, i - 1); if (!(k in fmv)) fmv[k] = unq(substr($0, i + 1)) }
+      }
+    }
+    {
+      line = $0
+      if (incomment) { if (index(line, "-->")) { line = substr(line, index(line, "-->") + 3); incomment = 0 } else next }
+      while (index(line, "<!--")) {
+        pre = substr(line, 1, index(line, "<!--") - 1); rest = substr(line, index(line, "<!--") + 4)
+        if (index(rest, "-->")) line = pre substr(rest, index(rest, "-->") + 3)
+        else { line = pre; incomment = 1 }
+      }
+      if (role == "progress") { if (line ~ ENVIRON["DONE_RE"]) done++; if (line ~ ENVIRON["TOTAL_RE"]) total++ }
+      else if (index(line, "[NEEDS CLARIFICATION")) open++
+    }
+    END {
+      deps = fmv["depends_on"]; gsub(/[][ "\047]/, "", deps)
+      parked = fmv["parked"]; gsub(/\t/, " ", parked)
+      printf "f_id=%s f_type=%s f_status=%s f_phase=%s f_deps=%s f_title=%s f_parked=%s f_done=%d f_total=%d f_open=%d\n",
+        sq(fmv["id"]), sq(fmv["type"]), sq(fmv["status"]), sq(fmv["phase"]), sq(deps), sq(fmv["title"]), sq(parked), done, total, open
+    }' role=spec "$1" role=plan "$plan" role=progress "$2"
+}
+
 records() {
-  local d spec id type status phase deps title progress done total open num sclaim tnote parked
+  local d b spec id type status phase deps title progress done total open num sclaim tnote parked
+  local f_id f_type f_status f_phase f_deps f_title f_parked f_done f_total f_open
   for d in "$SPECS_DIR"/[0-9][0-9][0-9]-*/; do
     [ -d "$d" ] || continue
-    d=${d%/}
+    d=${d%/}; b=${d##*/}
     spec="$d/spec.md"
-    [ -f "$spec" ] || { echo "warning: $(basename "$d") has no spec.md" >&2; continue; }
-    id=$(fm "$spec" id); type=$(fm "$spec" type); status=$(fm "$spec" status)
-    phase=$(fm "$spec" phase); deps=$(fm "$spec" depends_on); title=$(fm "$spec" title)
-    case " $STATUSES " in *" $status "*) ;; *) echo "warning: $id has unknown status '$status'" >&2 ;; esac
+    [ -f "$spec" ] || { echo "warning: $b has no spec.md" >&2; continue; }
     # Progress comes from tasks.md; a spike tracks the checkboxes in its spec.
     progress="$spec"; [ -f "$d/tasks.md" ] && progress="$d/tasks.md"
-    done=$(count '^[[:space:]]*- \[[xX]\]' "$progress")
-    total=$(count '^[[:space:]]*- \[[ xX]\]' "$progress")
-    # shellcheck disable=SC2046  # the plan path is an optional extra argument, empty when there is no plan
-    open=$(count '\[NEEDS CLARIFICATION' "$spec" $( [ -f "$d/plan.md" ] && echo "$d/plan.md" ))
-    deps=$(printf '%s' "$deps" | tr -d "[] \"'")
-    num=$(basename "$d" | cut -c1-3); sclaim=-; tnote=-
+    if [ -f "$d/plan.md" ]; then eval "$(spec_facts "$spec" "$progress" "$d/plan.md")"
+    else eval "$(spec_facts "$spec" "$progress")"
+    fi
+    id=$f_id; type=$f_type; status=$f_status; phase=$f_phase; deps=$f_deps; title=$f_title
+    done=$f_done; total=$f_total; open=$f_open
+    case " $STATUSES " in *" $status "*) ;; *) echo "warning: $id has unknown status '$status'" >&2 ;; esac
+    num=${b%"${b#???}"}; sclaim=-; tnote=-
     [ -d "$CLAIMS/$num" ] && sclaim=$(claim_desc "$num")
     case $status in planned|in-progress) [ -f "$d/tasks.md" ] && tnote=$(task_note "$num" "$d/tasks.md") ;; esac
     # A verification the user declined blocks the spec until /jsdd:plan resumes it.
@@ -399,9 +530,9 @@ records() {
     # An approved spec change sends the spec back to draft for /jsdd:specify, then /jsdd:plan.
     if [ "$status" = draft ] && [ -f "$d/verify-report.md" ] &&
       uncomment "$d/verify-report.md" | grep -q '^\*\*Decision:\*\* approved'; then tnote="verify spec change"; fi
-    parked=$(fm "$spec" parked | tr '\t' ' ')
+    parked=$f_parked
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-      "$id" "${type:--}" "${status:--}" "${phase:--}" "${deps:--}" "$done" "$total" "$open" "$title" "$(basename "$d")" \
+      "$id" "${type:--}" "${status:--}" "${phase:--}" "${deps:--}" "$done" "$total" "$open" "$title" "$b" \
       "$sclaim" "${tnote:--}" "${parked:--}"
   done
 }
@@ -430,7 +561,14 @@ remote_mode() { [ "$CLAIMS_MODE" = remote ]; }
 CLAIMS_STAMP="$GIT_COMMON/sdd-claims-remote.fetched"   # "<epoch> <HH:MM> ok|offline"
 
 # claim_get <claim> <key>
-claim_get() { sed -n "s/^$2=//p" "$CLAIMS/$1/owner" 2>/dev/null | head -1; }
+claim_get() {
+  local l f="$CLAIMS/$1/owner"
+  [ -f "$f" ] || return 0
+  while IFS= read -r l || [ -n "$l" ]; do
+    case $l in "$2="*) printf '%s\n' "${l#"$2="}"; return 0 ;; esac
+  done <"$f"
+  return 0
+}
 
 # with_timeout <command...>: run it, killed after $REMOTE_TIMEOUT seconds (bash
 # 3.2 has no timeout). The watcher's output goes to /dev/null so a leftover
@@ -1515,7 +1653,7 @@ pr.open                  ask|auto|park  ask  auto  auto  Push the run branch and
 BUDGETS='attempts_per_task  1  10  3  Tries at one task, or at fixing one failing check, before it parks
 wall_time_hours    1  24  4  Hours a run (or an autonomous loop) may take before it stops and says where it is
 specs_per_run      1  20  3  Specs an autonomous loop takes before it stops'
-budget_row() { printf '%s\n' "$BUDGETS" | awk -v b="$1" '$1 == b'; }
+budget_row() { ! table_find "$BUDGETS" "$1" || printf '%s\n' "$ROW"; }
 
 # Presets of the autonomous mode: preset, then its product class (how far the
 # sdd-product agent's answers may be acted on) and the gates it changes from the
@@ -1537,13 +1675,23 @@ SCOPE_KEYS='product         How far the sdd-product agent may decide: park, cite
 phases          PLAN.md phases a loop takes specs from (default: every phase)
 types           Spec types a loop takes: feature, baseline, spike (default: [feature])
 exclude_groups  Requirement groups a loop never touches, like [FR-BILLING]'
-scope_row() { printf '%s\n' "$SCOPE_KEYS" | awk -v k="$1" '$1 == k'; }
+scope_row() { ! table_find "$SCOPE_KEYS" "$1" || printf '%s\n' "$ROW"; }
 
 mode_names() { printf '%s\n' "$MODE_TABLE" | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $1 }'; }
 # mode_field <mode> <2|3>: needs-consent or available; empty for an unknown mode.
-mode_field() { printf '%s\n' "$MODE_TABLE" | awk -v m="$1" -v f="$2" '$1 == m { print $f }'; }
-mode_index() { printf '%s\n' "$MODE_TABLE" | awk -v m="$1" '$1 == m { print NR }'; }
-gate_row() { printf '%s\n' "$GATES" | awk -v g="$1" '$1 == g'; }
+mode_field() { ! table_find "$MODE_TABLE" "$1" || { nth_word "$ROW" "$2"; printf '%s\n' "$REPLY"; }; }
+# mode_at <mode>: its row number in MODE_TABLE, into REPLY; empty for an unknown mode.
+mode_at() {
+  local rest="$MODE_TABLE$_nl" l n=0
+  REPLY=""
+  while [ -n "$rest" ]; do
+    l=${rest%%"$_nl"*}; rest=${rest#*"$_nl"}; n=$((n + 1))
+    case $l in "$1"|"$1"[[:space:]]*) REPLY=$n; return 0 ;; esac
+  done
+  return 0
+}
+mode_index() { mode_at "$1"; [ -z "$REPLY" ] || echo "$REPLY"; }
+gate_row() { ! table_find "$GATES" "$1" || printf '%s\n' "$ROW"; }
 gate_names() { printf '%s\n' "$GATES" | awk '{ print $1 }'; }
 
 # config_lines: specs/jsdd.yml parsed, one tab-separated line per entry:
@@ -1580,16 +1728,56 @@ config_lines() {
 # load_config: parse specs/jsdd.yml once per run into CONFIG.
 load_config() { [ -n "${CONFIG_LOADED:-}" ] || { CONFIG=$(config_lines); CONFIG_LOADED=1; }; }
 # config_get <section or -> <key>
-config_get() { printf '%s\n' "$CONFIG" | awk -F '\t' -v s="$1" -v k="$2" '$1 == "K" && $3 == s && $4 == k { print $5; exit }'; }
+config_get() { config_lookup "$1" "$2"; [ -z "$REPLY" ] || printf '%s\n' "$REPLY"; }
+# config_lookup <section> <key>: the same, into REPLY. CONFIG's K lines are
+# K, line, section, key, value, separated by tabs.
+config_lookup() {
+  local rest="$CONFIG$_nl" l
+  REPLY=""
+  while [ -n "$rest" ]; do
+    l=${rest%%"$_nl"*}; rest=${rest#*"$_nl"}
+    case $l in "K$_tab"*"$_tab$1$_tab$2$_tab"*) ;; *) continue ;; esac
+    l=${l#K"$_tab"}; l=${l#*"$_tab"}
+    [ "${l%%"$_tab"*}" = "$1" ] || continue
+    l=${l#*"$_tab"}
+    [ "${l%%"$_tab"*}" = "$2" ] || continue
+    l=${l#*"$_tab"}
+    REPLY=${l%%"$_tab"*}
+    return 0
+  done
+  return 0
+}
 # list_items <[a, b]>: one item per line; fails unless the value is an inline list.
 list_items() {
-  case $1 in \[*\]) ;; *) return 1 ;; esac
-  printf '%s' "$1" | sed 's/^\[//; s/\]$//' | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | sed '/^$/d'
+  is_list "$1" || return 1
+  local s=${1#\[} it
+  s="${s%\]},"
+  while [ -n "$s" ]; do
+    it=${s%%,*}; s=${s#*,}
+    it=${it#"${it%%[![:space:]]*}"}; it=${it%"${it##*[![:space:]]}"}
+    [ -z "$it" ] || printf '%s\n' "$it"
+  done
+  return 0
+}
+# is_list <value>: the value is an inline list, [a, b].
+is_list() { case $1 in \[*\]) return 0 ;; esac; return 1; }
+# list_has <item> <[a, b]>: the inline list has the item (an exact match).
+list_has() {
+  is_list "$2" || return 1
+  local s=${2#\[} it
+  s="${s%\]},"
+  while [ -n "$s" ]; do
+    it=${s%%,*}; s=${s#*,}
+    it=${it#"${it%%[![:space:]]*}"}; it=${it%"${it##*[![:space:]]}"}
+    [ -z "$it" ] || [ "$it" != "$1" ] || return 0
+  done
+  return 1
 }
 # mode_allowed <mode>: manual always; any other mode only when modes: lists it.
 mode_allowed() {
   [ "$1" = manual ] && return 0
-  list_items "$(config_get - modes)" 2>/dev/null | grep -qx "$1"
+  config_lookup - modes
+  list_has "$1" "$REPLY"
 }
 
 # config_errors: one line per problem in specs/jsdd.yml; nothing when it is
@@ -1614,7 +1802,7 @@ config_errors() {
           case $k in
             version) version=$v; [ "$v" = 1 ] || echo "$f:$n: version must be 1" ;;
             modes)
-              if ! list_items "$v" >/dev/null; then echo "$f:$n: modes must be a list, like [manual, autonomous]"
+              if ! is_list "$v"; then echo "$f:$n: modes must be a list, like [manual, autonomous]"
               else
                 for m in $(list_items "$v"); do
                   [ -n "$(mode_field "$m" 2)" ] || echo "$f:$n: unknown mode '$m' (modes: $(mode_names))"
@@ -1635,7 +1823,7 @@ config_errors() {
               || echo "$f:$n: autonomous.preset: '$v' is not one of $(preset_names)"
           elif [ "$k" = product ]; then
             case " $PRODUCT_CLASSES " in *" $v "*) ;; *) echo "$f:$n: autonomous.product: '$v' is not one of $(printf '%s' "$PRODUCT_CLASSES" | sed 's/ /, /g')" ;; esac
-          elif ! list_items "$v" >/dev/null; then echo "$f:$n: autonomous.$k must be a list, like [$(case $k in phases) echo 1 ;; types) echo feature ;; *) echo FR-BILLING ;; esac)]"
+          elif ! is_list "$v"; then echo "$f:$n: autonomous.$k must be a list, like [$(case $k in phases) echo 1 ;; types) echo feature ;; *) echo FR-BILLING ;; esac)]"
           else
             for m in $(list_items "$v"); do
               case $k in
@@ -1697,7 +1885,9 @@ gate_policy() {
   [ "$2" = manual ] && { echo ask; return; }
   v=$(config_get "$2" "$1")
   [ -n "$v" ] || [ "$2" != autonomous ] || v=$(preset_gate "$(autonomous_preset)" "$1")
-  if [ -n "$v" ]; then echo "$v"; else gate_row "$1" | awk -v c="$(( $(mode_index "$2") + 2 ))" '{ print $c }'; fi
+  if [ -n "$v" ]; then echo "$v"
+  elif table_find "$GATES" "$1"; then mode_at "$2"; nth_word "$ROW" $(( ${REPLY:-0} + 2 )); echo "$REPLY"
+  fi
 }
 
 # autonomous_preset: the project's preset; cautious when none is set.
@@ -1856,7 +2046,9 @@ cmd_gate() {
 budget_value() {
   local v=""
   [ -n "$CONFIG_ERRORS" ] || v=$(config_get "$MODE" "$1")
-  if [ -n "$v" ]; then echo "$v"; else budget_row "$1" | awk '{ print $4 }'; fi
+  if [ -n "$v" ]; then echo "$v"
+  elif table_find "$BUDGETS" "$1"; then nth_word "$ROW" 4; echo "$REPLY"
+  fi
 }
 
 # scope_value <key>: the autonomous section's list, or its default.
@@ -2229,7 +2421,7 @@ cmd_run() {
 # and what another session holds.
 
 # in_list <item> <[a, b]>: the item is in the inline list.
-in_list() { list_items "$2" 2>/dev/null | grep -qx "$1"; }
+in_list() { list_has "$1" "$2"; }
 
 # open_run_branch <ID>: a run branch of the spec (autonomous/<ID>-* or
 # autopilot/<ID>-*, local or on a remote) that HEAD does not contain yet. A
@@ -2267,7 +2459,7 @@ queue_rows() {
       }
     }' | while IFS="$(printf '\t')" read -r id type st phase deps _ _ open _ dir _ tnote parked waiting; do
     num=${dir%%-*}; why=""; code=""
-    refs=$(fm "$SPECS_DIR/$dir/spec.md" refs | tr -d "[]\"'" | tr ',' ' ')
+    refs=$(fm "$SPECS_DIR/$dir/spec.md" refs); refs=${refs//[][\"\']/}; refs=${refs//,/ }
     if [ "$st" = blocked ]; then why="blocked: a person resumes it (/jsdd:plan $id)"; code=blocked
     elif [ "$parked" != - ]; then why="parked at $parked"; code=parked
     elif [ "$tnote" = "verify spec change" ]; then why="a spec change from verify waits for a person (/jsdd:specify $id)"; code=spec_change_waiting
@@ -3619,15 +3811,16 @@ cmd_template() {
 }
 
 # json_schema <command> <sub> <arg>: the schema of a command's JSON output, or
-# nothing when it has none. Only these follow $JSDD_OUTPUT=json; the commands
+# nothing when it has none, into SCHEMA. Only these follow $JSDD_OUTPUT=json; the commands
 # skills, hooks, and GitHub read as text (pr, gate, budget, run next,
 # stop-check, charter get) never print JSON.
 json_schema() {
+  SCHEMA=""
   case $1 in
-    next|status|mode|profile|paths|version) echo "jsdd.$1/1" ;;
-    charter) [ -n "$2" ] || echo "jsdd.charter/1" ;;
-    auto) case $2 in queue|dry-run|doctor) echo "jsdd.$2/1" ;; run) echo "jsdd.auto-run/1" ;; esac ;;
-    run) case $2 in status) echo "jsdd.run-status/1" ;; result) echo "jsdd.run-result/1" ;; esac ;;
+    next|status|mode|profile|paths|version) SCHEMA="jsdd.$1/1" ;;
+    charter) [ -n "$2" ] || SCHEMA="jsdd.charter/1" ;;
+    auto) case $2 in queue|dry-run|doctor) SCHEMA="jsdd.$2/1" ;; run) SCHEMA="jsdd.auto-run/1" ;; esac ;;
+    run) case $2 in status) SCHEMA="jsdd.run-status/1" ;; result) SCHEMA="jsdd.run-result/1" ;; esac ;;
   esac
   return 0
 }
@@ -3689,7 +3882,7 @@ for _a do
   set -- "$@" "$_a"
 done
 unset _a _dd
-SCHEMA=$(json_schema "${1:-}" "${2:-}" "${3:-}")
+json_schema "${1:-}" "${2:-}" "${3:-}"
 if [ -n "$JSON_FLAG" ] && [ -z "$SCHEMA" ]; then
   echo "jsdd ${1:-}${2:+ $2} has no JSON output (the commands that do: docs/machine-output.md)" >&2; exit 2
 fi

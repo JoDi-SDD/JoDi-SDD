@@ -12,7 +12,7 @@ want=$(jq -r .version "$KIT/.claude-plugin/plugin.json" | tr -d '\r')
 
 step "bundle.sh writes the core folders, and only them, at the top level"
 (cd "$KIT" && .github/scripts/bundle.sh "$ref" "$TMP/core.tar.gz")
-tops=$(tar -tzf "$TMP/core.tar.gz" | cut -d/ -f1 | sort -u | paste -sd ' ' -)
+tops=$(tar -tzf "$TMP/core.tar.gz" | cut -d/ -f1 | LC_ALL=C sort -u | paste -sd ' ' -)
 [ "$tops" = "LICENSE bin skills starters templates" ] || fail "the tarball's top level is: $tops"
 [ "$(tar -tzf "$TMP/core.tar.gz" | grep '^bin/.' | paste -sd ' ' -)" = bin/jsdd ] || fail "bin/ holds more than jsdd"
 (cd "$KIT" && .github/scripts/bundle.sh "$ref" "$TMP/again.tar.gz")

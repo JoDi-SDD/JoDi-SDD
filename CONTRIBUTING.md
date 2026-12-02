@@ -66,5 +66,6 @@ Tools and products built on the kit use it only at a pinned release, through `bi
 ## Conventions
 
 - `bin/jsdd` stays portable: bash 3.2 (stock macOS) and POSIX awk, no GNU-only flags. jq only where the README's Requirements say, and no Python. A new tool, or a command that starts needing one, updates that table.
+- Every process costs about 15 ms in Git Bash, and the hooks run `jsdd` on every tool call. In `bin/jsdd`'s startup and in helpers called in loops, use parameter expansion and `read` loops rather than `$(...)`, pipes, and external commands; return values in `REPLY` where a caller would otherwise need `$(...)`.
 - Windows runs everything in Git Bash. Project files may be CRLF, so awk that reads them starts with `{ sub(/\r$/, "") }`. Hooks read their input with `json` from `hooks/_lib.sh` (jq.exe prints CRLF, and paths arrive with backslashes) and find Python with `find_python`.
 - Commit messages in this repository start with `[meta]`.

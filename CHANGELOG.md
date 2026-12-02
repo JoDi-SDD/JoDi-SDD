@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.1 (2026-12-02)
+
 - `jsdd` starts far fewer processes, so it and the hooks run faster, most of all in Git Bash on Windows, where each process costs about 15 ms. Startup goes from 37 processes to 9, and the board, queue, and config reads no longer start several per spec or per setting. The scenario tests start 56% fewer processes in all. Output is unchanged.
 
 ## 0.9.0 (2026-12-02)

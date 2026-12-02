@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Each release now ships the kit's core on its own: `jsdd-core-vX.Y.Z.tar.gz`, attached to the GitHub release, holds `skills/`, `bin/jsdd`, `templates/`, `starters/`, and `LICENSE`. Tools that bundle the kit pin it by its digest. Its layout is part of the contract ([docs/machine-output.md](docs/machine-output.md#the-core-tarball)). ([#43](https://github.com/JoDi-SDD/JoDi-SDD/issues/43))
+- New `jsdd version [--json]` prints the kit release. The version is stamped into `bin/jsdd` at release, so a copy of the core without the plugin manifest reports it too. `--json` output's `jsdd` field comes from the same place. ([#42](https://github.com/JoDi-SDD/JoDi-SDD/issues/42))
+- New `jsdd template <name>` prints a kit template (`spec`, `plan`, `tasks`, `verify-report`, …) from the kit's own `templates/`, wherever the kit is installed, with its paths pointed at the project's docs folder. An unknown name exits 2 and lists the known ones. ([#49](https://github.com/JoDi-SDD/JoDi-SDD/issues/49))
+- The README's Requirements now say which commands need which tools: `jsdd` needs bash and awk, jq only for JSON output and the headless runner, and never Python, which only the plugin's commit-message check uses. CONTRIBUTING and docs/machine-output.md agree with it. ([#50](https://github.com/JoDi-SDD/JoDi-SDD/issues/50))
+
 ## 0.8.3 (2026-11-27)
 
 - [meta] Post minor and major releases to the org's Announcements ([#39](https://github.com/JoDi-SDD/JoDi-SDD/pull/39))

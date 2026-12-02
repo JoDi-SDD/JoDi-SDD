@@ -21,6 +21,12 @@ jobs:
         run: |
           for f in .claude-plugin/*.json hooks/hooks.json; do jq empty "$f"; done
 
+      - name: bin/jsdd carries the plugin's version
+        run: |
+          want=$(jq -r .version .claude-plugin/plugin.json)
+          got=$(bash bin/jsdd version)
+          [ "$got" = "$want" ] || { echo "bin/jsdd says $got, plugin.json says $want: the release stamps both" >&2; exit 1; }
+
       - name: Validate the plugin
         run: npx --yes @anthropic-ai/claude-code@2.1.314 plugin validate .
 

@@ -1,6 +1,8 @@
 # Checks every pull request and push to main: the plugin manifests, shellcheck
 # on the scripts, and a smoke test and the scenario tests of jsdd and the hooks on Linux, on macOS,
 # whose stock bash is 3.2, and on Windows in Git Bash, as Claude Code runs them.
+# The required checks are lint and smoke (ubuntu-latest, macos-latest,
+# windows-latest); keep those names when changing the jobs.
 name: CI
 
 on:
@@ -37,15 +39,54 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scripts are checked out with LF
+        run: |
+          if grep -lU $'\r' bin/jsdd hooks/*.sh hooks/hooks.json .github/scripts/*.sh tests/scenarios/*.sh; then
+            echo "CRLF in the files above: check .gitattributes" >&2; exit 1
+          fi
+
+      - name: Tools
+        run: |
+          jq --version
+          python3 --version
+
+      # /bin/bash is 3.2 on macOS, the oldest bash jsdd supports.
+      - name: Smoke test
+        run: /bin/bash .github/scripts/smoke.sh
+
+      - name: Scenario tests
+        # Whole workflows (migration, a feature's lifecycle, a baseline and its
+        # capability document, parallel worktrees) in throwaway repositories.
+        run: /bin/bash tests/scenarios/run.sh
+
+  # Windows, in Git Bash as Claude Code runs the hooks. Every process costs about
+  # 15 ms there, so the scenarios are split across parallel jobs, balanced by
+  # their times on Windows (run.sh prints each one). The last job takes every
+  # scenario the others don't name, so a new one is never left out.
+  windows:
+    name: windows (${{ matrix.shard.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - { name: "1/3", scenarios: "08 11 10 01" }
+          - { name: "2/3", scenarios: "09 07 03 04 13" }
+          - { name: "3/3", scenarios: "--skip 08 11 10 01 09 07 03 04 13", smoke: true }
+    runs-on: windows-latest
     defaults:
       run:
         shell: bash
     steps:
       # Git for Windows turns this on by default; .gitattributes must keep the scripts LF.
       - name: Use core.autocrlf like Git for Windows
-        if: runner.os == 'Windows'
         run: git config --global core.autocrlf true
 
       - uses: actions/checkout@v4
@@ -58,17 +99,23 @@ jobs:
 
       - name: Tools
         run: |
-          command -v jq >/dev/null || { [ "$RUNNER_OS" = Windows ] && choco install -y jq; }
+          command -v jq >/dev/null || choco install -y jq
           jq --version
           python3 --version || python --version
 
       - name: Smoke test
-        # /bin/bash is 3.2 on macOS, the oldest bash jsdd supports; Git Bash on Windows.
-        run: |
-          if [ "$RUNNER_OS" = Windows ]; then bash .github/scripts/smoke.sh; else /bin/bash .github/scripts/smoke.sh; fi
+        if: matrix.shard.smoke
+        run: bash .github/scripts/smoke.sh
 
       - name: Scenario tests
-        # Whole workflows (migration, a feature's lifecycle, a baseline and its
-        # capability document, parallel worktrees) in throwaway repositories.
-        run: |
-          if [ "$RUNNER_OS" = Windows ]; then bash tests/scenarios/run.sh; else /bin/bash tests/scenarios/run.sh; fi
+        run: bash tests/scenarios/run.sh ${{ matrix.shard.scenarios }}
+
+  # The check main's ruleset requires: passes only when every Windows job did.
+  windows-result:
+    name: smoke (windows-latest)
+    needs: windows
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every Windows job passed
+        run: '[ "${{ needs.windows.result }}" = success ] || { echo "a Windows job did not pass: ${{ needs.windows.result }}" >&2; exit 1; }'

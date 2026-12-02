@@ -3,6 +3,9 @@
 ## Unreleased
 
 - `jsdd` starts far fewer processes, so it and the hooks run faster, most of all in Git Bash on Windows, where each process costs about 15 ms. Startup goes from 37 processes to 9, and the board, queue, and config reads no longer start several per spec or per setting. The scenario tests start 56% fewer processes in all. Output is unchanged.
+
+## 0.9.0 (2026-12-02)
+
 - Each release now ships the kit's core on its own: `jsdd-core-vX.Y.Z.tar.gz`, attached to the GitHub release, holds `skills/`, `bin/jsdd`, `templates/`, `starters/`, and `LICENSE`. Tools that bundle the kit pin it by its digest. Its layout is part of the contract ([docs/machine-output.md](docs/machine-output.md#the-core-tarball)). ([#43](https://github.com/JoDi-SDD/JoDi-SDD/issues/43))
 - New `jsdd version [--json]` prints the kit release. The version is stamped into `bin/jsdd` at release, so a copy of the core without the plugin manifest reports it too. `--json` output's `jsdd` field comes from the same place. ([#42](https://github.com/JoDi-SDD/JoDi-SDD/issues/42))
 - New `jsdd template <name>` prints a kit template (`spec`, `plan`, `tasks`, `verify-report`, …) from the kit's own `templates/`, wherever the kit is installed, with its paths pointed at the project's docs folder. An unknown name exits 2 and lists the known ones. ([#49](https://github.com/JoDi-SDD/JoDi-SDD/issues/49))

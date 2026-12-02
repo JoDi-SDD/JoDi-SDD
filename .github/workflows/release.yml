@@ -1,6 +1,7 @@
 # Release on every merged PR into main: bump the plugin version (patch, or the
 # PR's release:minor / release:major label), move CHANGELOG.md's Unreleased notes
-# under it, then commit, tag, and publish a GitHub release. release:skip opts out.
+# under it, then commit, tag, and publish a GitHub release with the core tarball
+# (jsdd-core-vX.Y.Z.tar.gz) attached. release:skip opts out.
 # main is protected (PRs and CI only, admins may bypass), so the push uses
 # RELEASE_TOKEN: a fine-grained token of a repository admin with Contents read and
 # write on this repository. GITHUB_TOKEN cannot bypass the rules.
@@ -53,7 +54,10 @@ jobs:
           git commit -am "[meta] Release v$VERSION"
           git tag "v$VERSION"
           git push origin HEAD:main "v$VERSION"
-          gh release create "v$VERSION" --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          # The core tarball: what dependents pin, by the digest GitHub shows for it.
+          bundle="$RUNNER_TEMP/jsdd-core-v$VERSION.tar.gz"
+          .github/scripts/bundle.sh "v$VERSION" "$bundle"
+          gh release create "v$VERSION" --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" "$bundle"
 
       # Minor and major releases are also posted to the organization's Announcements
       # (discussions in JoDi-SDD/.github). ANNOUNCE_TOKEN is a fine-grained token with

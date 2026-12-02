@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# release: bump the plugin version and move CHANGELOG.md's Unreleased notes under it.
+# release: bump the plugin version (in the manifest and stamped in bin/jsdd) and
+# move CHANGELOG.md's Unreleased notes under it.
 # Usage: release.sh <major|minor|patch> <PR title> <PR number> <PR url> [notes-file]
 # Run from the repository root. Prints the new version; writes the release notes
 # to notes-file when given. With no Unreleased notes, the PR title is the entry.
@@ -20,6 +21,9 @@ version="$major.$minor.$patch"
 
 tmp=$(mktemp)
 jq --arg v "$version" '.version = $v' "$manifest" >"$tmp" && mv "$tmp" "$manifest"
+# bin/jsdd carries the version too, for copies of the kit without the manifest.
+sed "s/^JSDD_VERSION=\".*\"\$/JSDD_VERSION=\"$version\"/" bin/jsdd >"$tmp" && cat "$tmp" >bin/jsdd
+grep -qx "JSDD_VERSION=\"$version\"" bin/jsdd || { echo "could not stamp $version in bin/jsdd" >&2; exit 1; }
 
 # Notes: the body of "## Unreleased", up to the next "## " heading, trimmed.
 notes=$(awk '/^## /{ if (on) exit; on = ($0 == "## Unreleased"); next } on' "$changelog" \

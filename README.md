@@ -70,7 +70,17 @@ Project scope records the plugin in the project's `.claude/settings.json`, so te
 <details>
 <summary>Requirements, and Windows</summary>
 
-- `bash`, `awk`, `jq`, and `python3`, already installed on most macOS and Linux machines.
+- `bash`, `awk`, `jq`, and `python3`, already installed on most macOS and Linux machines. What needs which:
+
+  | Tool | Needed by |
+  | --- | --- |
+  | bash 3.2 or later, POSIX awk, and the usual `sed`, `grep`, `find`, `sort`, `cut`, `tr`, `paste`, `date`, `mktemp` | Every `jsdd` command |
+  | `git` | Recommended rather than required (see below). Remote claims and `jsdd auto run` need it |
+  | `jq` | `jsdd` with `--json` or `JSDD_OUTPUT=json` (exits 2 without it), `jsdd run result`, and `jsdd auto run`. Without it, `jsdd run end` records no result and `JSDD_EVENTS` writes nothing. The plugin's hooks also need it |
+  | `python3` (or `python`) | Only the plugin's commit-message check. `jsdd` itself never uses Python |
+  | `gh` | Optional: `jsdd auto run` opens the pull request with it |
+  | `claude` | Only `jsdd auto run`, which starts Claude Code headless |
+
 - On Windows: [Git for Windows](https://gitforwindows.org) (Claude Code runs the hooks and `jsdd` in its Git Bash), plus jq and Python: `winget install jqlang.jq Python.Python.3.12`. Without them, the commit-message check and `STATUS.md` regeneration are skipped, and the session-start board says so.
 - A git repository is recommended rather than required. Sharing claims across worktrees and checking commit messages both need one.
 

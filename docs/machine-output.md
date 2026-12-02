@@ -7,6 +7,7 @@ This page is for scripts that drive the kit with nobody watching: a cron line, a
 - the run result
 - events
 - `jsdd auto run`, the headless runner
+- the core tarball each release ships, for tools that bundle the kit
 
 People never need any of it. Autopilot and autonomous mode work the same with or without it ([Autonomous mode](autonomous-mode.md)).
 
@@ -50,7 +51,7 @@ The claim owner is `$JSDD_SESSION_ID` when set, else `$CLAUDE_CODE_SESSION_ID`, 
 
 These commands print JSON with `--json`, or when `JSDD_OUTPUT=json`:
 
-- `next`, `status`, `mode`, `charter`, `profile`, `paths`
+- `next`, `status`, `mode`, `charter`, `profile`, `paths`, `version`
 - `auto queue`, `auto dry-run`, `auto doctor`, `auto run`
 - `run status`, `run result`
 
@@ -65,7 +66,7 @@ Every JSON command prints exactly one document on stdout, also when it fails. st
 
 On failure, `ok` is false, `exit` is the exit code, `errors` is `[{ "code": "<exit code name>", "message": "…" }]`, and `data` is null, or whatever the command had to report (`auto doctor` still lists its checks).
 
-**Versions.** Each schema is `jsdd.<command>/<n>`. Within one `n`, fields are only added. A rename or a removal is a new `n`. Ignore fields you don't know. The kit needs jq (README, Requirements), and `--json` without jq exits 2.
+**Versions.** Each schema is `jsdd.<command>/<n>`. Within one `n`, fields are only added. A rename or a removal is a new `n`. Ignore fields you don't know. JSON output needs jq, and `--json` without jq exits 2. The README's Requirements list which commands need which tools.
 
 ### Schemas
 
@@ -75,6 +76,7 @@ On failure, `ok` is false, `exit` is the exit code, `errors` is `[{ "code": "<ex
 | `jsdd.status/1` | `mode`, `mode_source`, `mode_warning`, `profile`, `specs[]` (`id`, `type`, `status`, `phase`, `depends_on[]`, `done`, `total`, `open_questions`, `title`, `dir`, `claim`, `task_note`, `parked`), `next` (as `jsdd.next/1`), `assumed_decisions`, `counts` (by status) |
 | `jsdd.mode/1` | `mode`, `source`, `warning`, `profile`, `config` (`exists`, `valid`, `errors[]`), `allowed_modes[]`; with `--explain`: `gates[]` (`gate`, `policy`, `source`, `decides`), `budgets[]` |
 | `jsdd.charter/1` | `charter` (has an autonomous section), `autonomous_allowed`, `preset`, `product`, `types[]`, `phases[]` (null: every phase), `exclude_groups[]`, `budgets`, `gates` |
+| `jsdd.version/1` | `version`: the kit release this `bin/jsdd` belongs to, stamped into it at release, so it needs no plugin manifest or project |
 | `jsdd.paths/1` | `docs` (the docs folder), `source` (where it came from), `intent`, `requirements`, `decisions`, `capabilities`, `legacy`: each path from the repository root |
 | `jsdd.profile/1` | `profile`, `source`, `settings` (`mode`, `claims`, `output`, `owner`, `events`, `doctor`: each `{ value, source }`), `profiles[]` |
 | `jsdd.queue/1` | `mode`, `profile`, `take[]` (`id`, `type`, `status`, `next`), `skip[]` (`id`, `type`, `status`, `reason`, `detail`) |
@@ -221,3 +223,23 @@ A scheduled GitHub Actions job:
 ```
 
 Pin the Claude Code version you tested. The runner relies on `-p`, `--session-id`, and the `stream-json` result event.
+
+## The core tarball
+
+Each GitHub release has `jsdd-core-vX.Y.Z.tar.gz` attached. It holds the kit's core, the part every client shares, at the top level:
+
+```text
+LICENSE
+bin/jsdd
+skills/
+templates/
+starters/
+```
+
+Tools that bundle the kit, rather than install the Claude Code plugin, pin a release by this file's `sha256` digest (`gh release view vX.Y.Z --json assets`) and use nothing else. The layout is part of the contract, like the JSON schemas: a change to it is a breaking change.
+
+A copy of these folders works on its own:
+
+- `bin/jsdd version` (or `--json`) reports the release, with no plugin manifest and outside any project. Check it against the versions you support at startup.
+- `bin/jsdd template <name>` prints a template from `templates/` (`spec`, `plan`, `tasks`, `verify-report`, …). In a project it points the template's paths at the project's docs folder. An unknown name exits 2 and lists the known ones.
+- Every other command works on the project it runs in, as with the plugin.

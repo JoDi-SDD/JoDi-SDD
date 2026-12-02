@@ -10,17 +10,17 @@ You don't need to install the plugin to test it. Run Claude Code in a test proje
 claude --plugin-dir path/to/jodi-sdd
 ```
 
-Check the manifests with `claude plugin validate .`, and run `/bin/bash .github/scripts/smoke.sh` for an end-to-end test of `jsdd` and the hooks in a throwaway repository. `/bin/bash tests/scenarios/run.sh [name]` runs the scenario tests: whole workflows (migrating from the install.sh kit, a feature from planned to done across two sessions, a baseline and its capability document, parallel worktrees, claims shared between two clones through a bare remote, autopilot runs, the autonomous charter and loop, cloud runs, tasks written as blocks, the full-suite gate, and the docs folder with moving it), each in its own throwaway repository from `tests/fixtures/`. A change to how `jsdd` behaves over a workflow gets a step in a scenario, or a new `NN-name.sh`. [CI](.github/workflows/ci.yml) runs both on every pull request, plus `shellcheck -S warning` on the scripts; the smoke test runs on Linux, on macOS's bash 3.2, and on Windows in Git Bash.
+Check the manifests with `claude plugin validate .`, and run `/bin/bash .github/scripts/smoke.sh` for an end-to-end test of `jsdd` and the hooks in a throwaway repository. `/bin/bash tests/scenarios/run.sh [name]` runs the scenario tests: whole workflows (migrating from the install.sh kit, a feature from planned to done across two sessions, a baseline and its capability document, parallel worktrees, claims shared between two clones through a bare remote, autopilot runs, the autonomous charter and loop, cloud runs, tasks written as blocks, the full-suite gate, the docs folder with moving it, and the core tarball working on its own), each in its own throwaway repository from `tests/fixtures/`. A change to how `jsdd` behaves over a workflow gets a step in a scenario, or a new `NN-name.sh`. [CI](.github/workflows/ci.yml) runs both on every pull request, plus `shellcheck -S warning` on the scripts; the smoke test runs on Linux, on macOS's bash 3.2, and on Windows in Git Bash.
 
 ## Releasing
 
-Every PR merged into `main` is released by [the Release workflow](.github/workflows/release.yml): it bumps `version` in `.claude-plugin/plugin.json`, moves the notes under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md) into a section for the new version, tags it `vX.Y.Z`, and publishes a GitHub release. Projects pick up the new version with `claude plugin update jsdd@jodi-sdd`.
+Every PR merged into `main` is released by [the Release workflow](.github/workflows/release.yml): it bumps `version` in `.claude-plugin/plugin.json` and stamps it into `bin/jsdd` (`JSDD_VERSION`), moves the notes under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md) into a section for the new version, tags it `vX.Y.Z`, and publishes a GitHub release with the core tarball `jsdd-core-vX.Y.Z.tar.gz` attached ([bundle.sh](.github/scripts/bundle.sh); layout in [docs/machine-output.md](docs/machine-output.md#the-core-tarball)). Projects pick up the new version with `claude plugin update jsdd@jodi-sdd`.
 
 - The bump is a patch unless the PR has the `release:minor` or `release:major` label. While the version is 0.x, use `release:minor` for breaking changes. `release:skip` merges without a release.
 - Minor and major releases are also posted to the organization's [Announcements](https://github.com/orgs/JoDi-SDD/discussions/categories/announcements) by [announce.sh](.github/scripts/announce.sh). It uses the `ANNOUNCE_TOKEN` secret, a fine-grained token with Discussions read and write on `JoDi-SDD/.github`. Without the secret the step is skipped, and a failed post never fails the release.
 - Write user-facing notes under `## Unreleased` in your PR. With none, the PR title becomes the entry.
 - `main` is protected: changes land through a PR whose `lint` and `smoke` checks pass, and nobody force-pushes or deletes it. The release commit and tag are pushed with the `RELEASE_TOKEN` secret, a fine-grained token of a repository admin with Contents read and write on this repository, because the workflow's own token cannot bypass the protection.
-- Don't edit `version` by hand.
+- Don't edit `version` by hand, in the manifest or in `bin/jsdd`. CI checks that they match.
 - A change that asks something of projects set up before it (a file to move, a setting to choose) gets an upgrade notice: an id in `NOTICES` in `bin/jsdd` and a `notice_<id>` function that prints the notice only where it applies. The session-start hook shows each one once per clone. Also write the steps under `### Upgrading` in the changelog entry.
 
 ## Requests from dependents
@@ -49,7 +49,7 @@ Tools and products built on the kit use it only at a pinned release, through `bi
 | `skills/<name>/SKILL.md` | One skill each, run as `/jsdd:<name>` |
 | `agents/` | `sdd-reviewer`, `spike-researcher`, and `sdd-surveyor` |
 | `hooks/` | Session-start board, `STATUS.md` regeneration, commit-message check, unreleased-claims warning. Registered in `hooks/hooks.json` |
-| `bin/jsdd` | The CLI (bash 3.2 and awk). It works on the git checkout of the current directory, or `$SDD_ROOT` |
+| `bin/jsdd` | The CLI (bash 3.2 and awk; jq for JSON output and the headless runner; never Python: README, Requirements). It works on the git checkout of the current directory, or `$SDD_ROOT` |
 | `templates/` | `spec.md`, `spike.md`, `baseline.md`, `plan.md`, `tasks.md`, `verify-report.md`, `capability.md`, `run-report.md`, `loop-report.md` |
 | `starters/` | What `jsdd init` copies into a project |
 | `.claude-plugin/` | `plugin.json`, and `marketplace.json` that makes this repository its own marketplace |
@@ -65,6 +65,6 @@ Tools and products built on the kit use it only at a pinned release, through `bi
 
 ## Conventions
 
-- `bin/jsdd` stays portable: bash 3.2 (stock macOS) and POSIX awk, no GNU-only flags.
+- `bin/jsdd` stays portable: bash 3.2 (stock macOS) and POSIX awk, no GNU-only flags. jq only where the README's Requirements say, and no Python. A new tool, or a command that starts needing one, updates that table.
 - Windows runs everything in Git Bash. Project files may be CRLF, so awk that reads them starts with `{ sub(/\r$/, "") }`. Hooks read their input with `json` from `hooks/_lib.sh` (jq.exe prints CRLF, and paths arrive with backslashes) and find Python with `find_python`.
 - Commit messages in this repository start with `[meta]`.

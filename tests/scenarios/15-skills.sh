@@ -63,6 +63,12 @@ step "a helper agent needs its prompt, and the prompt must exist"
 breaks 'plugin agent named without its prompt' 's/^- Start the reviewer helper.*/- Launch the sdd-surveyor agent in area mode./'
 breaks 'skills/verify/references/sdd-revewer.md does not exist' 's/references\/sdd-reviewer.md/references\/sdd-revewer.md/'
 
+step "a helper's agent name is only the Claude Code alternative, and every launch gives the fallback"
+breaks "agent's name as the actor" 's/^# Demo/# Demo: tell the `spike-researcher` to settle it./'
+breaks "agent's name as the actor" 's/the `sdd-reviewer` agent)\./the `sdd-reviewer` agent). Then ask `sdd-product` which part comes first./'
+breaks 'no fresh-context fallback' 's/ in a fresh context where available, else follow its prompt in this session//'
+breaks 'helpers you start' 's/^# Demo/# Demo: give the folder to the agents you launch./'
+
 step "an agent body that drifted from its prompt fails, naming the agent"
 echo "An extra line." >>"$k/agents/sdd-product.md"
 out=$(bash "$check" --kit "$k" skills/demo 2>&1) && fail "check-skills passed with an edited agent body"

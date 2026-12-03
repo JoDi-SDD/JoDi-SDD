@@ -11,7 +11,10 @@
 #   - names no client feature that has no neutral form: $ARGUMENTS, ${CLAUDE_...},
 #     AskUserQuestion, WebSearch, WebFetch, Grep, Glob, "Bash only", "<Tool> tool";
 #   - puts "the <name> skill" before each /jsdd:<name> on it (DEC-19);
-#   - names a helper agent only on a line that points to its prompt (references/);
+#   - names a helper agent only on a line that points to its prompt (references/),
+#     a backticked helper name only as "in Claude Code, the `x` agent", and gives
+#     each launch the fresh-context fallback (or points to the step that does);
+#   - says "helpers", never "agents you launch";
 #   - names a hook, session start, settings.local.json, Claude Code, or the plugin
 #     only with a neutral alternative: "where available", "where your client",
 #     "in Claude Code,", or "where the kit runs as";
@@ -58,7 +61,18 @@ for d in $dirs; do
         }
         if (l ~ /(sdd-reviewer|sdd-product|sdd-surveyor|spike-researcher)`? agent/ && !index(l, "references/"))
           problem("a plugin agent named without its prompt (references/<helper>.md)")
+        # A backticked helper name only as the plugin alternative (A1/G1).
+        rest = l
+        while (match(rest, /`(sdd-reviewer|sdd-product|sdd-surveyor|spike-researcher)`/)) {
+          pre = substr(rest, 1, RSTART - 1); after = substr(rest, RSTART + RLENGTH)
+          if (!(pre ~ /in Claude Code, (the|one) $/ && after ~ /^ agent/))
+            problem("a plugin agent'"'"'s name as the actor: name the helper (\"the reviewer helper\"), and the agent only as \"in Claude Code, the `x` agent\"")
+          rest = after
+        }
         low = tolower(l)
+        if (index(l, "references/") && !(index(low, "fresh context") || index(low, "the same way") || index(low, "as step")))
+          problem("a helper launch with no fresh-context fallback: say \"in a fresh context where available, else follow its prompt in this session\", or point to the step that does")
+        if (low ~ /agents you (launch|start)/) problem("\"agents you launch\": say \"the helpers you start\"")
         if ((low ~ /(^|[^a-z])hooks?([^a-z]|$)|session[- ]start|settings\.local\.json|claude code|plugin/) &&
             !(index(low, "where available") || index(low, "where your client") || index(l, "in Claude Code,") || index(low, "where the kit runs as")))
           problem("a client feature (hook, session start, settings, Claude Code, plugin) with no neutral alternative")

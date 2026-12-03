@@ -65,7 +65,7 @@
 
 ### A1 · Follow-up from verify round 1
 
-- [ ] **T12** Add the checker rules for backticked helper names, the fresh-context fallback, and "agents you launch", test first → AC-5, AC-7 (A1/G1, A1/G2, A1/G3)
+- [x] **T12** Add the checker rules for backticked helper names, the fresh-context fallback, and "agents you launch", test first → AC-5, AC-7 (A1/G1, A1/G2, A1/G3)
   - files: `tests/scenarios/15-skills.sh`, `.github/scripts/check-skills.sh`
   - check: `bash tests/scenarios/run.sh 15`
   - Steps: "tell the `spike-researcher` to settle" fails, naming the line; so does a backticked actor on a line that also has "in Claude Code, the `sdd-reviewer` agent"; a launch with `references/sdd-reviewer.md` and no fallback wording fails; "give the folder to the agents you launch" fails; the demo skill still passes.

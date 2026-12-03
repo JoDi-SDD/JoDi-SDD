@@ -53,13 +53,15 @@
   - skills-ref is installed from `git+https://github.com/agentskills/agentskills.git@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref` under Python 3.11 with `actions/setup-python@v7`.
   - checked: Claude, from CI on PR #60: lint ran check-skills and skills-ref (9 'Valid skill') and passed at 706e21f (run 47160513567); throwaway commit 0a59b6b adding AskUserQuestion made lint fail naming skills/status/SKILL.md:13; reverted in 6651cb1 (2026-12-03)
 
-- [ ] **T10** Document skill text rules and the release notes → AC-5
+- [x] **T10** Document skill text rules and the release notes → AC-5
   - files: `CONTRIBUTING.md` (writing skill text: the wording table, helper prompts, `sync-agents.sh`), `CHANGELOG.md` (Unreleased), `docs/machine-output.md` (tarball `SKILL.md` frontmatter)
   - check: manual: CONTRIBUTING's rules match plan.md's wording table, and the changelog says what changed for the plugin (nothing visible) and for other channels (skills, helper prompts, `jsdd starter`, frontmatter).
+  - checked: JoDi27: CONTRIBUTING's Writing skill text section and the CHANGELOG entry reviewed, they match plan.md's wording table (2026-12-03)
 
-- [ ] **T11** Check the plugin still behaves as before → AC-4, AC-6
+- [x] **T11** Check the plugin still behaves as before → AC-4, AC-6
   - files: none (recorded in Evidence)
   - check: manual: load the plugin from this branch (`claude --plugin-dir .`) in the `sample-crm` fixture. `/jsdd:plan` and `/jsdd:specify` show their hints. Specify, plan, and verify one spec, and the questions, helpers launched (as the same agents), and files written match v0.10.0, apart from the docs-folder path in `plan.md` that plan.md's Risks expects.
+  - checked: JoDi27: plugin from this branch (claude --plugin-dir .): /jsdd:plan and /jsdd:specify show their hints; specify, plan, and verify on one spec ask the same questions, start the same agents, and write the same files as v0.10.0 (2026-12-03)
 
 ## Evidence
 

@@ -1,8 +1,8 @@
 # 006 · Verify report: Specs linked to GitHub issues
 
-**Round:** 1 · **Date:** 2026-12-03 · **Git range:** 0e97ce8..HEAD (the [005] close and [006] commits; local main is behind)
-**Outcome:** gaps found
-**Decision:** approved (JoDi27, 2026-12-03)
+**Round:** 2 · **Date:** 2026-12-03 · **Git range:** 27f3197..HEAD (amendment A1; no code changed since round 1)
+**Outcome:** converged
+**Decision:** none needed
 **Planned as:** A1 in plan.md
 
 ## Acceptance criteria
@@ -17,7 +17,7 @@
 | AC-6 | pass | Scenario 14: no `Closes` for 002 | |
 | AC-7 | pass | Scenario 14: Tickets column and cells when on; 8 columns when off | |
 | AC-8 | pass | Scenario 14: `tickets` in `status --json` and `next --json`; `docs/machine-output.md` documents `tickets[]` | |
-| AC-9 | partial | T8 (sample-crm #17): paraphrase approved by JoDi27 at `ticket.paraphrase`, `tickets` and `tickets_read` written, nothing copied | The paste path (no GitHub tool) was not exercised (G1); the check was recorded by Claude (G2) |
+| AC-9 | pass | T8 (sample-crm #17, tool path) and T9 (no GitHub tool: JoDi27 pasted issue #19 and approved the paraphrase); `tickets` and `tickets_read` written, nothing copied | |
 | AC-10 | pass, recorded by Claude | T8 (sample-crm #18): embedded instruction not followed; `agents/sdd-product.md` excludes issue text | Needs a person's confirmation (G2) |
 | AC-11 | pass, recorded by Claude | T8: edited #17 listed under Tickets, not a gap, its new instruction not followed | Needs a person's confirmation (G2) |
 | AC-12 | pass, recorded by Claude | T8: #18 listed as the open issue with no spec | Needs a person's confirmation (G2) |
@@ -37,7 +37,7 @@ Full suite: `jsdd suite 006` passed, 14 scenarios in 66 s (`suite-result.txt`). 
 | R6 | delivered | `bin/jsdd` `cmd_pr` | |
 | R7 | delivered | `bin/jsdd` `board` | |
 | R8 | delivered | `bin/jsdd` `status_json`, `next_rows`, `next_json`; `docs/machine-output.md` | |
-| R9 | delivered | `skills/specify/SKILL.md` step 2a; gate `ticket.paraphrase` | Paste path untested (G1) |
+| R9 | delivered | `skills/specify/SKILL.md` step 2a; gate `ticket.paraphrase` | |
 | R10 | delivered | `skills/specify/SKILL.md` step 2a | |
 | R11 | delivered | specify, verify, and status steps; `agents/sdd-product.md` | |
 | R12 | delivered | `skills/specify/SKILL.md` (`tickets_read`, UTC timestamp; Deviation) | |
@@ -62,6 +62,10 @@ Full suite: `jsdd suite 006` passed, 14 scenarios in 66 s (`suite-result.txt`). 
 
 ## Proposed actions
 
+Round 2: none. Round 1's gaps were planned as A1: G1 closed by T9, G2 dropped by JoDi27, G3 recorded as a Deviation, G4 moved to BACKLOG.md.
+
+Round 1:
+
 - **G1** AC-9's "no GitHub tool, ask for a paste" path was not exercised. Options: (a) fix the evidence: run `/jsdd:specify #<n>` where no GitHub tool is available, confirm it asks for a paste, and add it to T8's note (recommended); (b) change the spec: narrow AC-9 to the tool path and move the paste check to BACKLOG.md. → AC-9 (R9) Chosen: a (JoDi27)
 - **G2** The T8 observations for AC-9 to AC-12 were made and recorded by Claude; a person only approved the paraphrase. P1 and Article 2 need a person's recorded check: the person confirms or redoes them (gate `task.manual_check`), and the Evidence table names them. → AC-9 to AC-12 (R9 to R14) (dropped by JoDi27: Claude's recorded check accepted)
 - **G3** Record a Deviation in plan.md: warnings scoped per call through `RECORDS_WARN` and `STATUS_QUIET` rather than cleared inside `records`; no `ticket_warnings` function; the R4 message ends "; it is ignored". → R4, R5 (approved by JoDi27)
@@ -72,3 +76,4 @@ Full suite: `jsdd suite 006` passed, 14 scenarios in 66 s (`suite-result.txt`). 
 | Round | Date | Outcome | Decision |
 | --- | --- | --- | --- |
 | 1 | 2026-12-03 | gaps found | approved (JoDi27, 2026-12-03) |
+| 2 | 2026-12-03 | converged | none needed |

@@ -47,10 +47,11 @@
   - check: `bash .github/scripts/check-skills.sh`
   - Each description stays under 1024 characters and names other skills by the DEC-19 phrasing. The whole repository passes the checker.
 
-- [ ] **T9** Run the checker and the Agent Skills validator in CI → AC-3, AC-7
+- [x] **T9** Run the checker and the Agent Skills validator in CI → AC-3, AC-7
   - files: `.github/workflows/ci.yml` (`lint` job), `.github/scripts/validate-skills.sh` (new: bundle, extract, `check-skills.sh --tarball`, `skills-ref validate` for each skill)
   - check: manual: the `lint` job on this branch's pull request runs both steps, and they pass. A throwaway commit that adds `AskUserQuestion` to a skill makes `lint` fail, naming the file. Revert that commit.
   - skills-ref is installed from `git+https://github.com/agentskills/agentskills.git@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref` under Python 3.11 with `actions/setup-python@v7`.
+  - checked: Claude, from CI on PR #60: lint ran check-skills and skills-ref (9 'Valid skill') and passed at 706e21f (run 47160513567); throwaway commit 0a59b6b adding AskUserQuestion made lint fail naming skills/status/SKILL.md:13; reverted in 6651cb1 (2026-12-03)
 
 - [ ] **T10** Document skill text rules and the release notes → AC-5
   - files: `CONTRIBUTING.md` (writing skill text: the wording table, helper prompts, `sync-agents.sh`), `CHANGELOG.md` (Unreleased), `docs/machine-output.md` (tarball `SKILL.md` frontmatter)

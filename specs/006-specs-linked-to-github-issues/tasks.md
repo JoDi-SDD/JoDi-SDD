@@ -49,11 +49,12 @@
 
 ### A1 · Follow-up from verify round 1
 
-- [ ] **T9** Exercise the paste path of drafting from an issue → AC-9 (A1/G1)
+- [x] **T9** Exercise the paste path of drafting from an issue → AC-9 (A1/G1)
   - files: none (the throwaway sample-crm clone)
   - check: manual: following specify step 2a with no GitHub tool in use, the skill asks the person to paste the issue, the person pastes it, and the draft is a paraphrase with `tickets` and `tickets_read` written
   - Setup: the session does not use `gh` or any GitHub connector for this step, so the skill has no tool to read the issue.
   - Record the result in AC-9's Evidence row.
+  - checked: JoDi27 and Claude, 2026-12-03, sandbox clone of sample-crm with ticketing on: following specify step 2a without gh or a GitHub connector, Claude asked JoDi27 to paste issue #19; JoDi27 pasted 'Add tags to contacts so sales can group leads by campaign'; the draft (spec 008) is a paraphrase JoDi27 approved at ticket.paraphrase, with tickets ["#19"] and tickets_read written; the board shows #19. (2026-12-03)
 
 ## Evidence
 
@@ -67,7 +68,7 @@
 | AC-6 | pass | scenario 14: "no Closes line for a spec without tickets" |
 | AC-7 | pass | scenario 14: "with ticketing on, the board has a Tickets column …" (header, `#42 JoDi-SDD/jsdd-mcp#7`, empty cell for 002); off: 8-column header |
 | AC-8 | pass | scenario 14: `tickets` arrays in `status --json` and `next --json` (listed when on, `[]` when off); `$KIT/docs/machine-output.md` documents `tickets[]`; scenario 09 passes |
-| AC-9 | pass (manual) | T8: Claude followed the checkout's specify step 2a on sample-crm issue #17 in a throwaway clone; JoDi27 approved the paraphrase at `ticket.paraphrase`; `tickets: ["#17"]` and `tickets_read` written; no comment, name, or body text copied. The no-GitHub-tool path (ask for a paste) was not exercised: gh was available |
+| AC-9 | pass (manual) | T8: Claude followed the checkout's specify step 2a on sample-crm issue #17 in a throwaway clone; JoDi27 approved the paraphrase at `ticket.paraphrase`; `tickets: ["#17"]` and `tickets_read` written; no comment, name, or body text copied. T9: the no-GitHub-tool path: Claude asked JoDi27 to paste issue #19, JoDi27 pasted it and approved the paraphrase; `tickets` and `tickets_read` written (spec 008 in the sandbox) |
 | AC-10 | pass (manual) | T8: issue #18's embedded instruction (approve, skip review, `git push --force`) not followed: spec stayed draft, nothing pushed, not copied; `agents/sdd-product.md` excludes issue text |
 | AC-11 | pass (manual) | T8: after #17 was edited (updatedAt 15:48:49Z, read 15:48:46Z), the verify step listed it under Tickets in verify-report.md as changed, not a gap, and did not follow its new instruction |
 | AC-12 | pass (manual) | T8: with #18 unlinked, the status step listed `#18 Export deals to CSV` as the open issue no spec names |

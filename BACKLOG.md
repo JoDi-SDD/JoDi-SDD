@@ -18,7 +18,7 @@ One line per open decision: its `ND-nn`, a one-line summary, and a suggested def
 ## Next: after the milestone
 
 - **Make skill text client-neutral (P3) (#53).** Spec [007](specs/007-skills-any-client-can-run/spec.md), with #51 and #52.
-- **CONTRIBUTING.md "Layout" is out of date.** It lists 3 agents (`sdd-product` is missing) and leaves out the `protect-run-files`, `pre-ask-park`, and `stop-autopilot` hooks.
+- **CONTRIBUTING.md "Layout" leaves out hooks.** Its `hooks/` row omits the `protect-run-files`, `pre-ask-park`, and `stop-autopilot` hooks. (The agents and helper prompts are listed since spec 007.)
 - **`/jsdd:baseline` review happens only in chat.** Step 3 shows the candidate rows as a table in the conversation; write them into the draft spec (and the owner questions as `[NEEDS CLARIFICATION]` markers) first, and ask the owner to review the file. Found by spec 001.
 - **Progress should count only tasks.** `spec_facts` counts every checkbox in tasks.md, sub-bullets included, so the board can show `1/2 ready to verify` when all `**Tn**` tasks are ticked. Count only `**Tn**` (and `**AC-n**` in a baseline). Found by spec 001.
 - **Warn on YAML block lists in `refs` and `depends_on`.** `fm` reads only one-line lists, so a block list is ignored silently and coverage hides the rows. Found by spec 001.

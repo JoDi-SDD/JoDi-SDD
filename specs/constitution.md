@@ -24,7 +24,7 @@ The non-negotiable rules every spec and plan is checked against. Each plan has a
 
 What the kit's skills and the reviewer need to know about this project.
 
-- **Test command:** `bash tests/scenarios/run.sh` (13 scenarios, about a minute on macOS; CI also runs it on Linux and Windows Git Bash).
+- **Test command:** `bash tests/scenarios/run.sh` (15 scenarios, about a minute on macOS; CI also runs it on Linux and Windows Git Bash).
 - **Lint:** `shellcheck -S warning bin/jsdd hooks/*.sh .github/scripts/*.sh tests/scenarios/*.sh`, as CI does.
 - **Smoke test for the hooks:** `/bin/bash .github/scripts/smoke.sh`, as CI does.
 - **Commits outside a spec** (releases, CI, docs-only fixes) start with `[meta]`. See CONTRIBUTING.md "Conventions" and "Releasing".

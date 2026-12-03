@@ -76,7 +76,7 @@
   - check: `bash .github/scripts/check-skills.sh`
   - Lines: auto 16 (also gets a pointer back to the launch that gives the fallback), 64 (the charter comment), 101, 121; plan 23; specify 22; spike 22; init 11. Recorded strings (`auto: …, sdd-product, …`) stay as they are.
 
-- [ ] **T14** Narrow the BACKLOG Layout item and fix the constitution's scenario count → (A1/G4)
+- [x] **T14** Narrow the BACKLOG Layout item and fix the constitution's scenario count → (A1/G4)
   - files: `BACKLOG.md`, `specs/constitution.md`
   - check: `grep -q "15 scenarios" specs/constitution.md`
 

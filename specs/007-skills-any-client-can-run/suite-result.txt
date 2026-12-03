@@ -2,7 +2,7 @@
 command=bash tests/scenarios/run.sh
 result=pass
 exit=0
-commit=6445a6f0493dc856d41816418aafb924aa3f04dd
+commit=e6a2eec36e41c38eeaede0219bb850aa75b213bb
 clean=yes
-seconds=71
-date=2026-12-03T17:37:22Z
+seconds=56
+date=2026-12-03T17:45:34Z

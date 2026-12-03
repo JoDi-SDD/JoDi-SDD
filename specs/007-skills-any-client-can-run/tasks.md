@@ -84,10 +84,10 @@
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |
 | --- | --- | --- |
-| AC-1 | pass | `check-skills.sh` exits 0; scenario 15 (missing prompt fails); launches read by hand. Fallback not enforced (G3) |
+| AC-1 | pass | `check-skills.sh` exits 0; scenario 15 (missing prompt fails); launches read by hand; round 2: a launch without the fallback fails (T12) |
 | AC-2 | pass | `sync-agents.sh --check` exits 0; scenario 15 (drifted body fails) |
 | AC-3 | pass | `run.sh 13` ok; CI lint runs 47160513567 and 47162826270: "Valid skill" for all 9 tarball skills |
 | AC-4 | pass | manual: T11, JoDi27, 2026-12-03 |
-| AC-5 | pass | `check-skills.sh` exits 0; scenario 15. Actor names left (G1, G2) |
+| AC-5 | pass | `check-skills.sh` exits 0; scenario 15; round 2: backticked actors and "agents you launch" fail (T12), none left in the skills (T13) |
 | AC-6 | pass | manual: T11, JoDi27; gate mentions identical before and after |
 | AC-7 | pass | scenario 15; CI run 47161402041 failed on 0a59b6b naming `skills/status/SKILL.md:13` |

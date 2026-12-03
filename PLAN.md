@@ -1,0 +1,42 @@
+# Plan
+
+Phased plan toward the next milestone described in [docs/product/intent.md](docs/product/intent.md): a lighter track for small changes, and a fresh context for each task. Open questions and spikes live in [BACKLOG.md](BACKLOG.md); settled choices live in [docs/product/decisions.md](docs/product/decisions.md). The longer idea list stays in [ROADMAP.md](ROADMAP.md).
+
+Each checklist item is delivered through one or more specs in `specs/` (see [specs/README.md](specs/README.md)); `specs/STATUS.md` shows progress. A spec's `refs` quote the item it delivers and the requirement IDs from [docs/product/requirements.md](docs/product/requirements.md) it covers.
+
+Items end with the requirements they cover after a `·`: a group such as `FR-AUTH` means every requirement in it, and a full ID means only that one. `jsdd coverage --phase 1 --priority M --missing` lists the Phase 1 Musts that still need a spec.
+
+| Phase | Goal | Status |
+| --- | --- | --- |
+| 0. Baseline, spikes, and foundations | Record what the touched areas do today, and settle the milestone's open decisions | Not started |
+| 1. Next milestone | A light track for small changes, then a fresh context for each task | Not started |
+| 2+. Later | Work through `BACKLOG.md` "Next", in priority order | Not started |
+
+## Phase 0: Baseline, spikes, and foundations
+
+### Baselines
+
+Each is a baseline spec run with `/jsdd:baseline <area>`: it records the area's current behavior as requirement rows, checked by the existing tests.
+
+- [ ] **Baseline: Spec lifecycle and board** · FR-SPEC
+- [ ] **Baseline: Parallel sessions and claims** · FR-CLAIM
+- [ ] **Baseline: Modes and unattended work** · FR-AUTO
+- [ ] **Baseline: Session guardrails** · FR-HOOK
+
+### Spikes
+
+None. Open decisions ND-01 to ND-04 are settled in the plans of the Phase 1 specs, or by a spike if one turns out to need research.
+
+### Foundations
+
+None: the repository, CI, and test command already exist.
+
+### Exit criteria
+
+- The four baselines are done, and their acceptance tests pass in `bash tests/scenarios/run.sh`.
+- ND-01 to ND-04 are decided (DEC rows in `docs/product/decisions.md`).
+
+## Phase 1: Next milestone
+
+- [ ] **A light track for small changes** (ROADMAP idea 2). · FR-SPEC-20, FR-SPEC-21, FR-SPEC-22, FR-SPEC-23
+- [ ] **A fresh context for each task** (ROADMAP idea 3). · FR-SPEC-24, FR-SPEC-25

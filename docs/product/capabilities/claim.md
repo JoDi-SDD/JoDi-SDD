@@ -1,0 +1,143 @@
+# Parallel sessions and claims (FR-CLAIM)
+
+> How this area of the product works now. `docs/product/requirements.md` lists its rows in one line each; this document holds the detail. `/jsdd:verify` keeps it current: when a spec or baseline closes, its Capability changes are merged here. Edit it only through a spec.
+
+## FR-CLAIM-01 · The system shall identify a session by `$JSDD_SESSION_ID`, else `$CLAUDE_CODE_SESSION_ID`, else `user@host`, and shall count a claim as this session's only when its owner equals that ID exactly.
+
+Last changed: 002 (2026-12-03)
+
+- The system shall identify a session by `$JSDD_SESSION_ID`, else `$CLAUDE_CODE_SESSION_ID`, else `user@host`, and shall count a claim as this session's only when its owner equals that ID exactly. (`bin/jsdd ME, mine`)
+
+**Proven by:** AC-1: `bash tests/scenarios/run.sh 02 04`
+
+## FR-CLAIM-02 · When `jsdd claim <ID>` runs, the system shall claim the whole spec for this session; when another session holds it, it shall refuse and name the holder, and when this session holds it, it shall say "already claimed by you".
+
+Last changed: 002 (2026-12-03)
+
+- When `jsdd claim <ID>` runs, the system shall claim the whole spec for this session; when another session holds it, it shall refuse and name the holder, and when this session holds it, it shall say "already claimed by you". (`bin/jsdd claim_spec`)
+
+**Proven by:** AC-2: `bash tests/scenarios/run.sh 04 07`
+
+## FR-CLAIM-03 · While another session holds an unfinished task claim on a spec, the system shall refuse a claim on the whole spec (exit 1); while another session holds the whole spec, it shall refuse a task claim (exit 6).
+
+Last changed: 002 (2026-12-03)
+
+- While another session holds an unfinished task claim on a spec, the system shall refuse a claim on the whole spec (exit 1); while another session holds the whole spec, it shall refuse a task claim (exit 6). (`bin/jsdd claim_spec, claim_task`)
+
+**Proven by:** AC-3: manual check, recorded in spec 002 Evidence
+
+## FR-CLAIM-04 · When `jsdd claim <ID> next` runs and this session holds an unfinished task on the spec, the system shall return that task instead of a new one.
+
+Last changed: 002 (2026-12-03)
+
+- When `jsdd claim <ID> next` runs and this session holds an unfinished task on the spec, the system shall return that task instead of a new one. (`bin/jsdd claim_task`)
+
+**Proven by:** AC-4: `bash tests/scenarios/run.sh 02`
+
+## FR-CLAIM-05 · When several sessions claim tasks, the system shall never give a task one session holds to another, so parallel `[P]` tasks go to separate sessions and a session finds no free task once all are taken, across worktrees too.
+
+Last changed: 002 (2026-12-03)
+
+- When several sessions claim tasks, the system shall never give a task one session holds to another, so parallel `[P]` tasks go to separate sessions and a session finds no free task once all are taken, across worktrees too. (`bin/jsdd claim_task, claim_take`)
+
+**Proven by:** AC-5: `bash tests/scenarios/run.sh 02 10 04`
+
+## FR-CLAIM-06 · When `jsdd claim <ID> <Tn>` names a task that can start now, the system shall grant it even if this session already holds another open task, so one session can hold several task claims within a run of `[P]` tasks; a task that waits on a held one is refused.
+
+Last changed: 002 (2026-12-03)
+
+- When `jsdd claim <ID> <Tn>` names a task that can start now, the system shall grant it even if this session already holds another open task, so one session can hold several task claims within a run of `[P]` tasks; a task that waits on a held one is refused. (`bin/jsdd claim_task`)
+
+**Proven by:** AC-6: manual check, recorded in spec 002 Evidence
+
+## FR-CLAIM-07 · When `jsdd done <ID> <Tn>` ticks a task, the system shall mark this session's task claim done instead of deleting it, and `jsdd claims` shall show it as "done by <owner>".
+
+Last changed: 002 (2026-12-03)
+
+- When `jsdd done <ID> <Tn>` ticks a task, the system shall mark this session's task claim done instead of deleting it, and `jsdd claims` shall show it as "done by <owner>". (`bin/jsdd cmd_done, claim_mark_done`)
+
+**Proven by:** AC-7: `bash tests/scenarios/run.sh 02`
+
+## FR-CLAIM-08 · A done task claim shall record the branch it was done on, and a later task claim from a checkout without that tick shall name the branch to merge or rebase onto.
+
+Last changed: 002 (2026-12-03)
+
+- A done task claim shall record the branch it was done on, and a later task claim from a checkout without that tick shall name the branch to merge or rebase onto. (`bin/jsdd claim_mark_done, note_unmerged`)
+
+**Proven by:** AC-8: `bash tests/scenarios/run.sh 07`
+
+## FR-CLAIM-09 · When `jsdd release <ID> [Tn]` runs, the system shall delete this session's claim, and shall refuse to release another session's claim without `--force`.
+
+Last changed: 002 (2026-12-03)
+
+- When `jsdd release <ID> [Tn]` runs, the system shall delete this session's claim, and shall refuse to release another session's claim without `--force`. (`bin/jsdd cmd_release, claim_drop`)
+
+**Proven by:** AC-9: `bash tests/scenarios/run.sh 04 07`
+
+## FR-CLAIM-10 · When `jsdd claims --mine` runs, the system shall print only the spec and task claims this session holds that are not done, never ID reservations or run markers; the Stop hook runs it for the stopping session and only warns, never blocks.
+
+Last changed: 002 (2026-12-03)
+
+- When `jsdd claims --mine` runs, the system shall print only the spec and task claims this session holds that are not done, never ID reservations or run markers; the Stop hook runs it for the stopping session and only warns, never blocks. (`bin/jsdd cmd_claims; hooks/stop-claims.sh`)
+
+**Proven by:** AC-10: `bash tests/scenarios/run.sh 07 06`
+
+## FR-CLAIM-11 · The system shall keep local claims as directories in `$GIT_COMMON/sdd-claims`, shared by every worktree of one clone, or in `specs/.claims` without git.
+
+Last changed: 002 (2026-12-03)
+
+- The system shall keep local claims as directories in `$GIT_COMMON/sdd-claims`, shared by every worktree of one clone, or in `specs/.claims` without git. (`bin/jsdd LOCAL_CLAIMS`)
+
+**Proven by:** AC-11: `bash tests/scenarios/run.sh 04`
+
+## FR-CLAIM-12 · In remote mode, the system shall store each claim as a ref `refs/sdd-claims/<name>` on the remote, taken with a push leased on its absence, so exactly one clone wins a race.
+
+Last changed: 002 (2026-12-03)
+
+- In remote mode, the system shall store each claim as a ref `refs/sdd-claims/<name>` on the remote, taken with a push leased on its absence, so exactly one clone wins a race. (`bin/jsdd claim_take, remote_push, claims_sync`)
+
+**Proven by:** AC-12: `bash tests/scenarios/run.sh 07`
+
+## FR-CLAIM-13 · While the remote is unreachable, the system shall refuse writes (claim, release, done, new, prune, `auto run`), serve reads from the last fetch and say so, and with `SDD_CLAIMS=local` claim offline and warn about those claims on later reads.
+
+Last changed: 002 (2026-12-03)
+
+- While the remote is unreachable, the system shall refuse writes (claim, release, done, new, prune, `auto run`), serve reads from the last fetch and say so, and with `SDD_CLAIMS=local` claim offline and warn about those claims on later reads. (`bin/jsdd claims_sync, local_leftovers`)
+
+**Proven by:** AC-13: `bash tests/scenarios/run.sh 07`
+
+## FR-CLAIM-14 · When `jsdd claims --prune` runs, the system shall drop claims on done or dropped specs, done task claims whose task is ticked, and ID reservations whose spec is on main (in this checkout, or on the remote's main in remote mode), and keep open claims on open specs and claims whose spec it cannot see.
+
+Last changed: 002 (2026-12-03)
+
+- When `jsdd claims --prune` runs, the system shall drop claims on done or dropped specs, done task claims whose task is ticked, and ID reservations whose spec is on main (in this checkout, or on the remote's main in remote mode), and keep open claims on open specs and claims whose spec it cannot see. (`bin/jsdd prune_claims`)
+
+**Proven by:** AC-14: `bash tests/scenarios/run.sh 02 07`
+
+## FR-CLAIM-15 · The system shall mark claims older than `SDD_STALE_HOURS` (default 8) as "(stale)" in listings and free none of them by itself.
+
+Last changed: 002 (2026-12-03)
+
+- The system shall mark claims older than `SDD_STALE_HOURS` (default 8) as "(stale)" in listings and free none of them by itself. (`bin/jsdd stale, claim_desc`)
+
+**Proven by:** AC-15: manual check, recorded in spec 002 Evidence
+
+## History
+
+| Date | Spec | Row | Change |
+| --- | --- | --- | --- |
+| 2026-12-03 | 002 | FR-CLAIM-01 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-02 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-03 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-04 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-05 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-06 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-07 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-08 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-09 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-10 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-11 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-12 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-13 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-14 | adds |
+| 2026-12-03 | 002 | FR-CLAIM-15 | adds |

@@ -188,6 +188,14 @@ With the tarball and the check in place, a split is mostly moving files: the new
 
 **Touches:** `.github/workflows/release.yml`, `.github/scripts/`, `.github/workflows/ci.yml`, `docs/machine-output.md`, and skill text that refers to the channel (overlaps with idea 10's removal of `${CLAUDE_PLUGIN_ROOT}`).
 
+### 15. Specs from other ticketing systems
+
+*From spike 005.*
+
+**Gap:** spec 006 links specs to GitHub issues only (DEC-12). Teams that track work in Jira, Linear, GitLab, or Azure Boards still copy tickets by hand and add closing references themselves.
+
+**Shape:** more values for `system` in the `tickets:` section of `specs/jsdd.yml`, each with its fixed closing form in `bin/jsdd` (Linear's magic words, Jira's key in the branch or title, GitLab's `Closes #n`, Azure Boards' `AB#n`). References stay strings in their own frontmatter key, because Jira and Linear keys (`ABC-12`) overlap the `FR-`/`NFR-` pattern that coverage reads from `refs`. The client still reads the ticket, and `bin/jsdd` stays offline.
+
 ## Larger: autonomous mode
 
 ### 12. Autonomous mode

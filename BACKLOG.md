@@ -13,11 +13,11 @@ One line per open decision: its `ND-nn`, a one-line summary, and a suggested def
 
 ## Spikes
 
-None yet. Run one with `/jsdd:spike <topic>` when a question needs research before a decision.
+- [x] **Specs from a ticketing system.** Link specs to GitHub issues (other trackers later) and draft a spec from a ticket, with `bin/jsdd` storing only references. Settled by [spike 005](specs/005-specs-from-a-ticketing-system/spec.md): DEC-12 to DEC-18.
 
 ## Next: after the milestone
 
-- **Make skill text client-neutral (P3).** `skills/{init,specify,auto,baseline,spike}/SKILL.md` name the client tool `AskUserQuestion`; reword them to ask with a multiple-choice question in client-neutral terms.
+- **Make skill text client-neutral (P3) (#53).** `skills/{init,specify,auto,baseline,spike}/SKILL.md` name the client tool `AskUserQuestion`; reword them to ask with a multiple-choice question in client-neutral terms.
 - **CONTRIBUTING.md "Layout" is out of date.** It lists 3 agents (`sdd-product` is missing) and leaves out the `protect-run-files`, `pre-ask-park`, and `stop-autopilot` hooks.
 - **`/jsdd:baseline` review happens only in chat.** Step 3 shows the candidate rows as a table in the conversation; write them into the draft spec (and the owner questions as `[NEEDS CLARIFICATION]` markers) first, and ask the owner to review the file. Found by spec 001.
 - **Progress should count only tasks.** `spec_facts` counts every checkbox in tasks.md, sub-bullets included, so the board can show `1/2 ready to verify` when all `**Tn**` tasks are ticked. Count only `**Tn**` (and `**AC-n**` in a baseline). Found by spec 001.
@@ -37,4 +37,5 @@ None yet. Run one with `/jsdd:spike <topic>` when a question needs research befo
 - **A `jsdd` command for the commit-message rule,** if the MCP channel needs it: today the rule lives only in the plugin's hook (DEC-02). Found by spec 004.
 - **Hook edge cases.** Commands like `env X=1 git commit` or `/usr/bin/git commit` are not checked, nor `-F <file>` or editor messages; `protect-run-files.sh` takes paths relative to `cwd`'s repository, not the file's; the missing-tools line says STATUS.md regeneration is off when only Python is missing; notices are marked seen when printed; the board refresh matches nested spec folders, ignores `SDD_REQUIREMENTS`, and outside git runs in `$CLAUDE_PROJECT_DIR`. Decide which are bugs. Found by spec 004.
 - **Test steps for untested hook behavior.** The claims section at session start; the missing-tools line; the notice header; the commit's `--no-edit`; running without Python or jq; PLAN.md and spec.md edits; `--message`, `-am`, `--message=`; the blocked commit's stderr text; exit 2 from the run hooks; Windows path handling outside Windows CI; global options and separators in commit detection; heredoc messages and `[meta]` acceptance; malformed hook input. Found by spec 004.
+- **Specs linked to GitHub issues.** Deliver DEC-12 to DEC-18 from spike 005: spec [006](specs/006-specs-linked-to-github-issues/spec.md), draft.
 - **The rest of the roadmap.** Ideas 4 to 8, 10, 11, and the open parts of 12 and 13: see [ROADMAP.md](ROADMAP.md) and its "Suggested order".

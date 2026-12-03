@@ -53,13 +53,13 @@ for d in $dirs; do
         rest = l; done = ""
         while (match(rest, /\/jsdd:[a-z]+/)) {
           name = substr(rest, RSTART + 6, RLENGTH - 6)
-          if (!index(done substr(rest, 1, RSTART - 1), "the " name " skill")) problem("/jsdd:" name " without \"the " name " skill\" before it")
+          if (!index(tolower(done substr(rest, 1, RSTART - 1)), "the " name " skill")) problem("/jsdd:" name " without \"the " name " skill\" before it")
           done = done substr(rest, 1, RSTART + RLENGTH - 1); rest = substr(rest, RSTART + RLENGTH)
         }
         if (l ~ /(sdd-reviewer|sdd-product|sdd-surveyor|spike-researcher)`? agent/ && !index(l, "references/"))
           problem("a plugin agent named without its prompt (references/<helper>.md)")
         low = tolower(l)
-        if ((low ~ /(^|[^a-z])hooks?([^a-z]|$)|session start|settings\.local\.json|claude code|plugin/) &&
+        if ((low ~ /(^|[^a-z])hooks?([^a-z]|$)|session[- ]start|settings\.local\.json|claude code|plugin/) &&
             !(index(low, "where available") || index(low, "where your client") || index(l, "in Claude Code,") || index(low, "where the kit runs as")))
           problem("a client feature (hook, session start, settings, Claude Code, plugin) with no neutral alternative")
         # references/<file> exists, in this skill or in the one the line names.

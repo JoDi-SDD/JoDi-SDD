@@ -8,7 +8,7 @@ argument-hint: <idea | PLAN.md item | spec ID | #n>
 
 Input: the input the skill was started with
 
-**Docs folder.** `docs/` in this skill means the project's docs folder: `docs_dir` in `specs/jsdd.yml`, or `docs` when it is not set. The session-start context names it when it is not `docs/`, and `jsdd paths` prints the path of every kit document. Read and write the kit's documents there, and give the folder to the agents you launch.
+**Docs folder.** `docs/` in this skill means the project's docs folder: `docs_dir` in `specs/jsdd.yml`, or `docs` when it is not set. `jsdd paths` prints it and the path of every kit document (where your client runs the kit's session-start hook, its context names the folder too when it is not `docs/`). Read and write the kit's documents there, and give the folder to the helpers you start.
 
 You write the WHAT and WHY of one slice of work. You do not plan or implement.
 
@@ -74,7 +74,7 @@ A verification found gaps and the user chose to change the spec for some of them
 
 ## 4. Clarify
 
-- Collect the open markers. Ask the user the most important ones (up to five, those that change scope or behavior most) together, as multiple-choice questions (your client's question tool where it has one), with a recommended answer first where you have one (gate `spec.clarify`).
+- Collect the open markers. Ask the user the most important ones (up to five, those that change scope or behavior most) together, as multiple-choice questions in one call (your client's question tool where it has one), with a recommended answer first where you have one (gate `spec.clarify`).
 - Write each answer into the spec where it belongs, and record it under Open questions as `Q: … A: … (date)`. Leave unanswered markers in place.
 - Add a changelog line for what changed.
 

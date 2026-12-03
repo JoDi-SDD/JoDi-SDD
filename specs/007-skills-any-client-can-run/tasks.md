@@ -42,7 +42,7 @@
   - check: `bash .github/scripts/check-skills.sh skills/init skills/spike skills/auto`
   - init: `jsdd starter constitution` in place of the plugin path, and the install.sh migration as "Where the kit runs as a Claude Code plugin, …". auto: `jsdd template run-report`, and the Stop hook and `settings.local.json` as "where available" alternatives.
 
-- [ ] **T8** Check the skill descriptions after the rewording → AC-3, AC-5
+- [x] **T8** Check the skill descriptions after the rewording → AC-3, AC-5
   - files: `skills/*/SKILL.md` (frontmatter `description`)
   - check: `bash .github/scripts/check-skills.sh`
   - Each description stays under 1024 characters and names other skills by the DEC-19 phrasing. The whole repository passes the checker.

@@ -8,7 +8,7 @@ argument-hint: "[<spec ID> | setup | --dry-run | doctor]"
 
 Input: the input the skill was started with
 
-**Docs folder.** `docs/` in this skill means the project's docs folder: `docs_dir` in `specs/jsdd.yml`, or `docs` when it is not set. The session-start context names it when it is not `docs/`, and `jsdd paths` prints the path of every kit document. Read and write the kit's documents there, and give the folder to the agents you launch.
+**Docs folder.** `docs/` in this skill means the project's docs folder: `docs_dir` in `specs/jsdd.yml`, or `docs` when it is not set. `jsdd paths` prints it and the path of every kit document (where your client runs the kit's session-start hook, its context names the folder too when it is not `docs/`). Read and write the kit's documents there, and give the folder to the helpers you start.
 
 Two modes run work with nobody asked:
 
@@ -41,9 +41,9 @@ In both, every gate is passed by a check, the fresh-context reviewer, or a rule 
 - **Budgets.** `jsdd budget attempts_per_task` caps the attempts at one task; `jsdd run status <ID>` fails when the wall-time budget is spent (in a loop, the loop's clock). Check it between phases; when it fails, go to step 4. The full suite runs at least once per verification round and counts against the wall time: note its duration (from `jsdd suite`) in the Timeline.
 - **Keep going.** Do not end your turn until the run (or the loop) is ended (where your client has a stop hook, it sends you back while the run is open, as long as you keep making progress).
 
-## A. Setup (the auto skill's `/jsdd:auto setup`)
+## A. Setup
 
-The person is here: ask, with recommended answers first.
+Run as the auto skill's setup (`/jsdd:auto setup`). The person is here: ask, with recommended answers first.
 
 1. Run `jsdd mode --check` and read `specs/jsdd.yml` if it exists. Keep what is there; change only the `modes` list and the `autonomous:` section.
 2. Ask these as multiple-choice questions (your client's question tool where it has one), in one call:
@@ -130,7 +130,9 @@ Reached when the spec is `done`, parked, or the budget ran out. A run that commi
 - `jsdd run end <ID>`. Release any claim this session still holds (`jsdd claims --mine`; `jsdd release <ID> [Tn]`).
 - In a loop, go back to step 6. Otherwise report in a few lines: the pull request link (or why there is none), the outcome, the tasks built, each decision and product decision made without the person (from the run report), what parked and what the person must decide to unpark it, and the next step: review the pull request; for a parked spec, settle the question, `jsdd unpark <ID>`, and run the auto skill (`/jsdd:auto <ID>`) again to continue on the same branch.
 
-## 6. The loop (autonomous, the auto skill (`/jsdd:auto`) with no ID)
+## 6. The loop (autonomous, with no ID)
+
+The auto skill (`/jsdd:auto`) started with no ID runs this loop.
 
 1. **Start.** `jsdd mode` must say `autonomous`. Run `jsdd auto doctor`: anything under FIX stops the loop before it starts, with the fix. Run `jsdd auto dry-run` and show it to the person in a few lines, saying the loop starts now and asks nothing. `jsdd run start --loop`. Create the loop report `specs/runs/<date>-<n>.md` (the next free `<n>` for today) from `jsdd template loop-report`.
 2. **Take the next spec.** `jsdd run next` prints its ID and starts its run, or exits non-zero saying why the loop takes no more: the queue is empty, `specs_per_run` is reached, or the wall-time budget is spent. Then go to 4.

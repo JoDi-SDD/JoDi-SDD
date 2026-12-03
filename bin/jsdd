@@ -1665,6 +1665,7 @@ autopilot   yes  yes'
 # what it decides and which skills reach it. A new mode adds a column; a new gate a row.
 GATES='spec.split               ask|auto|park  ask  auto  ask   Split a spec larger than a few days into several (specify)
 spec.clarify             ask|auto|park  ask  auto  ask   Answer a [NEEDS CLARIFICATION] question about behavior (specify; autonomous: sdd-product, up to the product class of the charter)
+ticket.paraphrase        ask|park       ask  park  ask   Approve the paraphrase of an issue that a spec is drafted from (specify)
 depends.override         ask|park       ask  park  park  Go ahead while a spec in depends_on is not done (plan, spike)
 spec.approve             ask|auto|park  ask  auto  auto  Approve a spec for planning (plan)
 plan.approve             ask|auto|park  ask  auto  auto  Approve a plan or amendment for implementing (implement)

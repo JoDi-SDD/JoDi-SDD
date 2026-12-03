@@ -27,7 +27,7 @@
   - `next_json` maps the `-` column to `[]`.
   - Steps: a Tickets column when on, none when off; `tickets` arrays in both JSON documents (empty when off); with ticketing off, the `specs[]` key set is the 13 earlier keys plus `tickets`; with ticketing off, `status`, `status --json`, and `pr` stdout are byte-identical before and after adding `tickets: ["#42"]` to a spec; `$KIT/docs/machine-output.md` lists `tickets[]`.
 
-- [ ] **T5** [P] Draft a spec from an issue in `/jsdd:specify`, with the `ticket.paraphrase` gate and untrusted issue text → AC-9, AC-10
+- [x] **T5** [P] Draft a spec from an issue in `/jsdd:specify`, with the `ticket.paraphrase` gate and untrusted issue text → AC-9, AC-10
   - files: `skills/specify/SKILL.md`, `agents/sdd-product.md`, `bin/jsdd` (`GATES`)
   - check: `bash tests/scenarios/run.sh 05`
   - The step reads the setting from `jsdd mode`, names no client tool, turns a URL into `#n` or `owner/repo#n`, writes `tickets` and `tickets_read`, and does nothing extra when ticketing is off. `argument-hint` gains `#n`.

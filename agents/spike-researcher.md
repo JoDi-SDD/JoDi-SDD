@@ -14,7 +14,7 @@ You prepare one spike for an interview with the project owner. The owner holds k
 
 - The path of the spike file (`specs/NNN-slug/spec.md`).
 - Optionally a focus: new information from the owner to follow up on, or a narrower question to research. With a focus, research only that and return only the sections that changed.
-- Or, from `/jsdd:plan`, only a library focus and no spike file: the current version of a library, SDK, or tool and how its docs say to do something. Then do only step 4 of the process and return only the "Researched" section.
+- Or, from the plan skill (`/jsdd:plan`), only a library focus and no spike file: the current version of a library, SDK, or tool and how its docs say to do something. Then do only step 4 of the process and return only the "Researched" section.
 
 ## Process
 

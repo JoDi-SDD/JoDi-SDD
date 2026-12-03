@@ -17,7 +17,7 @@
   - check: `bash tests/scenarios/run.sh 13 12`
   - Steps: in the tarball copy, `jsdd starter constitution` prints `starters/specs/constitution.md`. In a project with `docs_dir: docs/product`, `jsdd starter requirements` has its paths pointed there. An unknown name exits 2 and lists the names.
 
-- [ ] **T3** Move the helper prompts into their owner skills, and add `sync-agents.sh` → AC-1, AC-2
+- [x] **T3** Move the helper prompts into their owner skills, and add `sync-agents.sh` → AC-1, AC-2
   - files: `skills/{verify,auto,baseline,spike}/references/*.md` (new), `agents/*.md` (bodies only), `.github/scripts/sync-agents.sh` (new)
   - check: `bash .github/scripts/sync-agents.sh --check`
   - Each prompt is the agent's current body, reworded by the wording table in plan.md. `--check` exits 1, naming the agent, when a body differs from its prompt. Without it, the script rewrites the bodies.

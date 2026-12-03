@@ -52,6 +52,8 @@
 - [ ] **T9** Exercise the paste path of drafting from an issue → AC-9 (A1/G1)
   - files: none (the throwaway sample-crm clone)
   - check: manual: following specify step 2a with no GitHub tool in use, the skill asks the person to paste the issue, the person pastes it, and the draft is a paraphrase with `tickets` and `tickets_read` written
+  - Setup: the session does not use `gh` or any GitHub connector for this step, so the skill has no tool to read the issue.
+  - Record the result in AC-9's Evidence row.
 
 ## Evidence
 

@@ -174,3 +174,7 @@ Source: verify-report.md round 1, approved by JoDi27 on 2026-12-03.
 | --- | --- |
 | AC-9 | T9: manual: the specify-from-issue step run without a GitHub tool asks the person to paste the issue, and the person pastes it |
 
+#### Risks
+
+None: A1 gathers evidence and records follow-ups; no code changes.
+

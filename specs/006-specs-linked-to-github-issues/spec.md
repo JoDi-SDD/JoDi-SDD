@@ -2,7 +2,7 @@
 id: 006
 title: "Specs linked to GitHub issues"
 type: feature
-status: planned
+status: in-progress
 phase: 2
 depends_on: []
 refs: ["BACKLOG.md Next: Specs linked to GitHub issues", "FR-ISSUE-01", "FR-ISSUE-02", "FR-ISSUE-03", "FR-ISSUE-04", "FR-ISSUE-05", "FR-ISSUE-06", "FR-ISSUE-07", "FR-ISSUE-08", "FR-SPEC-10", "FR-SPEC-16", "FR-AUTO-02"]
@@ -135,3 +135,4 @@ A project has no `tickets:` section. Every command and skill behaves as it does 
 - 2026-12-03 Implementing (plan approved by JoDi27, by running /jsdd:implement).
 - 2026-12-03 Verification round 1 found gaps; fixes approved, see verify-report.md.
 - 2026-12-03 Amendment A1 planned from verification round 1 (T9; G3 Deviation; G4 to BACKLOG.md; G2 dropped).
+- 2026-12-03 Implementing amendment A1 (approved by JoDi27, by asking to finish it).

@@ -38,3 +38,25 @@ out=$(jsdd mode --check 2>&1) && fail "mode --check accepted tickets: without sy
 has "$out" "specs/jsdd.yml:2: tickets needs system: github" || fail "no line for the missing system: $out"
 no_tickets_section
 jsdd mode --check >/dev/null || fail "specs/jsdd.yml is invalid again without the section"
+
+step "with ticketing on, an entry that is not #n or owner/repo#n is warned about once and ignored"
+tickets_section github
+edit "$spec" 's|^refs:|tickets: ["42", "#7"]\
+refs:|'
+err=$(jsdd status 2>&1 >/dev/null)
+[ "$(printf '%s\n' "$err" | grep -c "warning: 001 tickets: '42' is not #n or owner/repo#n")" = 1 ] || fail "expected one warning about 42: $err"
+has "$err" "'#7'" && fail "a valid entry was warned about: $err"
+err=$(jsdd status --json --write 2>&1 >/dev/null)
+json=$(jsdd status --json --write 2>/dev/null)
+[ "$(printf '%s' "$json" | jq '[.warnings[] | select(test("001 tickets"))] | length')" = 1 ] || fail "status --json --write did not warn exactly once: $json"
+has "$(jsdd status 2>&1)" "warning: 002" && fail "a spec without tickets was warned about"
+
+step "with ticketing off, a spec that lists tickets is warned about and they are ignored"
+no_tickets_section
+frontmatter "$spec" tickets '["#42"]'
+expect "warning: 001 lists tickets, but ticketing is not on" jsdd status
+
+step "auto queue still reads every spec with the new field"
+frontmatter "$spec" status approved
+has "$(jsdd auto queue 2>&1)" "feature: plan, implement, verify" || fail "auto queue lost spec 001: $(jsdd auto queue 2>&1)"
+frontmatter "$spec" status draft

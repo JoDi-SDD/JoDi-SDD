@@ -10,7 +10,7 @@
     - `mode --check` accepts `system: github`, and exits 2 naming the line for `system: jira`, an extra key, and a `tickets:` section without `system`;
     - `jsdd mode` prints `tickets: github` only while ticketing is on, and `mode --json` has `tickets` (`"github"` or `null`).
 
-- [ ] **T2** Read `tickets` from frontmatter, and warn on invalid entries and on tickets while ticketing is off → AC-4, AC-5
+- [x] **T2** Read `tickets` from frontmatter, and warn on invalid entries and on tickets while ticketing is off → AC-4, AC-5
   - files: `bin/jsdd` (`spec_facts`, `records` with `RECORDS_WARN`, `cmd_status`, `queue_rows`), `tests/scenarios/14-tickets.sh`
   - check: `bash tests/scenarios/run.sh 14 02 06 08`
   - `queue_rows` names the new 14th field before `waiting` in its `read`.

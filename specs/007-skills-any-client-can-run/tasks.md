@@ -2,7 +2,7 @@
 
 ## Tasks
 
-- [ ] **T1** Write the core tarball's `SKILL.md` frontmatter with `argument-hint` under `metadata`, test first → AC-3
+- [x] **T1** Write the core tarball's `SKILL.md` frontmatter with `argument-hint` under `metadata`, test first → AC-3
   - files: `tests/scenarios/13-core-bundle.sh`, `.github/scripts/skill-frontmatter.awk` (new), `.github/scripts/bundle.sh`
   - check: `bash tests/scenarios/run.sh 13`
   - Steps:

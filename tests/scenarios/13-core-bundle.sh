@@ -22,6 +22,37 @@ mkdir "$TMP/core"
 (cd "$TMP/core" && tar -xzf "$TMP/core.tar.gz")
 core() { bash "$TMP/core/bin/jsdd" "$@"; }
 
+step "the copy's skills carry their argument hint under metadata, and nothing else changes"
+# hint <file> <regex for the line>: the hint's value, without its double quotes.
+hint() { awk -v re="$2" '$0 ~ re { sub(/^[^:]*: */, ""); sub(/^"/, ""); sub(/"$/, ""); print; exit }' "$1"; }
+mkdir "$TMP/plain"
+(cd "$KIT" && git archive "$ref" -- skills) | (cd "$TMP/plain" && tar -xf -)
+n=0
+for f in "$TMP"/plain/skills/*/SKILL.md; do
+  name=$(basename "$(dirname "$f")") t="$TMP/core/skills/$name/SKILL.md"
+  ! grep -q '^argument-hint:' "$t" || fail "$name: the copy still has a top-level argument-hint"
+  wanthint=$(hint "$f" '^argument-hint:')
+  [ -n "$wanthint" ] || continue
+  n=$((n + 1))
+  grep -q '^metadata:$' "$t" || fail "$name: the copy has no metadata block"
+  grep -q '^  argument-hint: ".*"$' "$t" || fail "$name: the copy's hint is not double-quoted: $(grep argument-hint "$t")"
+  [ "$(hint "$t" '^  argument-hint:')" = "$wanthint" ] || fail "$name: the copy's hint is '$(hint "$t" '^  argument-hint:')', want '$wanthint'"
+  [ "$(grep -c '^metadata:' "$t")" = 1 ] || fail "$name: more than one metadata key"
+  grep -v '^argument-hint:' "$f" >"$TMP/a"; grep -v -e '^metadata:$' -e '^  argument-hint:' "$t" >"$TMP/b"
+  cmp -s "$TMP/a" "$TMP/b" || fail "$name: the copy changed more than the hint: $(diff "$TMP/a" "$TMP/b")"
+done
+[ "$n" -ge 9 ] || fail "only $n skills have a hint to check"
+grep -q '^  argument-hint: "\[<spec ID> | setup' "$TMP/core/skills/auto/SKILL.md" || fail "the auto skill's quoted hint changed: $(grep argument-hint "$TMP/core/skills/auto/SKILL.md")"
+rm -rf "$TMP/plain/skills"
+(cd "$KIT" && git archive "$ref" -- bin/jsdd templates starters LICENSE) | (cd "$TMP/plain" && tar -xf -)
+for d in bin templates starters LICENSE; do
+  diff -r "$TMP/plain/$d" "$TMP/core/$d" >/dev/null || fail "$d differs from the ref in the copy"
+done
+
+step "a bundle is the same when the machine signs commits"
+(cd "$KIT" && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgSign GIT_CONFIG_VALUE_0=true .github/scripts/bundle.sh "$ref" "$TMP/signed.tar.gz")
+cmp -s "$TMP/core.tar.gz" "$TMP/signed.tar.gz" || fail "a bundle with commit.gpgSign=true differs"
+
 step "the copy reports the release's version, outside any project"
 cd "$TMP"
 [ "$(core version)" = "$want" ] || fail "jsdd version printed $(core version), want $want"

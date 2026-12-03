@@ -121,6 +121,17 @@
 | FR-ISSUE-07 | `/jsdd:status` can list open issues that no spec names, using the client's tools. | DEC-17, spike 005 | C |
 | FR-ISSUE-08 | BACKLOG.md and PLAN.md lines cite their issue as "(#n)", documented in the workflow guide and CONTRIBUTING.md; `jsdd` does not parse it. | DEC-18, spike 005 | S |
 
+### 1.6 Skills any client can run (FR-SKILL)
+
+`skills/` as a surface every channel serves unchanged: helper prompts, frontmatter, and wording. New with spec 007 (#51, #52, #53); constitution P3. Rows start at 01.
+
+| ID | Requirement | Source | Pri |
+|---|---|---|---|
+| FR-SKILL-01 | The prompt of every fresh-context helper a skill launches ships inside `skills/`, the skill points to it, and the plugin's agents run from the same text. | #51, P3 | M |
+| FR-SKILL-02 | Every skill's frontmatter conforms to the Agent Skills format, and the plugin still shows each skill's argument hint. | #52 | M |
+| FR-SKILL-03 | Skill text names no client-specific feature without a neutral alternative, and gets templates and starters through `jsdd`, while the plugin's behavior stays the same. | #53, P3 | M |
+| FR-SKILL-04 | CI fails, naming the file, when a change to `skills/` breaks FR-SKILL-01 to 03. | #53 | S |
+
 ### Areas the milestone does not touch
 
 Project setup and docs folder (FR-INIT), existing code and research (FR-BASE), and the machine and cloud interface (FR-MACH) have no rows. Each gets a baseline when work first touches it.

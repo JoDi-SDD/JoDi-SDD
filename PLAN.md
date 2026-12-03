@@ -20,7 +20,7 @@ Each is a baseline spec run with `/jsdd:baseline <area>`: it records the area's 
 
 - [x] **Baseline: Spec lifecycle and board** · FR-SPEC-01, FR-SPEC-02, FR-SPEC-03, FR-SPEC-04, FR-SPEC-05, FR-SPEC-06, FR-SPEC-07, FR-SPEC-08, FR-SPEC-09, FR-SPEC-10, FR-SPEC-11, FR-SPEC-12, FR-SPEC-13, FR-SPEC-14, FR-SPEC-15, FR-SPEC-16, FR-SPEC-17, FR-SPEC-18
 - [x] **Baseline: Parallel sessions and claims** · FR-CLAIM-01, FR-CLAIM-02, FR-CLAIM-03, FR-CLAIM-04, FR-CLAIM-05, FR-CLAIM-06, FR-CLAIM-07, FR-CLAIM-08, FR-CLAIM-09, FR-CLAIM-10, FR-CLAIM-11, FR-CLAIM-12, FR-CLAIM-13, FR-CLAIM-14, FR-CLAIM-15
-- [ ] **Baseline: Modes and unattended work** · FR-AUTO
+- [x] **Baseline: Modes and unattended work** · FR-AUTO-01, FR-AUTO-02, FR-AUTO-03, FR-AUTO-04, FR-AUTO-05, FR-AUTO-06, FR-AUTO-07, FR-AUTO-08, FR-AUTO-09, FR-AUTO-10, FR-AUTO-11, FR-AUTO-12, FR-AUTO-13, FR-AUTO-14, FR-AUTO-15, FR-AUTO-16, FR-AUTO-17
 - [ ] **Baseline: Session guardrails** · FR-HOOK
 
 ### Spikes

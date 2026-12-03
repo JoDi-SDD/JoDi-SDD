@@ -10,13 +10,13 @@ Last changed: 003 (2026-12-03)
 
 **Proven by:** AC-1: `bash tests/scenarios/run.sh 05 06 09`
 
-## FR-AUTO-02 · When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid.
+## FR-AUTO-02 · When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values, a `tickets:` section whose only key is `system: github`), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid.
 
-Last changed: 003 (2026-12-03)
+Last changed: 006 (2026-12-03)
 
-- When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid. (`bin/jsdd config_lines, config_errors, cmd_mode`)
+- When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values, and a `tickets:` section whose only key is `system` with the value `github`), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid. (`bin/jsdd config_lines, config_errors, cmd_mode`)
 
-**Proven by:** AC-2: `bash tests/scenarios/run.sh 05 08 06 09`
+**Proven by:** AC-2 (spec 003): `bash tests/scenarios/run.sh 05 08 06 09`; AC-2 (spec 006): `bash tests/scenarios/run.sh 14`
 
 ## FR-AUTO-03 · When `jsdd gate <gate>` runs, the system shall print `ask`, `auto`, or `park`: always `ask` in manual; in autopilot the project's `autopilot:` override, else the built-in table; in autonomous the project's `autonomous:` override, else the preset, else the built-in table; an unknown gate exits 2, and `mode --explain` tags each gate the project or preset sets.
 
@@ -159,3 +159,4 @@ Last changed: 003 (2026-12-03)
 | 2026-12-03 | 003 | FR-AUTO-15 | adds |
 | 2026-12-03 | 003 | FR-AUTO-16 | adds |
 | 2026-12-03 | 003 | FR-AUTO-17 | adds |
+| 2026-12-03 | 006 | FR-AUTO-02 | modifies |

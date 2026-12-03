@@ -451,7 +451,9 @@ count() {
 
 # records: one tab-separated line per spec:
 # id, type, status, phase, depends_on, done, total, open questions, title, dir,
-# spec claim ("-" if none), task note ("-" if none), parked ("<gate>: <reason>", or "-")
+# spec claim ("-" if none), task note ("-" if none), parked ("<gate>: <reason>", or "-"),
+# tickets (comma-separated, "-" if none or while ticketing is off).
+# With RECORDS_WARN set, it also warns on stderr about tickets it ignores.
 # spec_facts <spec.md> <progress file> [plan.md]: what records needs from a
 # spec's files, read by one awk, as shell assignments of f_id, f_type,
 # f_status, f_phase, f_deps, f_title, f_parked (as fm reads them; f_deps without
@@ -500,14 +502,23 @@ spec_facts() {
     END {
       deps = fmv["depends_on"]; gsub(/[][ "\047]/, "", deps)
       parked = fmv["parked"]; gsub(/\t/, " ", parked)
-      printf "f_id=%s f_type=%s f_status=%s f_phase=%s f_deps=%s f_title=%s f_parked=%s f_done=%d f_total=%d f_open=%d\n",
-        sq(fmv["id"]), sq(fmv["type"]), sq(fmv["status"]), sq(fmv["phase"]), sq(deps), sq(fmv["title"]), sq(parked), done, total, open
+      # tickets: the valid #n and owner/repo#n entries, and the others.
+      tk = fmv["tickets"]; gsub(/[][ \t"\047]/, "", tk); m = split(tk, ta, ","); good = ""; bad = ""
+      for (i = 1; i <= m; i++) {
+        if (ta[i] == "") continue
+        if (ta[i] ~ /^#[0-9]+$/ || ta[i] ~ /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+#[0-9]+$/) good = good (good == "" ? "" : ",") ta[i]
+        else bad = bad (bad == "" ? "" : ",") ta[i]
+      }
+      printf "f_id=%s f_type=%s f_status=%s f_phase=%s f_deps=%s f_title=%s f_parked=%s f_done=%d f_total=%d f_open=%d f_tickets=%s f_badtickets=%s\n",
+        sq(fmv["id"]), sq(fmv["type"]), sq(fmv["status"]), sq(fmv["phase"]), sq(deps), sq(fmv["title"]), sq(parked), done, total, open, sq(good), sq(bad)
     }' role=spec "$1" role=plan "$plan" role=progress "$2"
 }
 
 records() {
   local d b spec id type status phase deps title progress done total open num sclaim tnote parked
-  local f_id f_type f_status f_phase f_deps f_title f_parked f_done f_total f_open
+  local f_id f_type f_status f_phase f_deps f_title f_parked f_done f_total f_open f_tickets f_badtickets
+  local ton=0 tk e rest
+  ! tickets_on || ton=1
   for d in "$SPECS_DIR"/[0-9][0-9][0-9]-*/; do
     [ -d "$d" ] || continue
     d=${d%/}; b=${d##*/}
@@ -531,9 +542,21 @@ records() {
     if [ "$status" = draft ] && [ -f "$d/verify-report.md" ] &&
       uncomment "$d/verify-report.md" | grep -q '^\*\*Decision:\*\* approved'; then tnote="verify spec change"; fi
     parked=$f_parked
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    tk=-; [ $ton = 0 ] || tk=${f_tickets:--}
+    if [ -n "${RECORDS_WARN:-}" ]; then
+      if [ $ton = 1 ]; then
+        rest=$f_badtickets
+        while [ -n "$rest" ]; do
+          e=${rest%%,*}; case $rest in *,*) rest=${rest#*,} ;; *) rest="" ;; esac
+          echo "warning: $id tickets: '$e' is not #n or owner/repo#n; it is ignored" >&2
+        done
+      elif [ -n "$f_tickets$f_badtickets" ]; then
+        echo "warning: $id lists tickets, but ticketing is not on (no valid tickets: section in $MODES_REL); they are ignored" >&2
+      fi
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
       "$id" "${type:--}" "${status:--}" "${phase:--}" "${deps:--}" "$done" "$total" "$open" "$title" "$b" \
-      "$sclaim" "${tnote:--}" "${parked:--}"
+      "$sclaim" "${tnote:--}" "${parked:--}" "$tk"
   done
 }
 
@@ -1008,21 +1031,30 @@ cmd_new() {
 }
 
 board() {
-  records | sort | awk -F '\t' '
+  local ton=0
+  ! tickets_on || ton=1
+  records | sort | awk -F '\t' -v ton=$ton '
     BEGIN {
-      print "| ID | Type | Status | Phase | Progress | Open Qs | Depends on | Title |"
-      print "| --- | --- | --- | --- | --- | --- | --- | --- |"
+      # While ticketing is on, a Tickets column follows "Depends on".
+      if (ton) {
+        print "| ID | Type | Status | Phase | Progress | Open Qs | Depends on | Tickets | Title |"
+        print "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+      } else {
+        print "| ID | Type | Status | Phase | Progress | Open Qs | Depends on | Title |"
+        print "| --- | --- | --- | --- | --- | --- | --- | --- |"
+      }
     }
     {
       prog = ($7 > 0) ? $6 "/" $7 : "-"
       if ($12 == "all tasks done") { prog = prog " ready to verify"; ready[$3]++ }
       t = $9; gsub(/\|/, "\\|", t)   # a | would end the table cell
       st = $3; if ($13 != "-") { st = st ", parked"; parked++ }
-      printf "| %s | %s | %s | %s | %s | %s | %s | [%s](%s/) |\n", $1, $2, st, $4, prog, ($8 > 0 ? $8 : ""), ($5 == "-" ? "" : $5), t, $10
+      tk = ""; if (ton) { tk = ($14 == "-" ? "" : $14); gsub(/,/, " ", tk); tk = tk " | " }
+      printf "| %s | %s | %s | %s | %s | %s | %s | %s[%s](%s/) |\n", $1, $2, st, $4, prog, ($8 > 0 ? $8 : ""), ($5 == "-" ? "" : $5), tk, t, $10
       n[$3]++; total++
     }
     END {
-      if (!total) { print "| | | | | | | | No specs yet |" ; exit }
+      if (!total) { print (ton ? "| | | | | | | | | No specs yet |" : "| | | | | | | | No specs yet |"); exit }
       printf "\n%d specs:", total
       split("draft approved planned in-progress done blocked dropped", order, " ")
       for (i = 1; i <= 7; i++) if (n[order[i]]) {
@@ -1038,11 +1070,11 @@ board() {
 # next_rows: what "next" shows, one tab-separated line each: kind, id, type,
 # status, title, then for "ready" the command to run, for "parked" the gate and
 # reason, for "waiting" the specs it waits on (comma-separated), for "blocked"
-# why. Kinds come in that order; within "ready", in the order to work on them.
+# why, then the spec's tickets (comma-separated, or "-"). Kinds come in that order; within "ready", in the order to work on them.
 next_rows() {
   records | sort | awk -F '\t' '
-    { id[NR] = $1; st[$1] = $3; deps[$1] = $5; title[$1] = $9; open[$1] = $8; type[$1] = $2; sclaim[$1] = $11; tnote[$1] = $12; parked[$1] = $13 }
-    function row(kind, k, more) { t = title[k]; gsub(/\t/, " ", t); printf "%s\t%s\t%s\t%s\t%s\t%s\n", kind, k, type[k], st[k], t, more }
+    { id[NR] = $1; st[$1] = $3; deps[$1] = $5; title[$1] = $9; open[$1] = $8; type[$1] = $2; sclaim[$1] = $11; tnote[$1] = $12; parked[$1] = $13; tickets[$1] = ($14 == "" ? "-" : $14) }
+    function row(kind, k, more) { t = title[k]; gsub(/\t/, " ", t); printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", kind, k, type[k], st[k], t, more, tickets[k] }
     END {
       rank["in-progress"] = 1; rank["planned"] = 2; rank["approved"] = 3; rank["draft"] = 4
       for (r = 1; r <= 4; r++) for (i = 1; i <= NR; i++) {
@@ -1091,7 +1123,8 @@ next_up() {
 next_json() {
   next_rows | jq -R -s -c '
     split("\n") | map(select(length > 0) | split("\t")) as $r
-    | def base: { id: .[1], type: .[2], status: .[3], title: .[4] };
+    | def base: { id: .[1], type: .[2], status: .[3], title: .[4],
+                  tickets: (if (.[6] // "-") == "-" then [] else (.[6] | split(",")) end) };
       { ready:   [$r[] | select(.[0] == "ready")   | base + { next: .[5] }],
         parked:  [$r[] | select(.[0] == "parked")  | base + { gate: (.[5] | split(": ")[0]), reason: (.[5] | split(": ")[1:] | join(": ")) }],
         waiting: [$r[] | select(.[0] == "waiting") | base + { waiting_on: (.[5] | split(",")) }],
@@ -1632,6 +1665,7 @@ autopilot   yes  yes'
 # what it decides and which skills reach it. A new mode adds a column; a new gate a row.
 GATES='spec.split               ask|auto|park  ask  auto  ask   Split a spec larger than a few days into several (specify)
 spec.clarify             ask|auto|park  ask  auto  ask   Answer a [NEEDS CLARIFICATION] question about behavior (specify; autonomous: sdd-product, up to the product class of the charter)
+ticket.paraphrase        ask|park       ask  park  ask   Approve the paraphrase of an issue that a spec is drafted from (specify)
 depends.override         ask|park       ask  park  park  Go ahead while a spec in depends_on is not done (plan, spike)
 spec.approve             ask|auto|park  ask  auto  auto  Approve a spec for planning (plan)
 plan.approve             ask|auto|park  ask  auto  auto  Approve a plan or amendment for implementing (implement)
@@ -1785,14 +1819,15 @@ mode_allowed() {
 config_errors() {
   load_config
   [ -f "$MODES_FILE" ] || return 0
-  local f=$MODES_REL t n s k v seen="|" row allowed m version="" default="" dline=""
+  local f=$MODES_REL t n s k v seen="|" row allowed m version="" default="" dline="" tline="" tsys=""
   while IFS="$(printf '\t')" read -r t n s k v; do
     case $t in
       '!') echo "$f:$n: $s" ;;
       S)
         case $seen in *"|$s|"*) echo "$f:$n: '$s' appears twice" ;; esac
         seen="$seen$s|"
-        if [ -z "$(mode_field "$s" 2)" ]; then echo "$f:$n: unknown key '$s' (a section must be a mode: $(mode_names))"
+        if [ "$s" = tickets ]; then tline=$n
+        elif [ -z "$(mode_field "$s" 2)" ]; then echo "$f:$n: unknown key '$s' (a section must be tickets or a mode: $(mode_names))"
         elif [ "$s" = manual ]; then echo "$f:$n: manual cannot be changed: every gate in it asks"
         fi ;;
       K)
@@ -1814,8 +1849,14 @@ config_errors() {
             docs_dir) [ -z "$(docs_dir_problem "$v")" ] || echo "$f:$n: docs_dir: '$v' $(docs_dir_problem "$v")" ;;
             *)
               if [ -n "$(mode_field "$k" 2)" ]; then echo "$f:$n: '$k' is a section: put its gates on the lines below it"
-              else echo "$f:$n: unknown key '$k' (top-level keys: version, modes, default, claims, test_command, docs_dir, and one section per mode)"; fi ;;
+              elif [ "$k" = tickets ]; then echo "$f:$n: tickets is a section: put system: github on the line below it"
+              else echo "$f:$n: unknown key '$k' (top-level keys: version, modes, default, claims, test_command, docs_dir, tickets, and one section per mode)"; fi ;;
           esac
+        elif [ "$s" = tickets ]; then
+          if [ "$k" != system ]; then echo "$f:$n: unknown key '$k' in tickets (its only key is system)"
+          elif [ "$v" = github ]; then tsys=$v
+          else echo "$f:$n: tickets.system: '$v' is not supported (only github)"; tsys=$v
+          fi
         elif [ "$k" = preset ] || [ -n "$(scope_row "$k")" ]; then
           if [ "$s" != autonomous ]; then echo "$f:$n: $k belongs in the autonomous section only"
           elif [ "$k" = preset ]; then
@@ -1849,6 +1890,7 @@ config_errors() {
 $CONFIG
 EOF
   [ -n "$version" ] || echo "$f: add 'version: 1'"
+  [ -z "$tline" ] || [ -n "$tsys" ] || echo "$f:$tline: tickets needs system: github"
   if [ -n "$default" ]; then
     if [ -z "$(mode_field "$default" 2)" ]; then echo "$f:$dline: unknown mode '$default' (modes: $(mode_names))"
     elif [ "$(mode_field "$default" 2)" = yes ]; then echo "$f:$dline: default cannot be $default: it needs consent, so each person picks it with SDD_MODE"
@@ -1856,6 +1898,9 @@ EOF
     fi
   fi
 }
+
+# tickets_on: issue linking is on: specs/jsdd.yml has tickets: with system: github.
+tickets_on() { load_config; config_lookup tickets system; [ "$REPLY" = github ]; }
 
 # resolve_mode: sets MODE (the effective mode), MODE_SOURCE (where it came
 # from), MODE_WARN (why a requested mode was not used), and CONFIG_ERRORS.
@@ -1975,8 +2020,10 @@ mode_json() {
     --argjson exists "$([ -f "$MODES_FILE" ] && echo true || echo false)" \
     --argjson errors "$(printf '%s' "$CONFIG_ERRORS" | jq -R . | jq -s -c 'map(select(length > 0))')" \
     --argjson allowed "$(for g in $(printf '%s\n' "$MODE_TABLE" | awk '{ print $1 }'); do mode_allowed "$g" && echo "$g"; done | jq -R . | jq -s -c .)" \
-    --argjson gates "$gates" --argjson budgets "$budgets" --argjson explain "$([ "${1:-}" = --explain ] && echo true || echo false)" '
+    --argjson gates "$gates" --argjson budgets "$budgets" --argjson explain "$([ "${1:-}" = --explain ] && echo true || echo false)" \
+    --arg tickets "$(! tickets_on || echo github)" '
     { mode: $mode, source: $src, warning: (if $warn == "" then null else $warn end), profile: $profile,
+      tickets: (if $tickets == "" then null else $tickets end),
       config: { file: "specs/jsdd.yml", exists: $exists, valid: ($errors | length == 0), errors: $errors },
       allowed_modes: $allowed }
     + (if $explain then { gates: $gates, budgets: $budgets } else {} end)'
@@ -1993,7 +2040,8 @@ cmd_mode() {
   case "${1:-}" in
     "")
       echo "mode: $MODE ($MODE_SOURCE)"
-      [ -z "$MODE_WARN" ] || echo "warning: $MODE_WARN" ;;
+      [ -z "$MODE_WARN" ] || echo "warning: $MODE_WARN"
+      ! tickets_on || echo "tickets: github" ;;
     --check)
       if [ -n "$CONFIG_ERRORS" ]; then printf '%s\n' "$CONFIG_ERRORS"
       elif [ -f "$MODES_FILE" ]; then echo "$MODES_REL: ok"
@@ -2457,7 +2505,7 @@ queue_rows() {
         if (f[5] != "-") { m = split(f[5], d, ","); for (j = 1; j <= m; j++) if (st[d[j]] != "done") waiting = waiting " " d[j] }
         print line[i] "\t" (waiting == "" ? "-" : substr(waiting, 2))
       }
-    }' | while IFS="$(printf '\t')" read -r id type st phase deps _ _ open _ dir _ tnote parked waiting; do
+    }' | while IFS="$(printf '\t')" read -r id type st phase deps _ _ open _ dir _ tnote parked _ waiting; do
     num=${dir%%-*}; why=""; code=""
     refs=$(fm "$SPECS_DIR/$dir/spec.md" refs); refs=${refs//[][\"\']/}; refs=${refs//,/ }
     if [ "$st" = blocked ]; then why="blocked: a person resumes it (/jsdd:plan $id)"; code=blocked
@@ -3222,17 +3270,30 @@ cmd_pr() {
   out=$(section "$dir/run-report.md" 'Product decisions'); [ -z "$out" ] || printf '\n## Product decisions to review (weakest basis first)\n\n%s\n' "$out"
   out=$(section "$dir/run-report.md" 'Decisions made without a person'); [ -z "$out" ] || printf '\n## Decisions made without a person\n\n%s\n' "$out"
   [ ! -f "$dir/run-report.md" ] || printf '\nRun report: [%s/run-report.md](%s/run-report.md)\n' "$rel" "$rel"
+  # Closing lines: GitHub closes each issue when the pull request merges into the default branch.
+  if tickets_on; then
+    local f_id f_type f_status f_phase f_deps f_title f_parked f_done f_total f_open f_tickets f_badtickets t
+    eval "$(spec_facts "$spec" /dev/null)"
+    if [ -n "$f_tickets" ]; then
+      echo
+      while [ -n "$f_tickets" ]; do
+        t=${f_tickets%%,*}; case $f_tickets in *,*) f_tickets=${f_tickets#*,} ;; *) f_tickets="" ;; esac
+        echo "Closes $t"
+      done
+    fi
+  fi
   return 0
 }
 
 # status_json: the board as data: the mode, every spec, and next's rows.
 status_json() {
   local specs nxt
-  specs=$(records | sort | tsv_json id type status phase depends_on done total open_questions title dir claim task_note parked | jq -c '
+  specs=$(records | sort | tsv_json id type status phase depends_on done total open_questions title dir claim task_note parked tickets | jq -c '
     map(.done |= tonumber | .total |= tonumber | .open_questions |= tonumber
+        | .tickets |= (if . == null then [] else split(",") end)
         | .depends_on |= (if . == null then [] else split(",") end)
         | .parked |= (if . == null then null else { gate: split(": ")[0], reason: (split(": ")[1:] | join(": ")) } end))')
-  nxt=$(next_json)
+  nxt=$(RECORDS_WARN="" next_json)
   jq -n -c --arg mode "$MODE" --arg src "$MODE_SOURCE" --arg warn "$MODE_WARN" --arg profile "$PROFILE" \
     --argjson specs "$specs" --argjson next "$nxt" --argjson assumed "$(assumed_count)" '
     { mode: $mode, mode_source: $src, mode_warning: (if $warn == "" then null else $warn end), profile: $profile,
@@ -3244,12 +3305,12 @@ cmd_status() {
   local out claims
   resolve_mode
   if [ -n "$JSON" ]; then
-    [ "${1:-}" != --write ] || JSON="" cmd_status --write >/dev/null
-    status_json; return
+    [ "${1:-}" != --write ] || STATUS_QUIET=1 JSON="" cmd_status --write >/dev/null
+    RECORDS_WARN=1 status_json; return
   fi
   mode_banner
   docs_banner
-  out=$(board)
+  if [ -n "${STATUS_QUIET:-}" ]; then out=$(board); else out=$(RECORDS_WARN=1 board); fi
   printf '%s\n\nNext up:\n%s\n' "$out" "$(next_up)"
   claims=$(list_claims)
   if [ -n "$claims" ]; then printf '\nClaims:\n'; claims_banner; printf '%s\n' "$claims"; fi

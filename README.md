@@ -102,7 +102,7 @@ Then follow [Your first feature](docs/first-feature.md) on a new project, or [Ex
 | --- | --- |
 | `/jsdd:init [notes]` | Sets up the project, then interviews you to fill in its starter files |
 | `/jsdd:status [ID]` | Shows the board, what to do next, and requirement coverage |
-| `/jsdd:specify <idea, PLAN item, or ID>` | Creates or refines a feature spec |
+| `/jsdd:specify <idea, PLAN item, ID, or #n>` | Creates or refines a feature spec; with ticketing on, drafts one from a GitHub issue |
 | `/jsdd:spike <topic or ID> [notes]` | Runs a spike: research first, then questions for you |
 | `/jsdd:plan <ID>` | Approves the spec, then writes the plan and tasks; after a verification with gaps, plans the fixes as an amendment |
 | `/jsdd:implement <ID> [task]` | Works through the tasks |
@@ -165,6 +165,7 @@ Once the basics work:
 
 - [Runtime modes](starters/specs/README.md#runtime-modes): what happens at each point where a skill waits for you. `manual` asks every time; `autopilot` takes a spec you approved to a pull request with `/jsdd:auto <ID>`. Turn modes on in `specs/jsdd.yml`, then pick one per person with `SDD_MODE`. See [Autopilot](starters/specs/README.md#autopilot) for what a run does and what makes it park.
 - [Running from scripts and the cloud](docs/machine-output.md): `SDD_PROFILE=cloud jsdd auto run` runs a spec headless from cron, CI, or a container, and exits with how it ended. `--json` on the commands meant for scripts, stable exit codes, `run-result.json`, and an event log.
+- [Linking GitHub issues](docs/linking-issues.md): opt in with a `tickets:` section in `specs/jsdd.yml`, and a spec names the issues it delivers. `/jsdd:specify #42` drafts a spec from an issue, the board shows each spec's issues, and `jsdd pr` closes them when the pull request merges.
 - [Working in parallel](starters/specs/README.md#working-in-parallel): how sessions claim specs and tasks so they never collide. Claims are shared across worktrees on one machine by default. [Remote claims](starters/specs/README.md#several-people-claims-through-the-git-remote) (`git config jsdd.claims remote`) share them through the git remote, for several people on their own clones.
 
 Reference:

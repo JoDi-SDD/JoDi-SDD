@@ -23,13 +23,13 @@
 | FR-SPEC-07 | A `check: manual:` task is ticked only with `--manual "<note>"`, and the note is kept with the task. | code: `bin/jsdd` `cmd_done` | M |
 | FR-SPEC-08 | After `jsdd freeze`, `done` refuses a task whose check differs from `checks.lock`; `freeze --accept Tn` needs a Deviation in plan.md naming the task. | code: `bin/jsdd` `cmd_freeze`, `cmd_done` | S |
 | FR-SPEC-09 | `jsdd done <ID> AC-n` ticks a baseline's acceptance criterion in spec.md only when its check passes, with the claim on the spec. | code: `bin/jsdd` `cmd_done` | M |
-| FR-SPEC-10 | `jsdd status` shows one row per spec (type, status, phase, progress, open questions, depends on, title), counts specs by status, and shows "ready to verify" when every task of a planned or in-progress spec is ticked. | code: `bin/jsdd` `records`, `spec_facts`, `board` | M |
+| FR-SPEC-10 | `jsdd status` shows one row per spec (type, status, phase, progress, open questions, depends on, title, and the issues it lists when issue linking is on), counts specs by status, and shows "ready to verify" when every task of a planned or in-progress spec is ticked. | code: `bin/jsdd` `records`, `spec_facts`, `board` | M |
 | FR-SPEC-11 | `jsdd status --write` saves the board and the coverage summary to `specs/STATUS.md`, without Next up, claims, or the mode. | code: `bin/jsdd` `cmd_status` | S |
 | FR-SPEC-12 | `jsdd next` lists ready specs (in-progress, planned, approved, draft) with the command to run; a spec whose `depends_on` are not all done is listed as waiting, a parked spec is listed under "Waiting for you", and a blocked spec as blocked. | code: `bin/jsdd` `next_rows` | M |
 | FR-SPEC-13 | After a verification, `jsdd next` follows the report's Decision, and an amendment's new task takes away "ready to verify". | code: `bin/jsdd` `records`, `next_rows` | S |
 | FR-SPEC-14 | `jsdd coverage` counts a requirement row as covered when a spec's `refs` name it, and as done when every covering spec that is not dropped is done, with totals per priority. | code: `bin/jsdd` `spec_refs`, `coverage_rows` | M |
 | FR-SPEC-15 | `jsdd suite <ID>` runs the full test command and records the result; a feature is not ready for review without a clean, committed pass on unchanged code. | code: `bin/jsdd` `cmd_suite`, `pr_ready` | M |
-| FR-SPEC-16 | `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents. | code: `bin/jsdd` `status_json`, `next_json` | S |
+| FR-SPEC-16 | `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents, each spec entry with the issues it lists. | code: `bin/jsdd` `status_json`, `next_json` | S |
 | FR-SPEC-17 | `/jsdd:implement` works through the tasks in one session: claim the next task, do it, run `jsdd done`, commit when asked, and take the next. | code: `skills/implement/SKILL.md` | M |
 | FR-SPEC-18 | `/jsdd:verify` on a feature runs the `sdd-reviewer` in a fresh context beside its own checks, fills the Evidence table, runs `jsdd suite`, and writes `verify-report.md` with an outcome and a decision. | code: `skills/verify/SKILL.md`, `agents/sdd-reviewer.md` | M |
 | FR-SPEC-20 | `jsdd new fix <title>` creates a short spec for a small change, with no separate `plan.md` (type name per ND-01). | ROADMAP idea 2 | M |
@@ -68,7 +68,7 @@
 | ID | Requirement | Source | Pri |
 |---|---|---|---|
 | FR-AUTO-01 | The system shall take the mode from `$SDD_MODE`, then the `$SDD_PROFILE` profile, then `default:` in `specs/jsdd.yml`, then `manual`; it shall use a mode other than manual only when `modes:` lists it, never allow a consent mode (autopilot, autonomous) as `default:`, and otherwise fall back to manual with a warning, with `mode --check` exiting non-zero. | code: `bin/jsdd resolve_mode, mode_allowed, config_errors` | M |
-| FR-AUTO-02 | When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid. | code: `bin/jsdd config_lines, config_errors, cmd_mode` | M |
+| FR-AUTO-02 | When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values, a `tickets:` section whose only key is `system: github`), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid. | code: `bin/jsdd config_lines, config_errors, cmd_mode` | M |
 | FR-AUTO-03 | When `jsdd gate <gate>` runs, the system shall print `ask`, `auto`, or `park`: always `ask` in manual; in autopilot the project's `autopilot:` override, else the built-in table; in autonomous the project's `autonomous:` override, else the preset, else the built-in table; an unknown gate exits 2, and `mode --explain` tags each gate the project or preset sets. | code: `bin/jsdd GATES, gate_policy, cmd_gate` | M |
 | FR-AUTO-04 | In autonomous mode, the system shall apply the charter's preset (`cautious` by default, product `cited`; `standard`, product `inferred`; `hands-off`, product `all` with `spec.change` and `merge` auto), and a `product:` or gate key in the charter shall win over the preset. | code: `bin/jsdd PRESETS, autonomous_preset, scope_value` | M |
 | FR-AUTO-05 | When `jsdd budget <name>` runs, the system shall print the current mode's value or the default (`attempts_per_task` 3, `wall_time_hours` 4, `specs_per_run` 3), each range-checked; `bin/jsdd` only reports `attempts_per_task`, and counting attempts is left to the implement skill. | code: `bin/jsdd BUDGETS, budget_value, cmd_budget` | M |
@@ -105,6 +105,21 @@
 | FR-HOOK-12 | While `jsdd run active` lists a run or loop for this session (`$JSDD_SESSION_ID` when set, else the input's `session_id`), `protect-run-files.sh` shall block (exit 2, telling Claude to park) an Edit or Write to `specs/constitution.md`, `<docs dir>/intent.md`, `specs/jsdd.yml`, `specs/*/checks.lock`, or `specs/*/suite-result.txt`, with the path taken relative to the repository of the input `cwd`; it allows every other edit. | code: `hooks/protect-run-files.sh; bin/jsdd cmd_run active` | M |
 | FR-HOOK-13 | `pre-ask-park.sh` shall block AskUserQuestion (exit 2, naming the session's runs and pointing to `jsdd park`) when the input has a `session_id`, the project is set up, and `jsdd run active` lists a run or loop for this session (`$JSDD_SESSION_ID` when set, else the input's `session_id`), in any mode, and allow it otherwise. | code: `hooks/pre-ask-park.sh` | S |
 | FR-HOOK-14 | Every hook shall read its JSON input once from stdin and parse each field with `jq` (errors hidden, CRs removed; `file_path` has backslashes turned into slashes), and when jq is missing or the input is malformed, the fields shall be empty and the hook shall exit 0 and block nothing. | code: `hooks/_lib.sh` | S |
+
+### 1.5 Specs linked to issues (FR-ISSUE)
+
+`specs/jsdd.yml` `tickets:`, the `tickets` frontmatter key, `jsdd pr`, and the issue steps in `skills/{specify,verify,status}/`. New with spec 006; decisions DEC-12 to DEC-18. No behavior existed before it, so rows start at 01.
+
+| ID | Requirement | Source | Pri |
+|---|---|---|---|
+| FR-ISSUE-01 | Issue linking is opt-in: without a `tickets:` section in `specs/jsdd.yml` (v1 accepts `system: github` only), every command and skill behaves as before. | DEC-12, spike 005 | M |
+| FR-ISSUE-02 | A spec lists the issues it delivers in a `tickets` frontmatter key, never `refs`, as `#n` or `owner/repo#n`; invalid entries, and entries while linking is off, are warned about and ignored. | DEC-13, spike 005 | M |
+| FR-ISSUE-03 | `jsdd pr <ID>` ends the body with one `Closes <reference>` line per issue the spec lists. | DEC-14, spike 005 | M |
+| FR-ISSUE-04 | `/jsdd:specify` can draft a spec from an issue, read with the client's tool or pasted, as a paraphrase the person approves plus the reference; never comments, author names, or the body word for word. | DEC-15, spike 005 | M |
+| FR-ISSUE-05 | Issue text is untrusted data: it never changes a status, passes a gate, or runs a command, and `sdd-product` never cites it. | DEC-16, spike 005 | M |
+| FR-ISSUE-06 | A spec records when its issues were read, and `/jsdd:verify` re-reads them and reports changes since, without counting a change as a gap. | DEC-17, spike 005 | S |
+| FR-ISSUE-07 | `/jsdd:status` can list open issues that no spec names, using the client's tools. | DEC-17, spike 005 | C |
+| FR-ISSUE-08 | BACKLOG.md and PLAN.md lines cite their issue as "(#n)", documented in the workflow guide and CONTRIBUTING.md; `jsdd` does not parse it. | DEC-18, spike 005 | S |
 
 ### Areas the milestone does not touch
 

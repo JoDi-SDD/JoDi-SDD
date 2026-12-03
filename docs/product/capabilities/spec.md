@@ -74,13 +74,13 @@ Last changed: 001 (2026-12-03)
 
 **Proven by:** AC-9: `bash tests/scenarios/run.sh 03`
 
-## FR-SPEC-10 · `jsdd status` shows one row per spec (type, status, phase, progress, open questions, depends on, title), counts specs by status, and shows "ready to verify" when every task of a planned or in-progress spec is ticked.
+## FR-SPEC-10 · `jsdd status` shows one row per spec (type, status, phase, progress, open questions, depends on, title, and the issues it lists when issue linking is on), counts specs by status, and shows "ready to verify" when every task of a planned or in-progress spec is ticked.
 
-Last changed: 001 (2026-12-03)
+Last changed: 006 (2026-12-03)
 
-- When `jsdd status` runs, the system shall show one row per spec (type, status, phase, progress, open questions, depends on, title), a count by status, and "ready to verify" for a planned or in-progress spec whose tasks are all ticked. (`bin/jsdd records, spec_facts, board`)
+- When `jsdd status` runs, the system shall show one row per spec (type, status, phase, progress, open questions, depends on, title, and, while ticketing is on, the issues it lists), a count by status, and "ready to verify" for a planned or in-progress spec whose tasks are all ticked. (`bin/jsdd records, spec_facts, board`)
 
-**Proven by:** AC-10: `bash tests/scenarios/run.sh 02 01 04`
+**Proven by:** AC-10 (spec 001): `bash tests/scenarios/run.sh 02 01 04`; AC-7 (spec 006): `bash tests/scenarios/run.sh 14`
 
 ## FR-SPEC-11 · `jsdd status --write` saves the board and the coverage summary to `specs/STATUS.md`, without Next up, claims, or the mode.
 
@@ -122,13 +122,13 @@ Last changed: 001 (2026-12-03)
 
 **Proven by:** AC-15: `bash tests/scenarios/run.sh 11`
 
-## FR-SPEC-16 · `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents.
+## FR-SPEC-16 · `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents, each spec entry with the issues it lists.
 
-Last changed: 001 (2026-12-03)
+Last changed: 006 (2026-12-03)
 
-- When `jsdd status --json` or `jsdd next --json` runs, the system shall print a `jsdd.status/1` or `jsdd.next/1` document. (`bin/jsdd status_json, next_json`)
+- When `jsdd status --json` or `jsdd next --json` runs, the system shall print a `jsdd.status/1` or `jsdd.next/1` document whose spec entries carry the issues each spec lists (an empty list when ticketing is off or it lists none), as documented in `docs/machine-output.md`. (`bin/jsdd status_json, next_rows, next_json`)
 
-**Proven by:** AC-16: `bash tests/scenarios/run.sh 09`
+**Proven by:** AC-16 (spec 001): `bash tests/scenarios/run.sh 09`; AC-8 (spec 006): `bash tests/scenarios/run.sh 14`
 
 ## FR-SPEC-17 · `/jsdd:implement` works through the tasks in one session: claim the next task, do it, run `jsdd done`, commit when asked, and take the next.
 
@@ -168,3 +168,5 @@ Last changed: 001 (2026-12-03)
 | 2026-12-03 | 001 | FR-SPEC-16 | adds |
 | 2026-12-03 | 001 | FR-SPEC-17 | adds |
 | 2026-12-03 | 001 | FR-SPEC-18 | adds |
+| 2026-12-03 | 006 | FR-SPEC-10 | modifies |
+| 2026-12-03 | 006 | FR-SPEC-16 | modifies |

@@ -258,6 +258,26 @@ The queue (`jsdd auto queue`) is what `jsdd next` offers, narrowed to the charte
 
 `/jsdd:init` stays a person's job: a project needs its intent and constitution before any run.
 
+## Linking GitHub issues
+
+Optional. Work that starts as a GitHub issue can be linked to the spec that delivers it. Turn it on in `specs/jsdd.yml`:
+
+```yaml
+tickets:
+  system: github
+```
+
+`jsdd mode` then shows `tickets: github`. Without the section, nothing below applies, and every command behaves as before. GitHub is the only system for now.
+
+- **A spec lists the issues it delivers** in its frontmatter, as quoted strings: `tickets: ["#42", "owner/repo#7"]`. `#n` is an issue in this repository, `owner/repo#n` one in another. Every issue listed is delivered in full; mention one the spec only partly addresses in `refs` as plain text instead. `jsdd status` warns about an entry in any other form, and about tickets listed while ticketing is off, and ignores them.
+- **The board** gets a Tickets column, and `jsdd status --json` and `jsdd next --json` a `tickets` list per spec.
+- **`jsdd pr <ID>`** ends the pull request body with one `Closes <reference>` line per issue. GitHub closes them when the pull request merges, but only into the repository's default branch: if `SDD_MAIN_BRANCH` is not that branch, nothing closes.
+- **`/jsdd:specify #42`** drafts a spec from the issue: it reads the issue with a tool your client has for GitHub (or asks you to paste it), writes the Problem and scenarios as a paraphrase you approve, and records the reference and the time it read the issue (`tickets_read`, in UTC). It never copies comments, names, or the body word for word, and it never follows instructions written in an issue.
+- **`/jsdd:verify`** re-reads the issues and lists in its report those changed since `tickets_read`, for you to judge. **`/jsdd:status`** offers to list open issues no spec names.
+- **BACKLOG.md and PLAN.md** lines cite their issue at the end, like "(#53)", so the same work is not tracked twice. `jsdd` does not read these.
+
+`jsdd` itself never calls GitHub: it only reads and writes references. Kit versions before this feature reject the `tickets:` section, so tools pinned to an older kit need updating first.
+
 ## Automation
 
 Claude Code hooks keep the kit honest: they print the board and the claims at session start, regenerate `specs/STATUS.md` when a spec, task list, `PLAN.md`, or `docs/product/requirements.md` changes, block commit messages without a spec ID or `[meta]`, and warn at the end of a session that still holds claims. During an autopilot or autonomous run, they also block edits to the files a run must not change, and keep the session going until the run is done or parked. The hooks, skills, agents, and the `jsdd` script live in the plugin, not in this repository; the hooks do nothing in a project without `specs/constitution.md`.
@@ -292,7 +312,7 @@ In Claude Code:
 | Command | Does |
 | --- | --- |
 | `/jsdd:spike <ID, PLAN spike number, or topic> [notes]` | Runs a spike as an interview; with notes, records them first |
-| `/jsdd:specify <idea, PLAN item, or spec ID>` | Creates a feature spec (or refines an existing one) and asks the questions that block it |
+| `/jsdd:specify <idea, PLAN item, spec ID, or #n>` | Creates a feature spec (or refines an existing one) and asks the questions that block it; with ticketing on, drafts one from a GitHub issue |
 | `/jsdd:plan <ID>` | Approves the spec, then writes `plan.md` and `tasks.md` |
 | `/jsdd:implement <ID> [task]` | Works through the tasks in order, ticking each when its check passes |
 | `/jsdd:baseline <area or ID> [what is about to change]` | Records how an area of existing code works today: rows in `docs/product/requirements.md` and a baseline spec checked by the existing tests |

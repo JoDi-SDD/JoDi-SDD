@@ -28,16 +28,16 @@
   - Scenario 15 works on a copy of `skills/` and `agents/`. Each step expects exit 1 and the file in the message, for: a `$ARGUMENTS`; an `AskUserQuestion`; a `WebFetch`; a `/jsdd:plan` with no "the plan skill" before it on the line; an unbackticked "the sdd-surveyor agent"; an agent launch with no `references/`; a `references/` file that is missing; an agent body that differs from its prompt; a tarball `SKILL.md` with a top-level `argument-hint` (`--tarball`). A clean fixture skill passes.
   - The checker is not run on the real `skills/` yet. T9 does that.
 
-- [ ] **T5** [P] Reword the specify, plan, and implement skills → AC-5
+- [x] **T5** [P] Reword the specify, plan, and implement skills → AC-5
   - files: `skills/{specify,plan,implement}/SKILL.md`
   - check: `bash .github/scripts/check-skills.sh skills/specify skills/plan skills/implement`
   - Use `jsdd template plan` and `jsdd template tasks` in place of `${CLAUDE_PLUGIN_ROOT}/templates/`. Keep every step, gate, and question.
 
-- [ ] **T6** [P] Reword the verify, status, and baseline skills → AC-5
+- [x] **T6** [P] Reword the verify, status, and baseline skills → AC-5
   - files: `skills/{verify,status,baseline}/SKILL.md`
   - check: `bash .github/scripts/check-skills.sh skills/verify skills/status skills/baseline`
 
-- [ ] **T7** [P] Reword the init, spike, and auto skills → AC-5
+- [x] **T7** [P] Reword the init, spike, and auto skills → AC-5
   - files: `skills/{init,spike,auto}/SKILL.md`
   - check: `bash .github/scripts/check-skills.sh skills/init skills/spike skills/auto`
   - init: `jsdd starter constitution` in place of the plugin path, and the install.sh migration as "Where the kit runs as a Claude Code plugin, …". auto: `jsdd template run-report`, and the Stop hook and `settings.local.json` as "where available" alternatives.

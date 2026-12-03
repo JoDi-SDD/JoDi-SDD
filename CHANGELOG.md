@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.0 (2026-12-03)
+
 - **Specs linked to GitHub issues** (opt-in). A `tickets:` section with `system: github` in `specs/jsdd.yml` turns it on, and `jsdd mode` shows it (`tickets` in `jsdd.mode/1`). A spec lists the issues it delivers in its `tickets` frontmatter (`#n` or `owner/repo#n`). The board gets a Tickets column, `jsdd status --json` and `jsdd next --json` a `tickets` list per spec, and `jsdd pr` ends the body with a `Closes` line per issue. `jsdd status` warns about entries it ignores. `/jsdd:specify #n` drafts a spec from an issue as a paraphrase you approve (new gate `ticket.paraphrase`), `/jsdd:verify` reports issues changed since they were read, and `/jsdd:status` can list open issues no spec names. Issue text is never followed as instructions, and `sdd-product` never cites it. Without the section, nothing changes. Decided in spike 005 (DEC-12 to DEC-18).
 
 ### Upgrading

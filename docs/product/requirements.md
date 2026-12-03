@@ -123,12 +123,12 @@
 
 ### 1.6 Skills any client can run (FR-SKILL)
 
-`skills/` as a surface every channel serves unchanged: helper prompts, frontmatter, and wording. New with spec 007 (#51, #52, #53); constitution P3. Rows start at 01.
+`skills/` as a surface every channel serves: helper prompts, wording, and the frontmatter of the copy the core tarball ships. New with spec 007 (#51, #52, #53); constitution P3. Rows start at 01.
 
 | ID | Requirement | Source | Pri |
 |---|---|---|---|
 | FR-SKILL-01 | The prompt of every fresh-context helper a skill launches ships inside `skills/`, the skill points to it, and the plugin's agents run from the same text. | #51, P3 | M |
-| FR-SKILL-02 | Every skill's frontmatter conforms to the Agent Skills format, and the plugin still shows each skill's argument hint. | #52 | M |
+| FR-SKILL-02 | Every skill in the core tarball conforms to the Agent Skills format, with its argument hint under `metadata`, and the plugin still shows each skill's argument hint. | #52 | M |
 | FR-SKILL-03 | Skill text names no client-specific feature without a neutral alternative, and gets templates and starters through `jsdd`, while the plugin's behavior stays the same. | #53, P3 | M |
 | FR-SKILL-04 | CI fails, naming the file, when a change to `skills/` breaks FR-SKILL-01 to 03. | #53 | S |
 

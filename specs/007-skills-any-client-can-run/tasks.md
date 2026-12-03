@@ -1,0 +1,73 @@
+# 007 · Tasks: Skills any client can run
+
+## Tasks
+
+- [ ] **T1** Write the core tarball's `SKILL.md` frontmatter with `argument-hint` under `metadata`, test first → AC-3
+  - files: `tests/scenarios/13-core-bundle.sh`, `.github/scripts/skill-frontmatter.awk` (new), `.github/scripts/bundle.sh`
+  - check: `bash tests/scenarios/run.sh 13`
+  - Steps:
+    - no tarball `SKILL.md` has a top-level `argument-hint`;
+    - each one's `metadata.argument-hint` is the repository's hint, double-quoted;
+    - every other line of each `SKILL.md`, and every other file, matches the ref;
+    - the auto skill's already-quoted hint is kept as it is, not quoted twice;
+    - two bundles of one commit are still byte-identical, also with `commit.gpgSign=true` in the test repository's config.
+
+- [ ] **T2** Add `jsdd starter <name>`, test first → AC-5
+  - files: `tests/scenarios/13-core-bundle.sh`, `bin/jsdd` (`cmd_starter`, usage), `docs/machine-output.md` ("The core tarball")
+  - check: `bash tests/scenarios/run.sh 13 12`
+  - Steps: in the tarball copy, `jsdd starter constitution` prints `starters/specs/constitution.md`. In a project with `docs_dir: docs/product`, `jsdd starter requirements` has its paths pointed there. An unknown name exits 2 and lists the names.
+
+- [ ] **T3** Move the helper prompts into their owner skills, and add `sync-agents.sh` → AC-1, AC-2
+  - files: `skills/{verify,auto,baseline,spike}/references/*.md` (new), `agents/*.md` (bodies only), `.github/scripts/sync-agents.sh` (new)
+  - check: `bash .github/scripts/sync-agents.sh --check`
+  - Each prompt is the agent's current body, reworded by the wording table in plan.md. `--check` exits 1, naming the agent, when a body differs from its prompt. Without it, the script rewrites the bodies.
+
+- [ ] **T4** Write `check-skills.sh` and scenario 15, which proves it fails on each kind of break → AC-1, AC-2, AC-5, AC-7
+  - files: `.github/scripts/check-skills.sh` (new), `tests/scenarios/15-skills.sh` (new), `.github/workflows/ci.yml` (the Windows shard list, if it names scenarios)
+  - check: `bash tests/scenarios/run.sh 15`
+  - Scenario 15 works on a copy of `skills/` and `agents/`. Each step expects exit 1 and the file in the message, for: a `$ARGUMENTS`; an `AskUserQuestion`; a `WebFetch`; a `/jsdd:plan` with no "the plan skill" before it on the line; an unbackticked "the sdd-surveyor agent"; an agent launch with no `references/`; a `references/` file that is missing; an agent body that differs from its prompt; a tarball `SKILL.md` with a top-level `argument-hint` (`--tarball`). A clean fixture skill passes.
+  - The checker is not run on the real `skills/` yet. T9 does that.
+
+- [ ] **T5** [P] Reword the specify, plan, and implement skills → AC-5
+  - files: `skills/{specify,plan,implement}/SKILL.md`
+  - check: `bash .github/scripts/check-skills.sh skills/specify skills/plan skills/implement`
+  - Use `jsdd template plan` and `jsdd template tasks` in place of `${CLAUDE_PLUGIN_ROOT}/templates/`. Keep every step, gate, and question.
+
+- [ ] **T6** [P] Reword the verify, status, and baseline skills → AC-5
+  - files: `skills/{verify,status,baseline}/SKILL.md`
+  - check: `bash .github/scripts/check-skills.sh skills/verify skills/status skills/baseline`
+
+- [ ] **T7** [P] Reword the init, spike, and auto skills → AC-5
+  - files: `skills/{init,spike,auto}/SKILL.md`
+  - check: `bash .github/scripts/check-skills.sh skills/init skills/spike skills/auto`
+  - init: `jsdd starter constitution` in place of the plugin path, and the install.sh migration as "Where the kit runs as a Claude Code plugin, …". auto: `jsdd template run-report`, and the Stop hook and `settings.local.json` as "where available" alternatives.
+
+- [ ] **T8** Check the skill descriptions after the rewording → AC-3, AC-5
+  - files: `skills/*/SKILL.md` (frontmatter `description`)
+  - check: `bash .github/scripts/check-skills.sh`
+  - Each description stays under 1024 characters and names other skills by the DEC-19 phrasing. The whole repository passes the checker.
+
+- [ ] **T9** Run the checker and the Agent Skills validator in CI → AC-3, AC-7
+  - files: `.github/workflows/ci.yml` (`lint` job), `.github/scripts/validate-skills.sh` (new: bundle, extract, `check-skills.sh --tarball`, `skills-ref validate` for each skill)
+  - check: manual: the `lint` job on this branch's pull request runs both steps, and they pass. A throwaway commit that adds `AskUserQuestion` to a skill makes `lint` fail, naming the file. Revert that commit.
+  - skills-ref is installed from `git+https://github.com/agentskills/agentskills.git@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref` under Python 3.11 with `actions/setup-python@v7`.
+
+- [ ] **T10** Document skill text rules and the release notes → AC-5
+  - files: `CONTRIBUTING.md` (writing skill text: the wording table, helper prompts, `sync-agents.sh`), `CHANGELOG.md` (Unreleased), `docs/machine-output.md` (tarball `SKILL.md` frontmatter)
+  - check: manual: CONTRIBUTING's rules match plan.md's wording table, and the changelog says what changed for the plugin (nothing visible) and for other channels (skills, helper prompts, `jsdd starter`, frontmatter).
+
+- [ ] **T11** Check the plugin still behaves as before → AC-4, AC-6
+  - files: none (recorded in Evidence)
+  - check: manual: load the plugin from this branch (`claude --plugin-dir .`) in the `sample-crm` fixture. `/jsdd:plan` and `/jsdd:specify` show their hints. Specify, plan, and verify one spec, and the questions, helpers launched (as the same agents), and files written match v0.10.0, apart from the docs-folder path in `plan.md` that plan.md's Risks expects.
+
+## Evidence
+
+| Acceptance criterion | Result | Evidence (test, command output, manual check) |
+| --- | --- | --- |
+| AC-1 | | |
+| AC-2 | | |
+| AC-3 | | |
+| AC-4 | | |
+| AC-5 | | |
+| AC-6 | | |
+| AC-7 | | |

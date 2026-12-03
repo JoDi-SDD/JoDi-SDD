@@ -10,7 +10,7 @@ jsdd init >/dev/null
 [ -f specs/jsdd.yml ] || echo "version: 1" >specs/jsdd.yml
 git add -A && git commit -qm "[meta] Init"
 spec=$(jsdd new feature "Notes")
-other=$(jsdd new feature "Tags")
+jsdd new feature "Tags" >/dev/null
 git add -A && git commit -qm "[meta] Specs"
 tickets_section() { printf 'tickets:\n  system: %s\n' "$1" >>specs/jsdd.yml; }
 no_tickets_section() { edit specs/jsdd.yml '/^tickets:/,$d'; }

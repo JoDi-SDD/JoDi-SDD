@@ -63,6 +63,23 @@
   - check: manual: load the plugin from this branch (`claude --plugin-dir .`) in the `sample-crm` fixture. `/jsdd:plan` and `/jsdd:specify` show their hints. Specify, plan, and verify one spec, and the questions, helpers launched (as the same agents), and files written match v0.10.0, apart from the docs-folder path in `plan.md` that plan.md's Risks expects.
   - checked: JoDi27: plugin from this branch (claude --plugin-dir .): /jsdd:plan and /jsdd:specify show their hints; specify, plan, and verify on one spec ask the same questions, start the same agents, and write the same files as v0.10.0 (2026-12-03)
 
+### A1 · Follow-up from verify round 1
+
+- [ ] **T12** Add the checker rules for backticked helper names, the fresh-context fallback, and "agents you launch", test first → AC-5, AC-7 (A1/G1, A1/G2, A1/G3)
+  - files: `tests/scenarios/15-skills.sh`, `.github/scripts/check-skills.sh`
+  - check: `bash tests/scenarios/run.sh 15`
+  - Steps: "tell the `spike-researcher` to settle" fails, naming the line; so does a backticked actor on a line that also has "in Claude Code, the `sdd-reviewer` agent"; a launch with `references/sdd-reviewer.md` and no fallback wording fails; "give the folder to the agents you launch" fails; the demo skill still passes.
+  - The repository fails the checker after this task until T13: push T12 and T13 together.
+
+- [ ] **T13** Use neutral helper names in the skills, and fix init's "agents you launch" → AC-5 (A1/G1, A1/G2)
+  - files: `skills/{auto,plan,specify,spike,init}/SKILL.md`
+  - check: `bash .github/scripts/check-skills.sh`
+  - Lines: auto 16 (also gets a pointer back to the launch that gives the fallback), 64 (the charter comment), 101, 121; plan 23; specify 22; spike 22; init 11. Recorded strings (`auto: …, sdd-product, …`) stay as they are.
+
+- [ ] **T14** Narrow the BACKLOG Layout item and fix the constitution's scenario count → (A1/G4)
+  - files: `BACKLOG.md`, `specs/constitution.md`
+  - check: `grep -q "15 scenarios" specs/constitution.md`
+
 ## Evidence
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |

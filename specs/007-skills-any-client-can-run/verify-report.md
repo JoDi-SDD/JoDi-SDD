@@ -3,7 +3,7 @@
 **Round:** 1 · **Date:** 2026-12-03 · **Git range:** origin/main..HEAD (`claude/kit-requests-51-53`, head 6445a6f; 0a59b6b and 6651cb1 are T9's throwaway CI break and its revert)
 **Outcome:** gaps found
 **Decision:** approved (JoDi27, 2026-12-03)
-**Planned as:**
+**Planned as:** A1 in plan.md
 
 ## Acceptance criteria
 

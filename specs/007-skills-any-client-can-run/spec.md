@@ -2,7 +2,7 @@
 id: 007
 title: "Skills any client can run"
 type: feature
-status: approved
+status: in-progress
 phase: 2
 depends_on: []
 refs: ["BACKLOG.md Next: Make skill text client-neutral (P3) (#53)", "FR-SKILL-01", "FR-SKILL-02", "FR-SKILL-03", "FR-SKILL-04", "BACKLOG.md ND-04"]
@@ -115,3 +115,4 @@ A maintainer edits a skill and reintroduces a client-specific name, so that the 
 - 2026-12-03 Planned: plan.md and tasks.md (11 tasks), after a plan review (one blocking finding, settled by amending constitution P3).
 - 2026-12-03 Implementing (plan approved by the user).
 - 2026-12-03 Verification round 1 found gaps; fixes approved, see verify-report.md.
+- 2026-12-03 Amendment A1 planned (T12–T14) after a plan review; implementing (approved by JoDi27: "Do A1 here").

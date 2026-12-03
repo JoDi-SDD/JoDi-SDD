@@ -130,3 +130,35 @@ It also fails when a `references/` file named by a skill doesn't exist, when an 
 ## Deviations
 
 ## Amendments
+
+### A1 · Verify round 1 (2026-12-03)
+
+Source: verify-report.md round 1, approved by JoDi27 on 2026-12-03.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Fix the code: neutral helper names where a plugin agent's name is the actor, and a checker rule | T12 (rule), T13 (wording) |
+| G2 | Fix the code: init's "agents you launch" | T13 |
+| G3 | Fix the code, option (a): the checker requires the fresh-context fallback on each helper launch | T12 |
+| G4 | Move to BACKLOG.md: narrow the Layout item, and fix the scenario count in the constitution | T14, under this spec rather than a `[meta]` commit, since the gap came from its verify |
+
+Design changes (changed in A1), added to the checker rules in Design:
+
+- A backticked helper name (`` `sdd-reviewer` ``, `` `sdd-product` ``, `` `sdd-surveyor` ``, `` `spike-researcher` ``) may appear only as part of "in Claude Code, the `x` agent" or "in Claude Code, one `x` agent". Each occurrence is checked on its own, so a line with one proper alternative and one backticked actor fails. Record strings such as `auto: product, sdd-product, …` don't backtick the name, so they are unaffected.
+- A line that names `references/<helper>.md` must also say "fresh context", "the same way", or "as step": it either gives R1's fallback or points back to a launch that does. The rule works per line, so in a paragraph with two launches (`plan` line 22, `specify` line 21) the verify reviewer reads both.
+- "agents you launch" or "agents you start" fails: the skills say "helpers" (G2).
+- T12 adds the rules, and the repository fails the checker until T13 rewords the skills. Both are pushed together, so CI is never red on the branch.
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A1-1 | G3: option (a), fix the checker | (b) record a Deviation | Chosen by JoDi27. R8 names R1 in full |
+| A1-2 | G1's rule matches backticked names only | Also match bare names like "ask sdd-product" | Bare names appear legitimately in `auto:` record strings. Backticks are how the skills name an agent, and bare "<name> agent" is already caught |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-5 | Scenario 15: a backticked helper as the actor fails, also on a line that has a proper alternative too; "agents you launch" fails; `check-skills.sh` on the repository passes after T13 |
+| AC-7 | Scenario 15: a launch with `references/` and no fallback wording fails |

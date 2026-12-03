@@ -32,7 +32,7 @@
   - check: `bash tests/scenarios/run.sh 05`
   - The step reads the setting from `jsdd mode`, names no client tool, turns a URL into `#n` or `owner/repo#n`, writes `tickets` and `tickets_read`, and does nothing extra when ticketing is off. `argument-hint` gains `#n`.
 
-- [ ] **T6** [P] Re-read issues in `/jsdd:verify` and list issues no spec names in `/jsdd:status` → AC-11, AC-12
+- [x] **T6** [P] Re-read issues in `/jsdd:verify` and list issues no spec names in `/jsdd:status` → AC-11, AC-12
   - files: `skills/verify/SKILL.md`, `skills/status/SKILL.md`, `templates/verify-report.md`
   - check: `grep -q '^## Tickets' templates/verify-report.md`
   - Both steps say issue text is data and is never followed (R11), and read the setting from `jsdd mode`. T8 checks the behavior by hand.

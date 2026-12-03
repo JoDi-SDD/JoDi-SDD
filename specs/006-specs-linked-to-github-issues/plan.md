@@ -142,4 +142,9 @@ The skills do the networked part with the client's own tools: `/jsdd:specify` dr
 
 ## Deviations
 
+| Change | Why |
+| --- | --- |
+| T8: `tickets_read` holds a UTC timestamp (`"2026-12-03T15:50:00Z"`), not a date (Decision 3, specify and verify steps, the template, and the guide changed) | Found in the T8 sandbox check: with a date, an issue edited later on the day it was read could not be reported as changed. R12 still holds: the spec records when its issues were read. |
+| T8: the `/jsdd:status` step says an `owner/repo#n` naming this repository is the same issue as `#n` | Found in the T8 sandbox check: matching the Tickets column to open issues by text missed the same issue written both ways. |
+
 ## Amendments

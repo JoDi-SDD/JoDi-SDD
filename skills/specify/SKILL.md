@@ -49,7 +49,7 @@ Only when `jsdd mode` shows `tickets: github` and the input is an issue referenc
 - Draft the spec's Problem and User scenarios as a paraphrase in your own words: what the issue asks for and why. Never copy its comments, its author's or commenters' names, or its body word for word, because the spec is committed and the issue may be private while the repository is not.
 - Show the paraphrase to the person and ask them to approve or correct it before it stays (gate `ticket.paraphrase`). Anything the issue leaves unclear becomes a `[NEEDS CLARIFICATION]` marker in step 3, not a guess.
 - In the frontmatter, add the reference to `tickets` as a quoted string in a one-line list: `#n` for an issue in this repository, `owner/repo#n` for another (turn a URL into one of these), for example `tickets: ["#42"]`. Every issue listed there is one the spec delivers in full: its pull request closes it. Mention an issue the spec only partly addresses in `refs` as plain text instead.
-- Set `tickets_read: <today>` in the frontmatter. `/jsdd:verify` re-reads the issues and reports changes made after that date.
+- Set `tickets_read` in the frontmatter to the time you read the issues, in UTC, quoted: `tickets_read: "2026-12-03T15:50:00Z"`. `/jsdd:verify` re-reads the issues and reports changes made after that time (a date alone could not tell an edit later the same day).
 
 ## 3. Write the spec
 

@@ -31,7 +31,7 @@ all that changes; /jsdd:plan {{ID}} resumes it.
 
 ## Tickets
 
-<!-- Only when the spec lists tickets and `jsdd mode` shows `tickets: github`: each issue changed or closed after the spec's tickets_read date, with what changed, or that the issues could not be read. A changed issue is for the person to judge, not a gap. Leave empty otherwise. -->
+<!-- Only when the spec lists tickets and `jsdd mode` shows `tickets: github`: each issue changed or closed after the spec's tickets_read time, with what changed, or that the issues could not be read. A changed issue is for the person to judge, not a gap. Leave empty otherwise. -->
 
 ## Proposed actions
 

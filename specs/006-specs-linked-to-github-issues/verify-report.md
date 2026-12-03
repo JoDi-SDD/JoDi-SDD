@@ -3,7 +3,7 @@
 **Round:** 1 · **Date:** 2026-12-03 · **Git range:** 0e97ce8..HEAD (the [005] close and [006] commits; local main is behind)
 **Outcome:** gaps found
 **Decision:** approved (JoDi27, 2026-12-03)
-**Planned as:**
+**Planned as:** A1 in plan.md
 
 ## Acceptance criteria
 

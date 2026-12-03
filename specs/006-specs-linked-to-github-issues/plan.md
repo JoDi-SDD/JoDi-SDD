@@ -146,5 +146,31 @@ The skills do the networked part with the client's own tools: `/jsdd:specify` dr
 | --- | --- |
 | T8: `tickets_read` holds a UTC timestamp (`"2026-12-03T15:50:00Z"`), not a date (Decision 3, specify and verify steps, the template, and the guide changed) | Found in the T8 sandbox check: with a date, an issue edited later on the day it was read could not be reported as changed. R12 still holds: the spec records when its issues were read. |
 | T8: the `/jsdd:status` step says an `owner/repo#n` naming this repository is the same issue as `#n` | Found in the T8 sandbox check: matching the Tickets column to open issues by text missed the same issue written both ways. |
+| A1/G3: warnings are scoped per call (`RECORDS_WARN=1 board`, `RECORDS_WARN=1 status_json`, `RECORDS_WARN="" next_json`, and `STATUS_QUIET` for the `--json --write` recursion) rather than cleared inside `records`; there is no `ticket_warnings` function (Requirement coverage R4, R5); the R4 warning ends "; it is ignored" | `records` runs in pipeline subshells, so clearing a variable inside it cannot reach the next call; scoping each call is the simplest way to warn once. Same behavior, tested in scenario 14 |
 
 ## Amendments
+
+### A1 · Verify round 1 (2026-12-03)
+
+Source: verify-report.md round 1, approved by JoDi27 on 2026-12-03.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Fix the evidence: exercise the paste path of AC-9 (option a) | T9 |
+| G2 | Person's confirmation of the T8 checks | dropped by JoDi27 (Claude's recorded check accepted) |
+| G3 | Record a Deviation | Deviations row A1/G3 |
+| G4 | Move to BACKLOG.md (option a) | BACKLOG.md "Next": tickets list edge cases |
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A1-1 | G1: exercise the paste path (a) | (b) narrow AC-9 | Chosen by JoDi27; the AC names the path |
+| A1-2 | G4: BACKLOG.md item (a) | (b) fix the code now | Chosen by JoDi27; an edge case no AC covers |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-9 | T9: manual: the specify-from-issue step run without a GitHub tool asks the person to paste the issue, and the person pastes it |
+

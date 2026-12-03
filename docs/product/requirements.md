@@ -10,10 +10,28 @@
 
 ### 1.1 Spec lifecycle and board (FR-SPEC)
 
-`skills/{specify,plan,implement,verify,status}/`, `agents/sdd-reviewer.md`, `templates/`, and the lifecycle commands in `bin/jsdd`. Baseline pending.
+`skills/{specify,plan,implement,verify,status}/`, `agents/sdd-reviewer.md`, `templates/`, and the lifecycle commands in `bin/jsdd`. Baseline: spec 001 (rows 01 to 18).
 
 | ID | Requirement | Source | Pri |
 |---|---|---|---|
+| FR-SPEC-01 | `jsdd new <type> <title>` with type feature, spike, or baseline creates `specs/NNN-slug/spec.md` from that type's template with status `draft` and prints its path; any other type is refused. | code: `bin/jsdd` `cmd_new`, `templates/` | M |
+| FR-SPEC-02 | A new spec gets the next free ID, reserved first, so IDs never collide across worktrees, nor across clones when claims are remote. | code: `bin/jsdd` `next_id`, `cmd_new` | S |
+| FR-SPEC-03 | A spec's status is one of draft, approved, planned, in-progress, done, blocked, dropped; the skills set it at the steps that say so, and `jsdd` warns on an unknown status. | code: `bin/jsdd` `STATUSES`, `skills/{plan,implement,verify}/` | M |
+| FR-SPEC-04 | A task is a `- [ ] **Tn**` line in tasks.md (outside HTML comments), with an optional indented body and an optional `[P]` after its ID. | code: `bin/jsdd` `task_rows` | M |
+| FR-SPEC-05 | A task can start once every earlier task is done, except within a run of consecutive `[P]` tasks; `jsdd claim <ID> next` hands out the first free task, or the one the session already holds. | code: `bin/jsdd` `task_gates`, `pick_task` | M |
+| FR-SPEC-06 | `jsdd done <ID> <Tn>` needs the session's claim on the task, runs its one check from the repository root, and ticks the task only when the check exits 0; a failing check, a ticked task, or a task with two checks is refused. | code: `bin/jsdd` `cmd_done`, `task_check` | M |
+| FR-SPEC-07 | A `check: manual:` task is ticked only with `--manual "<note>"`, and the note is kept with the task. | code: `bin/jsdd` `cmd_done` | M |
+| FR-SPEC-08 | After `jsdd freeze`, `done` refuses a task whose check differs from `checks.lock`; `freeze --accept Tn` needs a Deviation in plan.md naming the task. | code: `bin/jsdd` `cmd_freeze`, `cmd_done` | S |
+| FR-SPEC-09 | `jsdd done <ID> AC-n` ticks a baseline's acceptance criterion in spec.md only when its check passes, with the claim on the spec. | code: `bin/jsdd` `cmd_done` | M |
+| FR-SPEC-10 | `jsdd status` shows one row per spec (type, status, phase, progress, open questions, depends on, title), counts specs by status, and shows "ready to verify" when every task of a planned or in-progress spec is ticked. | code: `bin/jsdd` `records`, `spec_facts`, `board` | M |
+| FR-SPEC-11 | `jsdd status --write` saves the board and the coverage summary to `specs/STATUS.md`, without Next up, claims, or the mode. | code: `bin/jsdd` `cmd_status` | S |
+| FR-SPEC-12 | `jsdd next` lists ready specs (in-progress, planned, approved, draft) with the command to run; a spec whose `depends_on` are not all done is listed as waiting, a parked spec is listed under "Waiting for you", and a blocked spec as blocked. | code: `bin/jsdd` `next_rows` | M |
+| FR-SPEC-13 | After a verification, `jsdd next` follows the report's Decision, and an amendment's new task takes away "ready to verify". | code: `bin/jsdd` `records`, `next_rows` | S |
+| FR-SPEC-14 | `jsdd coverage` counts a requirement row as covered when a spec's `refs` name it, and as done when every covering spec that is not dropped is done, with totals per priority. | code: `bin/jsdd` `spec_refs`, `coverage_rows` | M |
+| FR-SPEC-15 | `jsdd suite <ID>` runs the full test command and records the result; a feature is not ready for review without a clean, committed pass on unchanged code. | code: `bin/jsdd` `cmd_suite`, `pr_ready` | M |
+| FR-SPEC-16 | `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents. | code: `bin/jsdd` `status_json`, `next_json` | S |
+| FR-SPEC-17 | `/jsdd:implement` works through the tasks in one session: claim the next task, do it, run `jsdd done`, commit when asked, and take the next. | code: `skills/implement/SKILL.md` | M |
+| FR-SPEC-18 | `/jsdd:verify` on a feature runs the `sdd-reviewer` in a fresh context beside its own checks, fills the Evidence table, runs `jsdd suite`, and writes `verify-report.md` with an outcome and a decision. | code: `skills/verify/SKILL.md`, `agents/sdd-reviewer.md` | M |
 | FR-SPEC-20 | `jsdd new fix <title>` creates a short spec for a small change, with no separate `plan.md` (type name per ND-01). | ROADMAP idea 2 | M |
 | FR-SPEC-21 | Each task of a fix spec carries a check, and `jsdd done` ticks it only when that check passes. | ROADMAP idea 2 | M |
 | FR-SPEC-22 | `/jsdd:verify` on a fix spec runs its checks and the full suite without a full reviewer pass (review depth per ND-02). | ROADMAP idea 2 | M |

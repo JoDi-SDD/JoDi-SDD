@@ -18,7 +18,7 @@ Items end with the requirements they cover after a `·`: a group such as `FR-AUT
 
 Each is a baseline spec run with `/jsdd:baseline <area>`: it records the area's current behavior as requirement rows, checked by the existing tests.
 
-- [ ] **Baseline: Spec lifecycle and board** · FR-SPEC
+- [x] **Baseline: Spec lifecycle and board** · FR-SPEC-01, FR-SPEC-02, FR-SPEC-03, FR-SPEC-04, FR-SPEC-05, FR-SPEC-06, FR-SPEC-07, FR-SPEC-08, FR-SPEC-09, FR-SPEC-10, FR-SPEC-11, FR-SPEC-12, FR-SPEC-13, FR-SPEC-14, FR-SPEC-15, FR-SPEC-16, FR-SPEC-17, FR-SPEC-18
 - [ ] **Baseline: Parallel sessions and claims** · FR-CLAIM
 - [ ] **Baseline: Modes and unattended work** · FR-AUTO
 - [ ] **Baseline: Session guardrails** · FR-HOOK

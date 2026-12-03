@@ -31,7 +31,7 @@ What the kit's skills and the reviewer need to know about this project.
 
 ### Architecture checklist
 
-- **Rules live only in `bin/jsdd`.** Skills change spec state (status, checkboxes, claims) only through `jsdd` subcommands, never by editing those fields by hand.
+- **Rules live only in `bin/jsdd`.** Skills tick checkboxes and take or release claims only through `jsdd` subcommands, never by hand. A skill sets a spec's `status:` in its frontmatter at the step that says so; `bin/jsdd` checks only that the value is a known status.
 - **`bin/jsdd` is bash 3.2 and POSIX awk.** No Python in `bin/jsdd`; jq only behind `need_jq`, for JSON output.
 - **Skill shape.** Each skill has frontmatter, numbered steps, and its decision points as named gates (`(gate \`x.y\`)`), each listed in the `GATES` table in `bin/jsdd`.
 - **One scenario per workflow.** A change to a workflow comes with steps in `tests/scenarios/NN-name.sh`, run in a throwaway repository through `tests/scenarios/lib.sh`, each step named in plain words.
@@ -40,3 +40,4 @@ What the kit's skills and the reviewer need to know about this project.
 
 | Date | Article | Change | Why |
 | --- | --- | --- | --- |
+| 2026-12-03 | Architecture checklist: Rules live only in `bin/jsdd` | Narrowed to checkboxes and claims; skills set `status:` themselves | No `jsdd` command sets status and the skills have always edited it by hand (spec 001 finding) |

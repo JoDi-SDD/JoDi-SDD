@@ -35,6 +35,19 @@ jobs:
       - name: Shellcheck
         run: shellcheck -S warning bin/jsdd hooks/*.sh .github/scripts/*.sh tests/scenarios/*.sh
 
+      # Skills any client can run (spec 007): client-neutral text, helper prompts
+      # in skills/ that the agents copy, and, in the core tarball, frontmatter the
+      # Agent Skills reference validator accepts. skills-ref is pinned by commit
+      # (its PyPI package is not published by its authors).
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Skills are client-neutral and pass the Agent Skills validator
+        run: |
+          pip install --quiet "git+https://github.com/agentskills/agentskills.git@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref"
+          bash .github/scripts/validate-skills.sh
+
   smoke:
     strategy:
       fail-fast: false

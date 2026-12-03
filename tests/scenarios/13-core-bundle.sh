@@ -80,3 +80,14 @@ step "templates follow the project's docs folder"
 git add -A && git commit -qm "[meta] Set up"
 core move-docs docs/product >/dev/null
 has "$(core template capability)" "docs/product/requirements.md" || fail "jsdd template did not point the template at docs/product: $(core template capability)"
+
+step "starters print by name, with their paths pointed at the project's docs folder"
+has "$(core starter requirements)" "docs/product/" || fail "jsdd starter did not point the starter at docs/product: $(core starter requirements | head -5)"
+core starter backlog | cmp -s - "$TMP/core/starters/BACKLOG.md" || has "$(core starter backlog)" "docs/product/" || fail "jsdd starter backlog is not starters/BACKLOG.md"
+cd "$TMP"
+core starter constitution | cmp -s - "$TMP/core/starters/specs/constitution.md" || fail "outside a project, jsdd starter constitution is not starters/specs/constitution.md"
+core starter readme | cmp -s - "$TMP/core/starters/specs/README.md" || fail "jsdd starter readme is not starters/specs/README.md"
+expect "starters: backlog, constitution, decisions, intent, plan, readme, requirements" core starter no-such
+refuses core starter no-such
+refuses core starter ../LICENSE
+refuses core starter

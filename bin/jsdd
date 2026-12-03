@@ -247,6 +247,9 @@ Usage: jsdd <command>
   template <name>               Print a kit template (spec, plan, tasks, verify-report, ...),
                                 with its paths pointed at this project's docs folder; with no
                                 name, list them
+  starter <name>                Print a kit starter (constitution, readme, intent, requirements,
+                                decisions, backlog, plan) as init copies it, with its paths
+                                pointed at this project's docs folder
 
   status [--write]              Print the progress board; --write also saves specs/STATUS.md
   next                          List what can be worked on now, and the command to run
@@ -3844,7 +3847,7 @@ cmd_notices() {
 }
 
 # --- the kit itself ----------------------------------------------------------
-# "version" and "template" read only the kit's own files, so they work outside
+# "version", "template", and "starter" read only the kit's own files, so they work outside
 # a project and in a copy of the kit that holds just skills/, bin/jsdd,
 # templates/, and starters/ (the release's core tarball).
 
@@ -3871,6 +3874,30 @@ cmd_template() {
   kit_text "$TEMPLATES/$name.md"
 }
 
+# starter_file <name>: the starter a name stands for, under starters/.
+starter_file() {
+  case $1 in
+    backlog) echo BACKLOG.md ;; plan) echo PLAN.md ;;
+    constitution) echo specs/constitution.md ;; readme) echo specs/README.md ;;
+    intent|requirements|decisions) echo "docs/$1.md" ;;
+  esac
+}
+STARTER_NAMES="backlog, constitution, decisions, intent, plan, readme, requirements"
+
+cmd_starter() {
+  local name=${1:-} f
+  if [ $# -ne 1 ] || [ -z "$name" ]; then
+    { echo "usage: jsdd starter <name>"; echo "starters: $STARTER_NAMES"; } >&2
+    exit 2
+  fi
+  f=$(starter_file "$name")
+  if [ -z "$f" ] || [ ! -f "$STARTERS/$f" ]; then
+    echo "unknown starter '$name' (starters: $STARTER_NAMES)" >&2
+    exit 2
+  fi
+  kit_text "$STARTERS/$f"
+}
+
 # json_schema <command> <sub> <arg>: the schema of a command's JSON output, or
 # nothing when it has none, into SCHEMA. Only these follow $JSDD_OUTPUT=json; the commands
 # skills, hooks, and GitHub read as text (pr, gate, budget, run next,
@@ -3888,7 +3915,7 @@ json_schema() {
 
 main() {
   case "${1:-}" in
-    init|paths|version|template|-h|--help|help|"") ;;
+    init|paths|version|template|starter|-h|--help|help|"") ;;
     *) [ -d "$SPECS_DIR" ] || { echo "no specs/ folder in $ROOT: run 'jsdd init' first" >&2; exit 1; } ;;
   esac
 
@@ -3908,6 +3935,7 @@ main() {
     notices) shift; cmd_notices "$@" ;;
     version) shift; cmd_version "$@" ;;
     template) shift; cmd_template "$@" ;;
+    starter) shift; cmd_starter "$@" ;;
     new) shift; cmd_new "$@" ;;
     status) shift; cmd_status "$@" ;;
     next) cmd_next ;;

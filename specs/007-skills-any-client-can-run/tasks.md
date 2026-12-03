@@ -12,7 +12,7 @@
     - the auto skill's already-quoted hint is kept as it is, not quoted twice;
     - two bundles of one commit are still byte-identical, also with `commit.gpgSign=true` in the test repository's config.
 
-- [ ] **T2** Add `jsdd starter <name>`, test first → AC-5
+- [x] **T2** Add `jsdd starter <name>`, test first → AC-5
   - files: `tests/scenarios/13-core-bundle.sh`, `bin/jsdd` (`cmd_starter`, usage), `docs/machine-output.md` ("The core tarball")
   - check: `bash tests/scenarios/run.sh 13 12`
   - Steps: in the tarball copy, `jsdd starter constitution` prints `starters/specs/constitution.md`. In a project with `docs_dir: docs/product`, `jsdd starter requirements` has its paths pointed there. An unknown name exits 2 and lists the names.

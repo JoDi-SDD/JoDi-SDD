@@ -1785,14 +1785,15 @@ mode_allowed() {
 config_errors() {
   load_config
   [ -f "$MODES_FILE" ] || return 0
-  local f=$MODES_REL t n s k v seen="|" row allowed m version="" default="" dline=""
+  local f=$MODES_REL t n s k v seen="|" row allowed m version="" default="" dline="" tline="" tsys=""
   while IFS="$(printf '\t')" read -r t n s k v; do
     case $t in
       '!') echo "$f:$n: $s" ;;
       S)
         case $seen in *"|$s|"*) echo "$f:$n: '$s' appears twice" ;; esac
         seen="$seen$s|"
-        if [ -z "$(mode_field "$s" 2)" ]; then echo "$f:$n: unknown key '$s' (a section must be a mode: $(mode_names))"
+        if [ "$s" = tickets ]; then tline=$n
+        elif [ -z "$(mode_field "$s" 2)" ]; then echo "$f:$n: unknown key '$s' (a section must be tickets or a mode: $(mode_names))"
         elif [ "$s" = manual ]; then echo "$f:$n: manual cannot be changed: every gate in it asks"
         fi ;;
       K)
@@ -1814,8 +1815,14 @@ config_errors() {
             docs_dir) [ -z "$(docs_dir_problem "$v")" ] || echo "$f:$n: docs_dir: '$v' $(docs_dir_problem "$v")" ;;
             *)
               if [ -n "$(mode_field "$k" 2)" ]; then echo "$f:$n: '$k' is a section: put its gates on the lines below it"
-              else echo "$f:$n: unknown key '$k' (top-level keys: version, modes, default, claims, test_command, docs_dir, and one section per mode)"; fi ;;
+              elif [ "$k" = tickets ]; then echo "$f:$n: tickets is a section: put system: github on the line below it"
+              else echo "$f:$n: unknown key '$k' (top-level keys: version, modes, default, claims, test_command, docs_dir, tickets, and one section per mode)"; fi ;;
           esac
+        elif [ "$s" = tickets ]; then
+          if [ "$k" != system ]; then echo "$f:$n: unknown key '$k' in tickets (its only key is system)"
+          elif [ "$v" = github ]; then tsys=$v
+          else echo "$f:$n: tickets.system: '$v' is not supported (only github)"; tsys=$v
+          fi
         elif [ "$k" = preset ] || [ -n "$(scope_row "$k")" ]; then
           if [ "$s" != autonomous ]; then echo "$f:$n: $k belongs in the autonomous section only"
           elif [ "$k" = preset ]; then
@@ -1849,6 +1856,7 @@ config_errors() {
 $CONFIG
 EOF
   [ -n "$version" ] || echo "$f: add 'version: 1'"
+  [ -z "$tline" ] || [ -n "$tsys" ] || echo "$f:$tline: tickets needs system: github"
   if [ -n "$default" ]; then
     if [ -z "$(mode_field "$default" 2)" ]; then echo "$f:$dline: unknown mode '$default' (modes: $(mode_names))"
     elif [ "$(mode_field "$default" 2)" = yes ]; then echo "$f:$dline: default cannot be $default: it needs consent, so each person picks it with SDD_MODE"
@@ -1856,6 +1864,9 @@ EOF
     fi
   fi
 }
+
+# tickets_on: issue linking is on: specs/jsdd.yml has tickets: with system: github.
+tickets_on() { load_config; config_lookup tickets system; [ "$REPLY" = github ]; }
 
 # resolve_mode: sets MODE (the effective mode), MODE_SOURCE (where it came
 # from), MODE_WARN (why a requested mode was not used), and CONFIG_ERRORS.
@@ -1975,8 +1986,10 @@ mode_json() {
     --argjson exists "$([ -f "$MODES_FILE" ] && echo true || echo false)" \
     --argjson errors "$(printf '%s' "$CONFIG_ERRORS" | jq -R . | jq -s -c 'map(select(length > 0))')" \
     --argjson allowed "$(for g in $(printf '%s\n' "$MODE_TABLE" | awk '{ print $1 }'); do mode_allowed "$g" && echo "$g"; done | jq -R . | jq -s -c .)" \
-    --argjson gates "$gates" --argjson budgets "$budgets" --argjson explain "$([ "${1:-}" = --explain ] && echo true || echo false)" '
+    --argjson gates "$gates" --argjson budgets "$budgets" --argjson explain "$([ "${1:-}" = --explain ] && echo true || echo false)" \
+    --arg tickets "$(! tickets_on || echo github)" '
     { mode: $mode, source: $src, warning: (if $warn == "" then null else $warn end), profile: $profile,
+      tickets: (if $tickets == "" then null else $tickets end),
       config: { file: "specs/jsdd.yml", exists: $exists, valid: ($errors | length == 0), errors: $errors },
       allowed_modes: $allowed }
     + (if $explain then { gates: $gates, budgets: $budgets } else {} end)'
@@ -1993,7 +2006,8 @@ cmd_mode() {
   case "${1:-}" in
     "")
       echo "mode: $MODE ($MODE_SOURCE)"
-      [ -z "$MODE_WARN" ] || echo "warning: $MODE_WARN" ;;
+      [ -z "$MODE_WARN" ] || echo "warning: $MODE_WARN"
+      ! tickets_on || echo "tickets: github" ;;
     --check)
       if [ -n "$CONFIG_ERRORS" ]; then printf '%s\n' "$CONFIG_ERRORS"
       elif [ -f "$MODES_FILE" ]; then echo "$MODES_REL: ok"

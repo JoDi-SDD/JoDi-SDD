@@ -2,7 +2,7 @@
 
 ## Tasks
 
-- [ ] **T1** Accept the `tickets:` section, add `tickets_on`, and show it in `jsdd mode`, test first → AC-2
+- [x] **T1** Accept the `tickets:` section, add `tickets_on`, and show it in `jsdd mode`, test first → AC-2
   - files: `tests/scenarios/14-tickets.sh` (new), `bin/jsdd` (`config_errors`, `tickets_on`, `cmd_mode` text and `jsdd.mode/1`)
   - check: `bash tests/scenarios/run.sh 14 05`
   - Scenario 14 starts with these steps:

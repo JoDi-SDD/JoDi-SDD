@@ -2,7 +2,7 @@
 id: 006
 title: "Specs linked to GitHub issues"
 type: feature
-status: planned
+status: in-progress
 phase: 2
 depends_on: []
 refs: ["BACKLOG.md Next: Specs linked to GitHub issues", "FR-ISSUE-01", "FR-ISSUE-02", "FR-ISSUE-03", "FR-ISSUE-04", "FR-ISSUE-05", "FR-ISSUE-06", "FR-ISSUE-07", "FR-ISSUE-08", "FR-SPEC-10", "FR-SPEC-16", "FR-AUTO-02"]
@@ -132,3 +132,4 @@ A project has no `tickets:` section. Every command and skill behaves as it does 
 - 2026-12-03 Approved (by JoDi27, by running /jsdd:plan).
 - 2026-12-03 AC-1 reworded to match R1 and R8 (the empty `tickets` list) and to be testable; plan review finding 3.
 - 2026-12-03 Planned: plan.md and tasks.md (T1 to T8); sdd-reviewer plan review applied (queue_rows field, autopilot gate policy, testable AC-1, untrusted text in verify and status, setting shown by jsdd mode).
+- 2026-12-03 Implementing (plan approved by JoDi27, by running /jsdd:implement).

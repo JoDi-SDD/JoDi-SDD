@@ -103,3 +103,7 @@ has "$out" "|  | [Tags]" || fail "the board does not show an empty Tickets cell 
 [ "$(jsdd next --json | jq -c '.data.ready[] | select(.id == "001") | .tickets')" = '["#42","JoDi-SDD/jsdd-mcp#7"]' ] || fail "next --json does not list 001's tickets"
 grep -q 'tickets\[\]' "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not document tickets[]"
 no_tickets_section
+
+step "the workflow guide and CONTRIBUTING.md describe citing an issue as (#n)"
+grep -q '"(#53)"' "$KIT/starters/specs/README.md" || fail "starters/specs/README.md does not describe the (#n) convention"
+grep -q '"(#53)"' "$KIT/CONTRIBUTING.md" || fail "CONTRIBUTING.md does not describe the (#n) convention"

@@ -102,7 +102,7 @@ Then follow [Your first feature](docs/first-feature.md) on a new project, or [Ex
 | --- | --- |
 | `/jsdd:init [notes]` | Sets up the project, then interviews you to fill in its starter files |
 | `/jsdd:status [ID]` | Shows the board, what to do next, and requirement coverage |
-| `/jsdd:specify <idea, PLAN item, or ID>` | Creates or refines a feature spec |
+| `/jsdd:specify <idea, PLAN item, ID, or #n>` | Creates or refines a feature spec; with ticketing on, drafts one from a GitHub issue |
 | `/jsdd:spike <topic or ID> [notes]` | Runs a spike: research first, then questions for you |
 | `/jsdd:plan <ID>` | Approves the spec, then writes the plan and tasks; after a verification with gaps, plans the fixes as an amendment |
 | `/jsdd:implement <ID> [task]` | Works through the tasks |

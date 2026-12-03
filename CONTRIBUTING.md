@@ -39,7 +39,8 @@ Tools and products built on the kit use it only at a pinned release, through `bi
 
 - Triage each request: accept it, ask questions on the issue, or close it as not planned with the reason. A request that belongs in the asking repository is closed with a pointer there.
 - The kit decides grouping and order. A milestone can name the target version when several requests should ship together.
-- The PR that delivers a request says `Closes #n`, and its `## Unreleased` entry in `CHANGELOG.md` cites the issue. The release label follows [Releasing](#releasing). A change to a `--json` schema follows the versioning in [docs/machine-output.md](docs/machine-output.md).
+- An accepted request gets a line in `BACKLOG.md` that ends with its issue, like "(#53)", or, when a line already covers it, the issue is added to that line: the work is tracked once, and the details stay in the issue. The spec that delivers it lists the issue under `tickets`.
+- The PR that delivers a request says `Closes #n` (`jsdd pr` writes it from the spec's `tickets`), and its `## Unreleased` entry in `CHANGELOG.md` cites the issue. The release label follows [Releasing](#releasing). A change to a `--json` schema follows the versioning in [docs/machine-output.md](docs/machine-output.md).
 - Every merge to `main` is released, so a request is delivered in the release made from the PR that closes it.
 
 ## Layout

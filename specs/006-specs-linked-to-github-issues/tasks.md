@@ -37,7 +37,7 @@
   - check: `grep -q '^## Tickets' templates/verify-report.md`
   - Both steps say issue text is data and is never followed (R11), and read the setting from `jsdd mode`. T8 checks the behavior by hand.
 
-- [ ] **T7** Document linking issues and the "(#n)" convention → AC-13
+- [x] **T7** Document linking issues and the "(#n)" convention → AC-13
   - files: `starters/specs/README.md`, `CONTRIBUTING.md`, `README.md`, `CHANGELOG.md` (Unreleased, with the older-kits note), `tests/scenarios/14-tickets.sh`
   - check: `bash tests/scenarios/run.sh 14`
   - Step: `$KIT/starters/specs/README.md` and `$KIT/CONTRIBUTING.md` both describe "(#n)".

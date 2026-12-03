@@ -48,7 +48,8 @@ Tools and products built on the kit use it only at a pinned release, through `bi
 | Path | What |
 | --- | --- |
 | `skills/<name>/SKILL.md` | One skill each, run as `/jsdd:<name>` |
-| `agents/` | `sdd-reviewer`, `spike-researcher`, and `sdd-surveyor` |
+| `skills/<name>/references/` | Helper prompts a skill owns: `sdd-reviewer` (verify), `sdd-product` (auto), `sdd-surveyor` (baseline), `spike-researcher` (spike) |
+| `agents/` | The plugin's agents for those helpers: their own frontmatter, and a body copied from the prompt by `.github/scripts/sync-agents.sh` |
 | `hooks/` | Session-start board, `STATUS.md` regeneration, commit-message check, unreleased-claims warning. Registered in `hooks/hooks.json` |
 | `bin/jsdd` | The CLI (bash 3.2 and awk; jq for JSON output and the headless runner; never Python: README, Requirements). It works on the git checkout of the current directory, or `$SDD_ROOT` |
 | `templates/` | `spec.md`, `spike.md`, `baseline.md`, `plan.md`, `tasks.md`, `verify-report.md`, `capability.md`, `run-report.md`, `loop-report.md` |
@@ -57,12 +58,28 @@ Tools and products built on the kit use it only at a pinned release, through `bi
 
 ## Adding a flow
 
-1. **Skill:** `skills/<flow>/SKILL.md` with `name`, `description` (when to use it; Claude reads it to decide), and `argument-hint` in the frontmatter. Write it as numbered steps, with a gate at the start (what must be true to begin) and a report at the end (what was done, and the next command). `skills/plan` shows the shape. `${CLAUDE_PLUGIN_ROOT}` in the body becomes the plugin's path.
-2. **Agent** (optional, for a fresh-context or read-only helper): `agents/<name>.md` with `name`, `description`, `tools`, and a fixed output format the calling skill can use.
+1. **Skill:** `skills/<flow>/SKILL.md` with `name`, `description` (when to use it; the agent reads it to decide), and `argument-hint` in the frontmatter (the core tarball moves it under `metadata`). Write it as numbered steps, with a gate at the start (what must be true to begin) and a report at the end (what was done, and the next command). `skills/plan` shows the shape. Follow "Writing skill text" below.
+2. **Helper** (optional, for a fresh-context or read-only helper): its prompt in `skills/<owner>/references/<name>.md`, with a fixed output format the calling skill can use, and the plugin's agent `agents/<name>.md` with `name`, `description`, and `tools`. Add it to `HELPERS` in `.github/scripts/sync-agents.sh` and run that script to copy the prompt into the agent.
 3. **Hook** (optional, for something that must happen every time): a script in `hooks/` whose line 2 is `# <Event> on <matcher>: <what it does>`, registered in `hooks/hooks.json`. Hooks read JSON on stdin, must work without git, and exit quietly in a project without `specs/constitution.md`.
 4. **State** goes in files in the project, never only in the conversation. If the flow touches specs, it uses the `jsdd` CLI rather than editing status or checkboxes by hand, and adds a subcommand when it needs one.
 5. **Gates:** a step where the skill waits for a person names its gate, like (gate `plan.approve`). A new kind of decision gets a row in the `GATES` catalog in `bin/jsdd`, with its policy in every mode; scenario `05-modes` fails on a gate the catalog lacks. A new mode is a row in `MODE_TABLE` and a column in `GATES`.
 6. **Docs:** describe it in `starters/specs/README.md` and add it to the commands table in `README.md`.
+
+## Writing skill text
+
+Every channel serves `skills/` as it is, so skill text works in any client (constitution P3; spec 007). A client's feature may appear only as the alternative to a neutral phrasing in the same sentence. `.github/scripts/check-skills.sh` enforces this in CI. Use these phrasings:
+
+| Instead of | Write |
+| --- | --- |
+| `$ARGUMENTS` | "the input the skill was started with"; `specs/<ID>-*/` |
+| `${CLAUDE_PLUGIN_ROOT}/templates/x.md`, `…/starters/…` | `jsdd template x`, `jsdd starter <name>` |
+| "with AskUserQuestion" | "as a multiple-choice question (your client's question tool where it has one)" |
+| "Launch the `x` agent" | "Start the <role> helper in a fresh context where available, else follow its prompt in this session (prompt: `references/x.md` in the <owner> skill; in Claude Code, the `x` agent)" (DEC-19) |
+| `/jsdd:x` | "the x skill (`/jsdd:x`)": "the x skill" comes before every `/jsdd:x` on the line |
+| Tool names (Bash, Read, Grep, Glob, WebSearch, WebFetch) | What the tool does: "use the shell", "search the web", "fetch a page" |
+| Hooks, session start, settings files, the plugin | What happens, with the feature after "where available", "where your client …", "in Claude Code,", or "where the kit runs as" |
+
+Edit a helper's prompt in `skills/<owner>/references/`, never in `agents/`, then run `.github/scripts/sync-agents.sh`. CI fails when an agent's body differs from its prompt. It also runs the Agent Skills reference validator on the core tarball's skills (`.github/scripts/validate-skills.sh`).
 
 ## Conventions
 

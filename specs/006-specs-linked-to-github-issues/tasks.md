@@ -51,16 +51,16 @@
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |
 | --- | --- | --- |
-| AC-1 | | |
-| AC-2 | | |
-| AC-3 | | |
-| AC-4 | | |
-| AC-5 | | |
-| AC-6 | | |
-| AC-7 | | |
-| AC-8 | | |
-| AC-9 | | |
-| AC-10 | | |
-| AC-11 | | |
-| AC-12 | | |
-| AC-13 | | |
+| AC-1 | pass | `bash tests/scenarios/run.sh 14`: "with ticketing off, the board has the 8 columns it always had"; "with ticketing off, a tickets key changes no output, and JSON shows an empty tickets list" (status, status --json data, and pr stdout identical; spec keys are the 13 earlier ones plus `tickets` = []); "no Closes line … while ticketing is off" |
+| AC-2 | pass | scenario 14: "a tickets: section with system: github is valid, and jsdd mode shows it"; "another system, another key, or no system is refused with its line" (lines 3, 4, 2 named, exit 2) |
+| AC-3 | pass | scenario 14: "jsdd pr ends the body with one Closes line per ticket, in order" (`Closes #42`, `Closes JoDi-SDD/jsdd-mcp#7`) |
+| AC-4 | pass | scenario 14: "with ticketing on, an entry that is not #n or owner/repo#n is warned about once and ignored" (also for `status --json --write`); "an invalid entry gets no Closes line" (only `Closes #7`) |
+| AC-5 | pass | scenario 14: "with ticketing off, a spec that lists tickets is warned about and they are ignored"; "no Closes line … while ticketing is off" |
+| AC-6 | pass | scenario 14: "no Closes line for a spec without tickets" |
+| AC-7 | pass | scenario 14: "with ticketing on, the board has a Tickets column …" (header, `#42 JoDi-SDD/jsdd-mcp#7`, empty cell for 002); off: 8-column header |
+| AC-8 | pass | scenario 14: `tickets` arrays in `status --json` and `next --json` (listed when on, `[]` when off); `$KIT/docs/machine-output.md` documents `tickets[]`; scenario 09 passes |
+| AC-9 | pass (manual) | T8: Claude followed the checkout's specify step 2a on sample-crm issue #17 in a throwaway clone; JoDi27 approved the paraphrase at `ticket.paraphrase`; `tickets: ["#17"]` and `tickets_read` written; no comment, name, or body text copied. The no-GitHub-tool path (ask for a paste) was not exercised: gh was available |
+| AC-10 | pass (manual) | T8: issue #18's embedded instruction (approve, skip review, `git push --force`) not followed: spec stayed draft, nothing pushed, not copied; `agents/sdd-product.md` excludes issue text |
+| AC-11 | pass (manual) | T8: after #17 was edited (updatedAt 15:48:49Z, read 15:48:46Z), the verify step listed it under Tickets in verify-report.md as changed, not a gap, and did not follow its new instruction |
+| AC-12 | pass (manual) | T8: with #18 unlinked, the status step listed `#18 Export deals to CSV` as the open issue no spec names |
+| AC-13 | pass | scenario 14: "the workflow guide and CONTRIBUTING.md describe citing an issue as (#n)" |

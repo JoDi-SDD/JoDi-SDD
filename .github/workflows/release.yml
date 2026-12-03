@@ -8,14 +8,15 @@
 name: Release
 
 on:
-  # _target so merged PRs from forks get a write token too. It checks out main,
-  # never the PR's code, and reads the PR title only through env.
-  pull_request_target:
-    types: [closed]
+  # A push to main, not pull_request_target: GitHub blocks that trigger on public
+  # repositories by default. The merged PR is found from the pushed commit; a push
+  # with none (such as this workflow's own release commit) releases nothing.
+  push:
     branches: [main]
 
 permissions:
   contents: write
+  pull-requests: read
 
 concurrency:
   group: release
@@ -23,28 +24,45 @@ concurrency:
 
 jobs:
   release:
-    if: github.event.pull_request.merged && !contains(github.event.pull_request.labels.*.name, 'release:skip')
     runs-on: ubuntu-latest
     steps:
+      # The PR merged as this commit. Its title and labels are read only through
+      # files and env, never pasted into a script.
+      - name: Find the merged pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
+            --jq "[.[] | select(.merged_at != null and .base.ref == \"main\" and .merge_commit_sha == \"$SHA\")][0] // empty" >"$RUNNER_TEMP/pr.json"
+          if [ ! -s "$RUNNER_TEMP/pr.json" ]; then
+            echo "::notice::No pull request merged as $SHA; nothing to release"
+          elif jq -e '[.labels[].name] | index("release:skip")' "$RUNNER_TEMP/pr.json" >/dev/null; then
+            echo "::notice::release:skip; nothing to release"
+          else
+            echo "release=true" >>"$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.pr.outputs.release
         with:
           ref: main
           token: ${{ secrets.RELEASE_TOKEN }}
 
       - name: Bump version and changelog
         id: bump
-        env:
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          TITLE: ${{ github.event.pull_request.title }}
-          NUMBER: ${{ github.event.pull_request.number }}
-          URL: ${{ github.event.pull_request.html_url }}
+        if: steps.pr.outputs.release
         run: |
-          bump=$(jq -r 'if index("release:major") then "major" elif index("release:minor") then "minor" else "patch" end' <<<"$LABELS")
+          pr=$RUNNER_TEMP/pr.json
+          TITLE=$(jq -r .title "$pr") NUMBER=$(jq -r .number "$pr") URL=$(jq -r .html_url "$pr")
+          bump=$(jq -r '[.labels[].name] | if index("release:major") then "major" elif index("release:minor") then "minor" else "patch" end' "$pr")
           version=$(.github/scripts/release.sh "$bump" "$TITLE" "$NUMBER" "$URL" "$RUNNER_TEMP/notes.md")
           echo "version=$version" >>"$GITHUB_OUTPUT"
           echo "bump=$bump" >>"$GITHUB_OUTPUT"
 
       - name: Commit, tag, and publish
+        if: steps.pr.outputs.release
         env:
           VERSION: ${{ steps.bump.outputs.version }}
           GH_TOKEN: ${{ github.token }}
@@ -64,7 +82,7 @@ jobs:
       # Discussions read and write on that repository; without it the step is skipped.
       # A failed post never fails the release, which is already published.
       - name: Announce
-        if: steps.bump.outputs.bump != 'patch'
+        if: steps.pr.outputs.release && steps.bump.outputs.bump != 'patch'
         continue-on-error: true
         env:
           VERSION: ${{ steps.bump.outputs.version }}

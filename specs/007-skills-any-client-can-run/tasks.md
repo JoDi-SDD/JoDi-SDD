@@ -71,7 +71,7 @@
   - Steps: "tell the `spike-researcher` to settle" fails, naming the line; so does a backticked actor on a line that also has "in Claude Code, the `sdd-reviewer` agent"; a launch with `references/sdd-reviewer.md` and no fallback wording fails; "give the folder to the agents you launch" fails; the demo skill still passes.
   - The repository fails the checker after this task until T13: push T12 and T13 together.
 
-- [ ] **T13** Use neutral helper names in the skills, and fix init's "agents you launch" → AC-5 (A1/G1, A1/G2)
+- [x] **T13** Use neutral helper names in the skills, and fix init's "agents you launch" → AC-5 (A1/G1, A1/G2)
   - files: `skills/{auto,plan,specify,spike,init}/SKILL.md`
   - check: `bash .github/scripts/check-skills.sh`
   - Lines: auto 16 (also gets a pointer back to the launch that gives the fallback), 64 (the charter comment), 101, 121; plan 23; specify 22; spike 22; init 11. Recorded strings (`auto: …, sdd-product, …`) stay as they are.

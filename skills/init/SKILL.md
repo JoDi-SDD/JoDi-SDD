@@ -8,7 +8,7 @@ argument-hint: [--migrate] [notes about the product]
 
 Arguments: the input the skill was started with (`--migrate` is a flag; any other text is information from the user about the product, used to pre-fill answers below)
 
-**Docs folder.** `docs/` in this skill means the folder the user picks for the kit's documents in step 1 (`docs_dir` in `specs/jsdd.yml`). Once it is set, `jsdd paths` prints the path of every kit document. Read and write the kit's documents there, and give the folder to the agents you launch.
+**Docs folder.** `docs/` in this skill means the folder the user picks for the kit's documents in step 1 (`docs_dir` in `specs/jsdd.yml`). Once it is set, `jsdd paths` prints the path of every kit document. Read and write the kit's documents there, and give the folder to the helpers you start.
 
 ## 1. Check
 

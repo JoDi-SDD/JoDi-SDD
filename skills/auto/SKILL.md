@@ -13,7 +13,7 @@ Input: the input the skill was started with
 Two modes run work with nobody asked:
 
 - **autopilot**: the person wrote and approved one spec, and the auto skill (`/jsdd:auto <ID>`) takes it to a pull request. Starting the run is their approval of the spec.
-- **autonomous**: the project committed a **charter** (the `autonomous:` section of `specs/jsdd.yml`: a preset, a product class, the scope, and budgets), and the person started the auto skill (`/jsdd:auto`). A **loop** takes specs from `jsdd auto queue` one by one, each to a pull request, until the queue is empty or a budget runs out. Here nobody approved each spec: the `sdd-reviewer` does. Product questions go to the product helper (prompt: `references/sdd-product.md`; in Claude Code, the `sdd-product` agent), and the charter's product class says how far the run may act on its answers.
+- **autonomous**: the project committed a **charter** (the `autonomous:` section of `specs/jsdd.yml`: a preset, a product class, the scope, and budgets), and the person started the auto skill (`/jsdd:auto`). A **loop** takes specs from `jsdd auto queue` one by one, each to a pull request, until the queue is empty or a budget runs out. Here nobody approved each spec: the reviewer helper does. Product questions go to the product helper, in a fresh context where available, else followed in this session (prompt: `references/sdd-product.md`; in Claude Code, the `sdd-product` agent), and the charter's product class says how far the run may act on its answers.
 
 In both, every gate is passed by a check, the fresh-context reviewer, or a rule written in the skills; a gate none of those can pass **parks** the spec, and the person picks it up from the pull request and the board. The person approves once more at the end, by reviewing the pull request, or in autonomous mode with `merge: auto` (preset `hands-off`), by reading the run reports of what was merged.
 
@@ -61,7 +61,7 @@ Run as the auto skill's setup (`/jsdd:auto setup`). The person is here: ask, wit
    # The charter: what an autonomous run may do here. A run can never edit this file.
    autonomous:
      preset: cautious            # cautious | standard | hands-off
-     product: cited              # optional: how far sdd-product decides (park | cited | inferred | uncited | all)
+     product: cited              # optional: how far the product helper decides (park | cited | inferred | uncited | all)
      types: [feature]            # feature, baseline, spike
      phases: [1]                 # PLAN.md phases; leave out for every phase
      exclude_groups: []          # requirement groups a run never touches, like [FR-BILLING]
@@ -98,7 +98,7 @@ Repeat until the spec is `done`, parked, or the budget is spent. Before each pas
 | Spec | Do |
 | --- | --- |
 | feature, `draft` with `[NEEDS CLARIFICATION` markers (autonomous) | Follow the specify skill (`/jsdd:specify <ID>`), step 4, by its autonomous rules. |
-| feature, `draft` with a `verify-report.md` whose Decision is `approved` (autonomous, a spec change `sdd-product` decided) | Follow the specify skill (`/jsdd:specify <ID>`), step 3a, by its autonomous rules, then the plan skill (`/jsdd:plan <ID>`) in amend mode. |
+| feature, `draft` with a `verify-report.md` whose Decision is `approved` (autonomous, a spec change the product helper decided) | Follow the specify skill (`/jsdd:specify <ID>`), step 3a, by its autonomous rules, then the plan skill (`/jsdd:plan <ID>`) in amend mode. |
 | feature, `draft` or `approved`, no `plan.md` | Follow the plan skill (`/jsdd:plan <ID>`). Its rules approve the spec (autopilot: the person, by starting the run; autonomous: the reviewer's spec mode), have the reviewer approve the plan, and freeze the checks. |
 | feature, `approved` with a `verify-report.md` whose gaps are not planned | Follow the plan skill (`/jsdd:plan <ID>`) in amend mode. |
 | feature, `planned` or `in-progress`, tasks left | Follow the implement skill (`/jsdd:implement <ID>`): every task, one commit each. |
@@ -118,7 +118,7 @@ Follow each skill as written, with the policies `jsdd gate` gives and the skill'
 
 Reached when the spec is `done`, parked, or the budget ran out. A run that committed nothing beyond the spec opens no pull request.
 
-- Finish the run report: Outcome, Ended (every time in a report comes from `date '+%F %H:%M'` when it happens, never from memory), the Parked section (the gate and what the person must decide, or "Nothing."), "Product decisions" (every `sdd-product` answer acted on, weakest basis first, each with its class, basis, reversal cost, and `AS-nn` row), and "For the reviewer": the two or three places a person should read first (decisions made without them, product decisions that are uncited, conflicts, or `expensive` to reverse, deviations, gaps the reviewer raised and the run left). Run `jsdd status --write`, then `jsdd run result <ID> --write`, which records the outcome for scripts in `run-result.json` from what is on disk (never write that file yourself). Commit both as `[<ID>] Run report`.
+- Finish the run report: Outcome, Ended (every time in a report comes from `date '+%F %H:%M'` when it happens, never from memory), the Parked section (the gate and what the person must decide, or "Nothing."), "Product decisions" (every product helper answer acted on, weakest basis first, each with its class, basis, reversal cost, and `AS-nn` row), and "For the reviewer": the two or three places a person should read first (decisions made without them, product decisions that are uncited, conflicts, or `expensive` to reverse, deviations, gaps the reviewer raised and the run left). Run `jsdd status --write`, then `jsdd run result <ID> --write`, which records the outcome for scripts in `run-result.json` from what is on disk (never write that file yourself). Commit both as `[<ID>] Run report`.
 - If `jsdd gate pr.open` is `park`, leave the branch unpushed and say so. Otherwise:
   - `git push -u origin HEAD` (never `--force`).
   - Write the body with `jsdd pr <ID>` to a file outside the repository, and open the pull request with `gh pr create --base <main branch> --title "$(jsdd pr <ID> --title)" --body-file <file>`. Add `--draft` unless `jsdd pr <ID> --ready` exits 0: it refuses a spec that is not `done`, is parked, or (a feature) has no passing run of the full suite on its code as it is now. `jsdd auto run` turns a ready pull request that fails it back into a draft. If the branch already has an open pull request (`gh pr view`), update it with `gh pr edit --body-file <file>` instead.

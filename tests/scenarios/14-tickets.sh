@@ -77,3 +77,29 @@ step "no Closes line for a spec without tickets, or while ticketing is off"
 ! has "$(jsdd pr 002)" "Closes" || fail "a spec without tickets got a Closes line"
 no_tickets_section
 ! has "$(jsdd pr 001)" "Closes" || fail "a Closes line was written while ticketing is off"
+
+step "with ticketing off, a tickets key changes no output, and JSON shows an empty tickets list"
+edit "$spec" '/^tickets:/d'
+before_status=$(jsdd status 2>/dev/null); before_json=$(jsdd status --json | jq -c .data); before_pr=$(jsdd pr 001)
+frontmatter "$spec" refs '[]'
+edit "$spec" 's|^refs:|tickets: ["#42"]\
+refs:|'
+[ "$(jsdd status 2>/dev/null)" = "$before_status" ] || fail "jsdd status changed while ticketing is off"
+[ "$(jsdd status --json | jq -c .data)" = "$before_json" ] || fail "jsdd status --json changed while ticketing is off"
+[ "$(jsdd pr 001)" = "$before_pr" ] || fail "jsdd pr changed while ticketing is off"
+keys=$(jsdd status --json | jq -c '.data.specs[0] | keys')
+[ "$keys" = '["claim","depends_on","dir","done","id","open_questions","parked","phase","status","task_note","tickets","title","total","type"]' ] || fail "unexpected spec keys: $keys"
+[ "$(jsdd status --json | jq -c '[.data.specs[].tickets]')" = '[[],[]]' ] || fail "tickets are not empty lists while ticketing is off"
+[ "$(jsdd next --json | jq -c '[.data.ready[].tickets]')" = '[[],[]]' ] || fail "next --json tickets are not empty lists while ticketing is off"
+
+step "with ticketing on, the board has a Tickets column, and both JSON documents list the tickets"
+tickets_section github
+frontmatter "$spec" tickets '["#42", "JoDi-SDD/jsdd-mcp#7"]'
+out=$(jsdd status)
+has "$out" "| ID | Type | Status | Phase | Progress | Open Qs | Depends on | Tickets | Title |" || fail "no Tickets column: $out"
+has "$out" "| #42 JoDi-SDD/jsdd-mcp#7 | [Notes]" || fail "the board does not show 001's tickets: $out"
+has "$out" "|  | [Tags]" || fail "the board does not show an empty Tickets cell for 002: $out"
+[ "$(jsdd status --json | jq -c '.data.specs[] | select(.id == "001") | .tickets')" = '["#42","JoDi-SDD/jsdd-mcp#7"]' ] || fail "status --json does not list 001's tickets"
+[ "$(jsdd next --json | jq -c '.data.ready[] | select(.id == "001") | .tickets')" = '["#42","JoDi-SDD/jsdd-mcp#7"]' ] || fail "next --json does not list 001's tickets"
+grep -q 'tickets\[\]' "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not document tickets[]"
+no_tickets_section

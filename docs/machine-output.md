@@ -72,9 +72,9 @@ On failure, `ok` is false, `exit` is the exit code, `errors` is `[{ "code": "<ex
 
 | Schema | `data` |
 | --- | --- |
-| `jsdd.next/1` | `ready[]` (`id`, `type`, `status`, `title`, `next`: the command to run), `parked[]` (`gate`, `reason`), `waiting[]` (`waiting_on[]`), `blocked[]` (`reason`) |
-| `jsdd.status/1` | `mode`, `mode_source`, `mode_warning`, `profile`, `specs[]` (`id`, `type`, `status`, `phase`, `depends_on[]`, `done`, `total`, `open_questions`, `title`, `dir`, `claim`, `task_note`, `parked`), `next` (as `jsdd.next/1`), `assumed_decisions`, `counts` (by status) |
-| `jsdd.mode/1` | `mode`, `source`, `warning`, `profile`, `config` (`exists`, `valid`, `errors[]`), `allowed_modes[]`; with `--explain`: `gates[]` (`gate`, `policy`, `source`, `decides`), `budgets[]` |
+| `jsdd.next/1` | `ready[]` (`id`, `type`, `status`, `title`, `tickets[]`, `next`: the command to run), `parked[]` (`gate`, `reason`), `waiting[]` (`waiting_on[]`), `blocked[]` (`reason`); every entry has `tickets[]`: the issues the spec lists, empty while ticketing is off |
+| `jsdd.status/1` | `mode`, `mode_source`, `mode_warning`, `profile`, `specs[]` (`id`, `type`, `status`, `phase`, `depends_on[]`, `done`, `total`, `open_questions`, `title`, `dir`, `claim`, `task_note`, `parked`, `tickets[]`: the issues the spec lists, `#n` or `owner/repo#n`, empty while ticketing is off), `next` (as `jsdd.next/1`), `assumed_decisions`, `counts` (by status) |
+| `jsdd.mode/1` | `mode`, `source`, `warning`, `profile`, `tickets` (`github` when `specs/jsdd.yml` turns issue linking on, else null), `config` (`exists`, `valid`, `errors[]`), `allowed_modes[]`; with `--explain`: `gates[]` (`gate`, `policy`, `source`, `decides`), `budgets[]` |
 | `jsdd.charter/1` | `charter` (has an autonomous section), `autonomous_allowed`, `preset`, `product`, `types[]`, `phases[]` (null: every phase), `exclude_groups[]`, `budgets`, `gates` |
 | `jsdd.version/1` | `version`: the kit release this `bin/jsdd` belongs to, stamped into it at release, so it needs no plugin manifest or project |
 | `jsdd.paths/1` | `docs` (the docs folder), `source` (where it came from), `intent`, `requirements`, `decisions`, `capabilities`, `legacy`: each path from the repository root |

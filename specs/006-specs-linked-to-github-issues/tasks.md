@@ -21,7 +21,7 @@
   - check: `bash tests/scenarios/run.sh 14`
   - Steps: the body ends `Closes #42` then `Closes JoDi-SDD/jsdd-mcp#7`; `["42", "#7"]` gives only `Closes #7`; no `Closes` while ticketing is off or for a spec without tickets.
 
-- [ ] **T4** Show tickets on the board and in `status --json` and `next --json`, and document the field → AC-1, AC-7, AC-8
+- [x] **T4** Show tickets on the board and in `status --json` and `next --json`, and document the field → AC-1, AC-7, AC-8
   - files: `bin/jsdd` (`board`, `status_json`, `next_rows`, `next_json`), `docs/machine-output.md`, `tests/scenarios/14-tickets.sh`
   - check: `bash tests/scenarios/run.sh 14 02 08 09`
   - `next_json` maps the `-` column to `[]`.

@@ -16,7 +16,7 @@
   - `queue_rows` names the new 14th field before `waiting` in its `read`.
   - Steps: with ticketing on, `tickets: ["42", "#7"]` warns about `42` exactly once, also for `status --json --write`; with ticketing off, `tickets: ["#42"]` warns naming the spec; a spec without the key prints no warning; `auto queue` still takes a ready spec.
 
-- [ ] **T3** Write `Closes` lines in `jsdd pr` → AC-3, AC-4, AC-5, AC-6
+- [x] **T3** Write `Closes` lines in `jsdd pr` → AC-3, AC-4, AC-5, AC-6
   - files: `bin/jsdd` (`cmd_pr`), `tests/scenarios/14-tickets.sh`
   - check: `bash tests/scenarios/run.sh 14`
   - Steps: the body ends `Closes #42` then `Closes JoDi-SDD/jsdd-mcp#7`; `["42", "#7"]` gives only `Closes #7`; no `Closes` while ticketing is off or for a spec without tickets.

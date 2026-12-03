@@ -3259,6 +3259,18 @@ cmd_pr() {
   out=$(section "$dir/run-report.md" 'Product decisions'); [ -z "$out" ] || printf '\n## Product decisions to review (weakest basis first)\n\n%s\n' "$out"
   out=$(section "$dir/run-report.md" 'Decisions made without a person'); [ -z "$out" ] || printf '\n## Decisions made without a person\n\n%s\n' "$out"
   [ ! -f "$dir/run-report.md" ] || printf '\nRun report: [%s/run-report.md](%s/run-report.md)\n' "$rel" "$rel"
+  # Closing lines: GitHub closes each issue when the pull request merges into the default branch.
+  if tickets_on; then
+    local f_id f_type f_status f_phase f_deps f_title f_parked f_done f_total f_open f_tickets f_badtickets t
+    eval "$(spec_facts "$spec" /dev/null)"
+    if [ -n "$f_tickets" ]; then
+      echo
+      while [ -n "$f_tickets" ]; do
+        t=${f_tickets%%,*}; case $f_tickets in *,*) f_tickets=${f_tickets#*,} ;; *) f_tickets="" ;; esac
+        echo "Closes $t"
+      done
+    fi
+  fi
   return 0
 }
 

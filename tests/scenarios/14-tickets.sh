@@ -17,7 +17,7 @@ no_tickets_section() { edit specs/jsdd.yml '/^tickets:/,$d'; }
 
 step "with ticketing off, the board has the 8 columns it always had"
 has "$(jsdd status)" "| ID | Type | Status | Phase | Progress | Open Qs | Depends on | Title |" || fail "the board header changed: $(jsdd status)"
-has "$(jsdd mode)" "tickets:" && fail "jsdd mode shows tickets while ticketing is off"
+! has "$(jsdd mode)" "tickets:" || fail "jsdd mode shows tickets while ticketing is off"
 [ "$(jsdd mode --json | jq -r .data.tickets)" = null ] || fail "mode --json has tickets while ticketing is off"
 
 step "a tickets: section with system: github is valid, and jsdd mode shows it"
@@ -45,11 +45,11 @@ edit "$spec" 's|^refs:|tickets: ["42", "#7"]\
 refs:|'
 err=$(jsdd status 2>&1 >/dev/null)
 [ "$(printf '%s\n' "$err" | grep -c "warning: 001 tickets: '42' is not #n or owner/repo#n")" = 1 ] || fail "expected one warning about 42: $err"
-has "$err" "'#7'" && fail "a valid entry was warned about: $err"
+! has "$err" "'#7'" || fail "a valid entry was warned about: $err"
 err=$(jsdd status --json --write 2>&1 >/dev/null)
 json=$(jsdd status --json --write 2>/dev/null)
 [ "$(printf '%s' "$json" | jq '[.warnings[] | select(test("001 tickets"))] | length')" = 1 ] || fail "status --json --write did not warn exactly once: $json"
-has "$(jsdd status 2>&1)" "warning: 002" && fail "a spec without tickets was warned about"
+! has "$(jsdd status 2>&1)" "warning: 002" || fail "a spec without tickets was warned about"
 
 step "with ticketing off, a spec that lists tickets is warned about and they are ignored"
 no_tickets_section
@@ -60,3 +60,20 @@ step "auto queue still reads every spec with the new field"
 frontmatter "$spec" status approved
 has "$(jsdd auto queue 2>&1)" "feature: plan, implement, verify" || fail "auto queue lost spec 001: $(jsdd auto queue 2>&1)"
 frontmatter "$spec" status draft
+
+step "jsdd pr ends the body with one Closes line per ticket, in order"
+tickets_section github
+frontmatter "$spec" tickets '["#42", "JoDi-SDD/jsdd-mcp#7"]'
+body=$(jsdd pr 001)
+[ "$(printf '%s\n' "$body" | tail -2)" = "Closes #42
+Closes JoDi-SDD/jsdd-mcp#7" ] || fail "the body does not end with the Closes lines: $body"
+
+step "an invalid entry gets no Closes line"
+frontmatter "$spec" tickets '["42", "#7"]'
+body=$(jsdd pr 001 2>/dev/null)
+[ "$(printf '%s\n' "$body" | grep -c '^Closes ')" = 1 ] && has "$body" "Closes #7" || fail "expected only Closes #7: $body"
+
+step "no Closes line for a spec without tickets, or while ticketing is off"
+! has "$(jsdd pr 002)" "Closes" || fail "a spec without tickets got a Closes line"
+no_tickets_section
+! has "$(jsdd pr 001)" "Closes" || fail "a Closes line was written while ticketing is off"

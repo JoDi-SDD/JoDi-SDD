@@ -22,7 +22,7 @@
   - check: `bash .github/scripts/sync-agents.sh --check`
   - Each prompt is the agent's current body, reworded by the wording table in plan.md. `--check` exits 1, naming the agent, when a body differs from its prompt. Without it, the script rewrites the bodies.
 
-- [ ] **T4** Write `check-skills.sh` and scenario 15, which proves it fails on each kind of break → AC-1, AC-2, AC-5, AC-7
+- [x] **T4** Write `check-skills.sh` and scenario 15, which proves it fails on each kind of break → AC-1, AC-2, AC-5, AC-7
   - files: `.github/scripts/check-skills.sh` (new), `tests/scenarios/15-skills.sh` (new), `.github/workflows/ci.yml` (the Windows shard list, if it names scenarios)
   - check: `bash tests/scenarios/run.sh 15`
   - Scenario 15 works on a copy of `skills/` and `agents/`. Each step expects exit 1 and the file in the message, for: a `$ARGUMENTS`; an `AskUserQuestion`; a `WebFetch`; a `/jsdd:plan` with no "the plan skill" before it on the line; an unbackticked "the sdd-surveyor agent"; an agent launch with no `references/`; a `references/` file that is missing; an agent body that differs from its prompt; a tarball `SKILL.md` with a top-level `argument-hint` (`--tarball`). A clean fixture skill passes.

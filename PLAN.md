@@ -8,7 +8,7 @@ Items end with the requirements they cover after a `·`: a group such as `FR-AUT
 
 | Phase | Goal | Status |
 | --- | --- | --- |
-| 0. Baseline, spikes, and foundations | Record what the touched areas do today, and settle the milestone's open decisions | Not started |
+| 0. Baseline, spikes, and foundations | Record what the touched areas do today, and settle the milestone's open decisions | Baselines done (specs 001 to 004); ND-01 to ND-04 open |
 | 1. Next milestone | A light track for small changes, then a fresh context for each task | Not started |
 | 2+. Later | Work through `BACKLOG.md` "Next", in priority order | Not started |
 
@@ -21,7 +21,7 @@ Each is a baseline spec run with `/jsdd:baseline <area>`: it records the area's 
 - [x] **Baseline: Spec lifecycle and board** · FR-SPEC-01, FR-SPEC-02, FR-SPEC-03, FR-SPEC-04, FR-SPEC-05, FR-SPEC-06, FR-SPEC-07, FR-SPEC-08, FR-SPEC-09, FR-SPEC-10, FR-SPEC-11, FR-SPEC-12, FR-SPEC-13, FR-SPEC-14, FR-SPEC-15, FR-SPEC-16, FR-SPEC-17, FR-SPEC-18
 - [x] **Baseline: Parallel sessions and claims** · FR-CLAIM-01, FR-CLAIM-02, FR-CLAIM-03, FR-CLAIM-04, FR-CLAIM-05, FR-CLAIM-06, FR-CLAIM-07, FR-CLAIM-08, FR-CLAIM-09, FR-CLAIM-10, FR-CLAIM-11, FR-CLAIM-12, FR-CLAIM-13, FR-CLAIM-14, FR-CLAIM-15
 - [x] **Baseline: Modes and unattended work** · FR-AUTO-01, FR-AUTO-02, FR-AUTO-03, FR-AUTO-04, FR-AUTO-05, FR-AUTO-06, FR-AUTO-07, FR-AUTO-08, FR-AUTO-09, FR-AUTO-10, FR-AUTO-11, FR-AUTO-12, FR-AUTO-13, FR-AUTO-14, FR-AUTO-15, FR-AUTO-16, FR-AUTO-17
-- [ ] **Baseline: Session guardrails** · FR-HOOK
+- [x] **Baseline: Session guardrails** · FR-HOOK-01, FR-HOOK-02, FR-HOOK-03, FR-HOOK-04, FR-HOOK-05, FR-HOOK-06, FR-HOOK-07, FR-HOOK-08, FR-HOOK-09, FR-HOOK-10, FR-HOOK-11, FR-HOOK-12, FR-HOOK-13, FR-HOOK-14
 
 ### Spikes
 

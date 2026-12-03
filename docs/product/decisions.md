@@ -7,7 +7,7 @@ The register of decisions. Settled choices get a `DEC-nn` row; open ones keep th
 | ID | Decision | Choice | Why | Date |
 |---|---|---|---|---|
 | DEC-01 | Implementation | One bash script, `bin/jsdd`, with no build step and no service | Chosen before the kit; README "How it works", CONTRIBUTING "Conventions" | 2026-12-03 |
-| DEC-02 | Required tools | bash 3.2 and POSIX awk for every command; jq only for JSON output and the headless runner; Python only in the plugin's commit-message check | Chosen before the kit; README "Requirements" | 2026-12-03 |
+| DEC-02 | Required tools | bash 3.2 and POSIX awk for every command; jq only for JSON output, the headless runner, and the plugin's hooks; Python only in the plugin's commit-message check, which is also the only place the commit-message rule lives: a known exception to "rules live in `bin/jsdd`" (spec 004) | Chosen before the kit; README "Requirements" | 2026-12-03 |
 | DEC-03 | Distribution | A Claude Code plugin from the repository's own marketplace, plus a core tarball (`jsdd-core-vX.Y.Z.tar.gz`) per release for other channels | Chosen before the kit; `.claude-plugin/marketplace.json`, `docs/machine-output.md` | 2026-12-03 |
 | DEC-04 | Where state lives | Markdown in the project (`specs/`, `PLAN.md`, generated `specs/STATUS.md`), with settings in `specs/jsdd.yml` | Chosen before the kit; CONTRIBUTING "Adding a flow" | 2026-12-03 |
 | DEC-05 | Claim storage | Local claims in `$GIT_COMMON/sdd-claims` (shared across worktrees), `specs/.claims` without git; remote claims as refs under `refs/sdd-claims/` | Chosen before the kit; `bin/jsdd` | 2026-12-03 |

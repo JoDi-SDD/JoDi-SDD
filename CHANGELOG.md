@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.12.0 (2026-12-04)
+
 - **Specs from several issues** (with ticketing on). `/jsdd:specify #51 #52 owner/repo#9` drafts one spec from several issues, in any mix of `#n`, `owner/repo#n`, and URLs: one paraphrase for them all, each part tagged with its issue, approved once at `ticket.paraphrase`, and one `tickets_read` time. Issues the spec delivers in full go in `tickets`; one it only partly covers goes in `refs` as its bare reference. A reference that can't be read or isn't an issue is asked about, never dropped. `jsdd pr` now ends the body with a non-closing `Refs <reference>` line for each issue reference in `refs`, after the `Closes` lines; a spec that already lists a bare `#n` in `refs` gets that line too.
 
 ## 0.11.0 (2026-12-04)

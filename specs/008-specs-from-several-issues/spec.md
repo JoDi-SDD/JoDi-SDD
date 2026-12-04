@@ -2,7 +2,7 @@
 id: 008
 title: "Specs from several issues"
 type: feature
-status: planned
+status: in-progress
 phase: 2
 depends_on: []
 refs: ["FR-ISSUE-03", "FR-ISSUE-04", "FR-ISSUE-06"]
@@ -88,3 +88,4 @@ One of the references is a pull request, or an issue the skill cannot read. The 
 - 2026-12-04 Approved (by the task brief from the session that started this one; the Refs choice by JoDi27), via /jsdd:plan.
 - 2026-12-04 Plan review: R5 says each `Refs` line is printed once; the Problem says the body already shows `refs` in its summary line.
 - 2026-12-04 Planned: 4 tasks; reviewer findings 1-6 applied (DEC rows amended in T3, T4 references fully qualified).
+- 2026-12-04 Implementing.

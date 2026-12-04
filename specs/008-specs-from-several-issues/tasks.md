@@ -2,7 +2,7 @@
 
 ## Tasks
 
-- [ ] **T1** Print a `Refs` line per issue reference in `refs` from `jsdd pr`, test first → AC-3, AC-4
+- [x] **T1** Print a `Refs` line per issue reference in `refs` from `jsdd pr`, test first → AC-3, AC-4
   - files: `tests/scenarios/14-tickets.sh`, `bin/jsdd` (`cmd_pr`, the `ticket.paraphrase` description in `GATES`)
   - check: `bash tests/scenarios/run.sh 14`
   - Steps: with `tickets: ["#42", "o/r#7"]` and `refs: ["FR-ISSUE-03", "#9", "o/r#10", "#42", "BACKLOG.md item, #3"]` the body ends with `Closes #42`, `Closes o/r#7`, `Refs #9`, `Refs o/r#10`; a spec with only `refs: ["#9"]` ends with `Refs #9`; ticketing off gives no `Refs` line.

@@ -78,6 +78,27 @@ step "no Closes line for a spec without tickets, or while ticketing is off"
 no_tickets_section
 ! has "$(jsdd pr 001)" "Closes" || fail "a Closes line was written while ticketing is off"
 
+step "jsdd pr adds a Refs line per issue reference in refs, once each, after the Closes lines"
+tickets_section github
+frontmatter "$spec" tickets '["#42", "o/r#7"]'
+frontmatter "$spec" refs '["FR-ISSUE-03", "#9", "o/r#10", "#42", "BACKLOG.md item, #3", "#9"]'
+body=$(jsdd pr 001)
+[ "$(printf '%s\n' "$body" | tail -5)" = "
+Closes #42
+Closes o/r#7
+Refs #9
+Refs o/r#10" ] || fail "the body does not end with the Closes and Refs lines: $body"
+[ "$(printf '%s\n' "$body" | grep -c '^Refs ')" = 2 ] || fail "expected two Refs lines: $body"
+frontmatter "$spec" tickets '[]'
+frontmatter "$spec" refs '["#9"]'
+[ "$(jsdd pr 001 | tail -2)" = "
+Refs #9" ] || fail "a spec with no tickets does not end with its Refs line: $(jsdd pr 001)"
+
+step "no Refs line while ticketing is off"
+no_tickets_section
+! has "$(jsdd pr 001)" "Refs #9" || fail "a Refs line was written while ticketing is off"
+frontmatter "$spec" refs '[]'
+
 step "with ticketing off, a tickets key changes no output, and JSON shows an empty tickets list"
 edit "$spec" '/^tickets:/d'
 before_status=$(jsdd status 2>/dev/null); before_json=$(jsdd status --json | jq -c .data); before_pr=$(jsdd pr 001)

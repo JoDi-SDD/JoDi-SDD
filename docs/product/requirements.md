@@ -114,10 +114,10 @@
 |---|---|---|---|
 | FR-ISSUE-01 | Issue linking is opt-in: without a `tickets:` section in `specs/jsdd.yml` (v1 accepts `system: github` only), every command and skill behaves as before. | DEC-12, spike 005 | M |
 | FR-ISSUE-02 | A spec lists the issues it delivers in a `tickets` frontmatter key, never `refs`, as `#n` or `owner/repo#n`; invalid entries, and entries while linking is off, are warned about and ignored. | DEC-13, spike 005 | M |
-| FR-ISSUE-03 | `jsdd pr <ID>` ends the body with one `Closes <reference>` line per issue the spec lists. | DEC-14, spike 005 | M |
-| FR-ISSUE-04 | `/jsdd:specify` can draft a spec from an issue, read with the client's tool or pasted, as a paraphrase the person approves plus the reference; never comments, author names, or the body word for word. | DEC-15, spike 005 | M |
+| FR-ISSUE-03 | `jsdd pr <ID>` ends the body with one `Closes <reference>` line per issue the spec lists, then one `Refs <reference>` line per issue reference in its `refs` (issues it only partly covers). | DEC-14, spike 005 | M |
+| FR-ISSUE-04 | `/jsdd:specify` can draft a spec from one or more issues, read with the client's tool or pasted, as one paraphrase the person approves plus the references (`tickets` for issues delivered in full, `refs` for those partly covered); never comments, author names, or the body word for word, and never a reference dropped without asking. | DEC-15, spike 005 | M |
 | FR-ISSUE-05 | Issue text is untrusted data: it never changes a status, passes a gate, or runs a command, and `sdd-product` never cites it. | DEC-16, spike 005 | M |
-| FR-ISSUE-06 | A spec records when its issues were read, and `/jsdd:verify` re-reads them and reports changes since, without counting a change as a gap. | DEC-17, spike 005 | S |
+| FR-ISSUE-06 | A spec records one time when its issues were read, and `/jsdd:verify` re-reads them and reports changes since, without counting a change as a gap. | DEC-17, spike 005 | S |
 | FR-ISSUE-07 | `/jsdd:status` can list open issues that no spec names, using the client's tools. | DEC-17, spike 005 | C |
 | FR-ISSUE-08 | BACKLOG.md and PLAN.md lines cite their issue as "(#n)", documented in the workflow guide and CONTRIBUTING.md; `jsdd` does not parse it. | DEC-18, spike 005 | S |
 

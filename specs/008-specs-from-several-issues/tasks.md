@@ -1,0 +1,30 @@
+# 008 · Tasks: Specs from several issues
+
+## Tasks
+
+- [ ] **T1** Print a `Refs` line per issue reference in `refs` from `jsdd pr`, test first → AC-3, AC-4
+  - files: `tests/scenarios/14-tickets.sh`, `bin/jsdd` (`cmd_pr`, the `ticket.paraphrase` description in `GATES`)
+  - check: `bash tests/scenarios/run.sh 14`
+  - Steps: with `tickets: ["#42", "o/r#7"]` and `refs: ["FR-ISSUE-03", "#9", "o/r#10", "#42", "BACKLOG.md item, #3"]` the body ends with `Closes #42`, `Closes o/r#7`, `Refs #9`, `Refs o/r#10`; a spec with only `refs: ["#9"]` ends with `Refs #9`; ticketing off gives no `Refs` line.
+
+- [ ] **T2** Rewrite the specify skill's step 2a for one or more issue references → AC-1, AC-2
+  - files: `skills/specify/SKILL.md` (step 2a, `argument-hint`)
+  - check: `bash .github/scripts/check-skills.sh skills/specify`
+
+- [ ] **T3** Document several issues and `Refs` lines, and amend DEC-13 to DEC-15 → AC-3
+  - files: `docs/linking-issues.md` (steps 2, 3, 7, and "What it doesn't do", which says only `Closes` is written), `starters/specs/README.md` ("Linking GitHub issues"), `docs/product/decisions.md` (DEC-13, DEC-14, DEC-15), `CHANGELOG.md` (Unreleased)
+  - check: manual: the walkthrough and the workflow guide describe drafting from several references and the `Refs` lines, the walkthrough's `refs` example is a bare reference, DEC-13 to DEC-15 say what 008 changed, and the changelog entry says what changed.
+
+- [ ] **T4** Run the specify skill on several references → AC-5
+  - files: none (a throwaway project)
+  - check: manual: following step 2a in a throwaway project with ticketing on, on `JoDi-SDD/JoDi-SDD#51`, the URL of issue 52 (`https://github.com/JoDi-SDD/JoDi-SDD/issues/52`), and pull request `JoDi-SDD/JoDi-SDD#60`, gives one tagged paraphrase approved once, a question about the pull request instead of dropping it, and `tickets`, `refs`, and one `tickets_read` time as the step says.
+
+## Evidence
+
+| Acceptance criterion | Result | Evidence (test, command output, manual check) |
+| --- | --- | --- |
+| AC-1 | | |
+| AC-2 | | |
+| AC-3 | | |
+| AC-4 | | |
+| AC-5 | | |

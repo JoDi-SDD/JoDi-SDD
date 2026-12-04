@@ -2,7 +2,7 @@
 id: 008
 title: "Specs from several issues"
 type: feature
-status: draft
+status: planned
 phase: 2
 depends_on: []
 refs: ["FR-ISSUE-03", "FR-ISSUE-04", "FR-ISSUE-06"]
@@ -15,7 +15,7 @@ updated: 2026-12-04
 
 One slice of work often answers several issues at once. Spec 007 was drafted from three kit requests (#51, #52, #53) in one go, and the rest of the kit already handles that: `tickets` is a list, the board shows every issue, `jsdd pr` writes one `Closes` line each, and the verify skill re-reads every listed issue. Only the specify skill's "Draft from an issue" step still describes a single reference, so drafting from several was improvised: one paraphrase, approved once, with one read time. This spec makes that the documented behavior.
 
-It also closes a gap for issues a spec only partly covers. The skill puts them in `refs` as text, so the pull request never links them and the issue shows no trace of the work. With this spec, `jsdd pr` adds a non-closing `Refs` line for each.
+It also closes a gap for issues a spec only partly covers. The skill puts them in `refs` as text, which the pull request body shows only inside its one-line summary of `refs`, mixed with requirement IDs. With this spec, `jsdd pr` adds an explicit, non-closing `Refs` line for each.
 
 It changes FR-ISSUE-03, FR-ISSUE-04, and FR-ISSUE-06.
 
@@ -60,7 +60,7 @@ One of the references is a pull request, or an issue the skill cannot read. The 
 - **R2** (FR-ISSUE-04) When the skill drafts from issues, it shall list every issue the spec delivers in full in `tickets`, and write every issue it only partly covers into `refs` as its reference alone (`#n` or `owner/repo#n`).
 - **R3** (FR-ISSUE-04) If a reference cannot be read, or is not an issue, then the skill shall name it and the reason to the person and ask whether to use pasted text, leave it out, or stop, and shall never leave it out without asking.
 - **R4** (FR-ISSUE-06) When the skill reads a spec's issues, the spec shall record one time, in UTC, for all of them.
-- **R5** (FR-ISSUE-03) When `jsdd pr <ID>` runs while ticketing is on, the system shall end the body with one `Closes <reference>` line per valid issue in `tickets`, then one `Refs <reference>` line per entry of `refs` that is exactly `#n` or `owner/repo#n` and is not in `tickets`, each in the listed order.
+- **R5** (FR-ISSUE-03) When `jsdd pr <ID>` runs while ticketing is on, the system shall end the body with one `Closes <reference>` line per valid issue in `tickets`, then one `Refs <reference>` line, once each, per entry of `refs` that is exactly `#n` or `owner/repo#n` and is not in `tickets`, each in the listed order.
 
 ## Acceptance criteria
 
@@ -85,3 +85,6 @@ One of the references is a pull request, or an issue the skill cannot read. The 
 ## Changelog
 
 - 2026-12-04 Created.
+- 2026-12-04 Approved (by the task brief from the session that started this one; the Refs choice by JoDi27), via /jsdd:plan.
+- 2026-12-04 Plan review: R5 says each `Refs` line is printed once; the Problem says the body already shows `refs` in its summary line.
+- 2026-12-04 Planned: 4 tasks; reviewer findings 1-6 applied (DEC rows amended in T3, T4 references fully qualified).

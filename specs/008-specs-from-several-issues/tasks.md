@@ -16,9 +16,10 @@
   - check: manual: the walkthrough and the workflow guide describe drafting from several references and the `Refs` lines, the walkthrough's `refs` example is a bare reference, DEC-13 to DEC-15 say what 008 changed, and the changelog entry says what changed.
   - checked: Claude: walkthrough steps 2, 3, 7 and 'What it doesn't do', the workflow guide (starters and specs/README.md, identical), DEC-13 to DEC-15 (amended by 008) and the Unreleased entry describe several issues and Refs lines; walkthrough refs example is a bare reference (2026-12-04) (2026-12-04)
 
-- [ ] **T4** Run the specify skill on several references → AC-5
+- [x] **T4** Run the specify skill on several references → AC-5
   - files: none (a throwaway project)
   - check: manual: following step 2a in a throwaway project with ticketing on, on `JoDi-SDD/JoDi-SDD#51`, the URL of issue 52 (`https://github.com/JoDi-SDD/JoDi-SDD/issues/52`), and pull request `JoDi-SDD/JoDi-SDD#60`, gives one tagged paraphrase approved once, a question about the pull request instead of dropping it, and `tickets`, `refs`, and one `tickets_read` time as the step says.
+  - checked: Claude ran step 2a in a throwaway project on JoDi-SDD/JoDi-SDD#51, the URL of issue 52, and JoDi-SDD/JoDi-SDD#60: both issues read with gh; #60 found to be a pull request and asked about (JoDi27: leave it out), not dropped; one tagged paraphrase approved once by JoDi27 (both in full); spec got tickets [JoDi-SDD/JoDi-SDD#51, JoDi-SDD/JoDi-SDD#52] and one tickets_read 2026-12-04T10:06:27Z; board and jsdd pr show both (2026-12-04) (2026-12-04)
 
 ## Evidence
 

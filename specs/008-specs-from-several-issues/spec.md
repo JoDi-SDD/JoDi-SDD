@@ -2,7 +2,7 @@
 id: 008
 title: "Specs from several issues"
 type: feature
-status: in-progress
+status: done
 phase: 2
 depends_on: []
 refs: ["FR-ISSUE-03", "FR-ISSUE-04", "FR-ISSUE-06"]
@@ -91,3 +91,4 @@ One of the references is a pull request, or an issue the skill cannot read. The 
 - 2026-12-04 Implementing.
 - 2026-12-04 Verification round 1 found gaps; fixes approved, see verify-report.md.
 - 2026-12-04 Amendment A1: G1 recorded as a Deviation, no tasks; back to verify.
+- 2026-12-04 Verified (round 2, converged) and closed; FR-ISSUE-03, FR-ISSUE-04, FR-ISSUE-06 merged into docs/product/capabilities/issue.md.

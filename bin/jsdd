@@ -1668,7 +1668,7 @@ autopilot   yes  yes'
 # what it decides and which skills reach it. A new mode adds a column; a new gate a row.
 GATES='spec.split               ask|auto|park  ask  auto  ask   Split a spec larger than a few days into several (specify)
 spec.clarify             ask|auto|park  ask  auto  ask   Answer a [NEEDS CLARIFICATION] question about behavior (specify; autonomous: sdd-product, up to the product class of the charter)
-ticket.paraphrase        ask|park       ask  park  ask   Approve the paraphrase of an issue that a spec is drafted from (specify)
+ticket.paraphrase        ask|park       ask  park  ask   Approve the paraphrase of the issues a spec is drafted from (specify)
 depends.override         ask|park       ask  park  park  Go ahead while a spec in depends_on is not done (plan, spike)
 spec.approve             ask|auto|park  ask  auto  auto  Approve a spec for planning (plan)
 plan.approve             ask|auto|park  ask  auto  auto  Approve a plan or amendment for implementing (implement)
@@ -3274,16 +3274,25 @@ cmd_pr() {
   out=$(section "$dir/run-report.md" 'Decisions made without a person'); [ -z "$out" ] || printf '\n## Decisions made without a person\n\n%s\n' "$out"
   [ ! -f "$dir/run-report.md" ] || printf '\nRun report: [%s/run-report.md](%s/run-report.md)\n' "$rel" "$rel"
   # Closing lines: GitHub closes each issue when the pull request merges into the default branch.
+  # Then a non-closing Refs line per issue reference in refs (an issue the spec only partly covers).
   if tickets_on; then
-    local f_id f_type f_status f_phase f_deps f_title f_parked f_done f_total f_open f_tickets f_badtickets t
+    local f_id f_type f_status f_phase f_deps f_title f_parked f_done f_total f_open f_tickets f_badtickets
     eval "$(spec_facts "$spec" /dev/null)"
-    if [ -n "$f_tickets" ]; then
-      echo
-      while [ -n "$f_tickets" ]; do
-        t=${f_tickets%%,*}; case $f_tickets in *,*) f_tickets=${f_tickets#*,} ;; *) f_tickets="" ;; esac
-        echo "Closes $t"
-      done
-    fi
+    fm "$spec" refs | TK="$f_tickets" awk '
+      BEGIN { m = split(ENVIRON["TK"], ta, ","); for (i = 1; i <= m; i++) if (ta[i] != "") { out[++n] = "Closes " ta[i]; seen[ta[i]] = 1 } }
+      function ref(e) {
+        gsub(/^[ \t]+|[ \t]+$/, "", e)
+        if ((e ~ /^#[0-9]+$/ || e ~ /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+#[0-9]+$/) && !(e in seen)) { out[++n] = "Refs " e; seen[e] = 1 }
+      }
+      { v = v $0 }
+      END {
+        sub(/^[ \t]*\[/, "", v); sub(/\][ \t]*$/, "", v)
+        # Quoted entries, so a comma inside one never splits it; else a bare comma-separated list.
+        if (v ~ /["\047]/) {
+          while (match(v, /"[^"]*"|\047[^\047]*\047/)) { ref(substr(v, RSTART + 1, RLENGTH - 2)); v = substr(v, RSTART + RLENGTH) }
+        } else { k = split(v, ea, ","); for (i = 1; i <= k; i++) ref(ea[i]) }
+        if (n) { print ""; for (i = 1; i <= n; i++) print out[i] }
+      }'
   fi
   return 0
 }

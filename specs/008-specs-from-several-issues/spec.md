@@ -89,3 +89,5 @@ One of the references is a pull request, or an issue the skill cannot read. The 
 - 2026-12-04 Plan review: R5 says each `Refs` line is printed once; the Problem says the body already shows `refs` in its summary line.
 - 2026-12-04 Planned: 4 tasks; reviewer findings 1-6 applied (DEC rows amended in T3, T4 references fully qualified).
 - 2026-12-04 Implementing.
+- 2026-12-04 Verification round 1 found gaps; fixes approved, see verify-report.md.
+- 2026-12-04 Amendment A1: G1 recorded as a Deviation, no tasks; back to verify.

@@ -25,8 +25,8 @@
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |
 | --- | --- | --- |
-| AC-1 | | |
-| AC-2 | | |
-| AC-3 | | |
-| AC-4 | | |
-| AC-5 | | |
+| AC-1 | pass | Step 2a of `skills/specify/SKILL.md` read at verify (reviewer and Claude); `check-skills.sh` passes |
+| AC-2 | pass | Step 2a bad-reference bullet read at verify (reviewer and Claude) |
+| AC-3 | pass | `bash tests/scenarios/run.sh 14`: step "jsdd pr adds a Refs line per issue reference in refs, once each, after the Closes lines" |
+| AC-4 | pass | `bash tests/scenarios/run.sh 14`: step "no Refs line while ticketing is off" |
+| AC-5 | pass (partly) | T4 manual run (JoDi27 approved the paraphrase); no partly covered issue was run: verify-report G1 |

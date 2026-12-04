@@ -76,4 +76,22 @@ Rewritten in place, keeping its heading's anchor meaning ("Draft from an issue" 
 
 ## Deviations
 
+| Change | Why |
+| --- | --- |
+| A1/G1: AC-5's manual run covered issues delivered in full only; no run judged an issue partly covered and wrote it into `refs`. | The person's choice at verify round 1: the `refs` half rests on the skill text (AC-1) and on scenario 14's `Refs` rule (AC-3). |
+
 ## Amendments
+
+### A1 · Verify round 1 (2026-12-04)
+
+Source: verify-report.md round 1, approved by JoDi27, 2026-12-04.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Record a Deviation | Deviations row A1/G1 |
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A1-1 | G1: (b) record a Deviation | (a) re-run the manual check with one issue judged partial | Chosen by JoDi27: the rule that turns `refs` into `Refs` lines is tested, and the skill text says where a partial issue goes. |

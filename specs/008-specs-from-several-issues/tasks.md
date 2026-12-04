@@ -29,4 +29,4 @@
 | AC-2 | pass | Step 2a bad-reference bullet read at verify (reviewer and Claude) |
 | AC-3 | pass | `bash tests/scenarios/run.sh 14`: step "jsdd pr adds a Refs line per issue reference in refs, once each, after the Closes lines" |
 | AC-4 | pass | `bash tests/scenarios/run.sh 14`: step "no Refs line while ticketing is off" |
-| AC-5 | pass (partly) | T4 manual run (JoDi27 approved the paraphrase); no partly covered issue was run: verify-report G1 |
+| AC-5 | pass | T4 manual run (JoDi27 approved the paraphrase); the partly covered case is Deviation A1/G1 |

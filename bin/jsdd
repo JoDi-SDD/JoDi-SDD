@@ -9,7 +9,7 @@ set -euo pipefail
 # The kit release this script belongs to. The Release workflow stamps it here
 # (.github/scripts/release.sh), so a copy of the kit without the plugin manifest
 # still knows its version: jsdd version.
-JSDD_VERSION="0.10.0"
+JSDD_VERSION="0.11.0"
 
 # The plugin this script ships in, and the project it works on: $SDD_ROOT, else
 # the git checkout of the current directory, else the current directory.

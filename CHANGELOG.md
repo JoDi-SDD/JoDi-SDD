@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.0 (2026-12-04)
+
 - **Skills any client can run** ([#51](https://github.com/JoDi-SDD/JoDi-SDD/issues/51), [#52](https://github.com/JoDi-SDD/JoDi-SDD/issues/52), [#53](https://github.com/JoDi-SDD/JoDi-SDD/issues/53)). Nothing changes in the plugin: the same steps, questions, helpers, and argument hints.
   - The prompts of the helpers the skills start (reviewer, product, surveyor, spike researcher) ship inside `skills/`, as `skills/<owner>/references/<helper>.md`. A client without plugin agents can run the same helper from the same text. The plugin's agents are copies of these prompts.
   - Skill text is client-neutral. It names a client's feature only as the alternative to a neutral phrasing, such as "the plan skill (`/jsdd:plan`)". It gets templates and starters through `jsdd`, not the plugin's folder. Constitution P3 now says so.

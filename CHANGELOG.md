@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Skills any client can run** ([#51](https://github.com/JoDi-SDD/JoDi-SDD/issues/51), [#52](https://github.com/JoDi-SDD/JoDi-SDD/issues/52), [#53](https://github.com/JoDi-SDD/JoDi-SDD/issues/53)). Nothing changes in the plugin: the same steps, questions, helpers, and argument hints.
+  - The prompts of the helpers the skills start (reviewer, product, surveyor, spike researcher) ship inside `skills/`, as `skills/<owner>/references/<helper>.md`. A client without plugin agents can run the same helper from the same text. The plugin's agents are copies of these prompts.
+  - Skill text is client-neutral. It names a client's feature only as the alternative to a neutral phrasing, such as "the plan skill (`/jsdd:plan`)". It gets templates and starters through `jsdd`, not the plugin's folder. Constitution P3 now says so.
+  - The core tarball's skills pass the Agent Skills validator: their argument hint is under `metadata`. The repository keeps it at the top level, where Claude Code reads it.
+  - New `jsdd starter <name>` prints a starter (`constitution`, `readme`, `intent`, `requirements`, `decisions`, `backlog`, `plan`) with its paths pointed at the project's docs folder, like `jsdd template`.
+
 ## 0.10.0 (2026-12-03)
 
 - **Specs linked to GitHub issues** (opt-in). A `tickets:` section with `system: github` in `specs/jsdd.yml` turns it on, and `jsdd mode` shows it (`tickets` in `jsdd.mode/1`). A spec lists the issues it delivers in its `tickets` frontmatter (`#n` or `owner/repo#n`). The board gets a Tickets column, `jsdd status --json` and `jsdd next --json` a `tickets` list per spec, and `jsdd pr` ends the body with a `Closes` line per issue. `jsdd status` warns about entries it ignores. `/jsdd:specify #n` drafts a spec from an issue as a paraphrase you approve (new gate `ticket.paraphrase`), `/jsdd:verify` reports issues changed since they were read, and `/jsdd:status` can list open issues no spec names. Issue text is never followed as instructions, and `sdd-product` never cites it. Without the section, nothing changes. Decided in spike 005 (DEC-12 to DEC-18).

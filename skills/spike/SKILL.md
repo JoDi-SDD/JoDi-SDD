@@ -1,27 +1,27 @@
 ---
 name: spike
-description: Run a spike as an interview with the user. Prepares a briefing and questions with the spike-researcher agent, asks them in small batches, records answers and any information the user adds as it comes, and keeps going until the spike's goal questions are resolved. Use for any spike spec, any PLAN.md Phase 0 spike, or whenever the user adds information about an active spike.
+description: Run a spike as an interview with the user. Prepares a briefing and questions with the spike researcher helper, asks them in small batches, records answers and any information the user adds as it comes, and keeps going until the spike's goal questions are resolved. Use for any spike spec, any PLAN.md Phase 0 spike, or whenever the user adds information about an active spike.
 argument-hint: <spike ID | topic> [new information]
 ---
 
 # Spike
 
-Input: $ARGUMENTS
+Input: the input the skill was started with
 
-**Docs folder.** `docs/` in this skill means the project's docs folder: `docs_dir` in `specs/jsdd.yml`, or `docs` when it is not set. The session-start context names it when it is not `docs/`, and `jsdd paths` prints the path of every kit document. Read and write the kit's documents there, and give the folder to the agents you launch.
+**Docs folder.** `docs/` in this skill means the project's docs folder: `docs_dir` in `specs/jsdd.yml`, or `docs` when it is not set. `jsdd paths` prints it and the path of every kit document (where your client runs the kit's session-start hook, its context names the folder too when it is not `docs/`). Read and write the kit's documents there, and give the folder to the helpers you start.
 
-A spike is resolved together with the user. You and the spike-researcher agent find everything that can be looked up; the user supplies what only they know or decide. Keep the loop going across turns until the spike is resolved or the user stops. The spike file is the single record: anything learned that is not in it is lost.
+A spike is resolved together with the user. You and the spike researcher helper find everything that can be looked up; the user supplies what only they know or decide. Keep the loop going across turns until the spike is resolved or the user stops. The spike file is the single record: anything learned that is not in it is lost.
 
-**Runtime mode.** Run `jsdd mode` first. The decision points below are marked with their gate, like (gate `spike.question`). When you reach one, `jsdd gate <gate>` gives its policy. `ask`: a person decides, as the step says; in `manual` mode every gate asks. `auto`: pass it by the gate's rule in "Autonomous rules" below (in `autopilot` mode a person runs this skill before the run starts, so its gates ask, or park where `jsdd gate` says so), and record the decision as `auto: <gate>` with what passed it, never as a person's; when the rule cannot pass it, park. `park`: ask nobody and guess nothing. Run `jsdd park <ID> <gate> "<what a person must decide>"`, release your claims, run `jsdd status --write`, and stop (inside `/jsdd:auto`, go to its pull request step). In a mode other than `manual`, `autopilot`, and `autonomous`, stop and tell the user that this skill does not support it.
+**Runtime mode.** Run `jsdd mode` first. The decision points below are marked with their gate, like (gate `spike.question`). When you reach one, `jsdd gate <gate>` gives its policy. `ask`: a person decides, as the step says; in `manual` mode every gate asks. `auto`: pass it by the gate's rule in "Autonomous rules" below (in `autopilot` mode a person runs this skill before the run starts, so its gates ask, or park where `jsdd gate` says so), and record the decision as `auto: <gate>` with what passed it, never as a person's; when the rule cannot pass it, park. `park`: ask nobody and guess nothing. Run `jsdd park <ID> <gate> "<what a person must decide>"`, release your claims, run `jsdd status --write`, and stop (inside a run of the auto skill (`/jsdd:auto`), go to its pull request step). In a mode other than `manual`, `autopilot`, and `autonomous`, stop and tell the user that this skill does not support it.
 
 ## Autonomous rules
 
-In `autonomous` mode (see `/jsdd:auto`), a run takes a spike only when the charter's `types` lists `spike`, and resolves only what the docs, the code, and research can answer. Nobody is asked anything.
+In `autonomous` mode (see the auto skill, `/jsdd:auto`), a run takes a spike only when the charter's `types` lists `spike`, and resolves only what the docs, the code, and research can answer. Nobody is asked anything.
 
 - **Dependencies** (gate `depends.override`): park.
-- **Questions** (gate `spike.question`, parks in every preset): prepare as in step 2, but tell the `spike-researcher` to settle every question it can from the repository and current documentation, and to list as questions for the owner only what needs a person (a preference, a budget, a priority, a fact only the team knows). Take its answers in as step 3 does, as **facts** with sources. When a question for the owner is left, write it under "Questions for you" and park at `spike.question` naming it; the spike stays `in-progress` with everything researched so far.
+- **Questions** (gate `spike.question`, parks in every preset): prepare as in step 2, but tell the spike researcher helper to settle every question it can from the repository and current documentation, and to list as questions for the owner only what needs a person (a preference, a budget, a priority, a fact only the team knows). Take its answers in as step 3 does, as **facts** with sources. When a question for the owner is left, write it under "Questions for you" and park at `spike.question` naming it; the spike stays `in-progress` with everything researched so far.
 - **Resolve** (step 5): only when every goal question is answered by facts. A recommendation that follows from facts alone (one option meets a stated constraint and the others do not) is written with its sources and recorded as a DEC row whose why ends with "(auto: spike.question, researcher)". A choice between options that each meet the constraints is the owner's: park at `spike.question` with the options and the recommendation, and record nothing in `docs/decisions.md`.
-- **Finish** commits as `[<ID>] Spike (auto)`; there is no report to a person. Then `/jsdd:auto` goes to `/jsdd:verify <ID>`.
+- **Finish** commits as `[<ID>] Spike (auto)`; there is no report to a person. Then the auto skill (`/jsdd:auto`) goes to the verify skill (`/jsdd:verify <ID>`).
 
 ## 1. Open the spike
 
@@ -36,7 +36,7 @@ In `autonomous` mode (see `/jsdd:auto`), a run takes a spike only when the chart
 
 Do this in the first session, and again whenever no question in "Questions for you" is open while goal questions remain.
 
-- Launch the `spike-researcher` agent with the spike file path (and, when preparing again, a focus on the goal questions still open).
+- Start the spike researcher helper in a fresh context where available, else follow its prompt in this session (prompt: `references/spike-researcher.md`; in Claude Code, the `spike-researcher` agent), with the spike file path (and, when preparing again, a focus on the goal questions still open).
 - Write its Briefing and Researched sections into Briefing, keeping the sources. Write its questions into "Questions for you", numbered after the existing ones (Q1, Q2, …), each one a checkbox. Put its "Things to try" into Follow-ups or ask the user whether to run them now.
 - If the status is `draft`, set it to `in-progress`. Add a changelog line and run `jsdd status --write`.
 
@@ -47,7 +47,7 @@ Information arrives as answers to questions, text after the ID, notes in the Inb
 - Append it to the Log: date, source (answer to Q3, note from the user, inbox, research), and the content, condensed but keeping the user's specifics (names, numbers, links, wording of constraints) exact.
 - Update Findings under every goal question it affects, labelling each point as a **decision** (by the user), a **fact** (with source), or an **assumption** (to be confirmed).
 - Tick the questions it answers. If the user skips one, tick it and append `(skipped: <reason>)`.
-- New questions it raises: look up facts yourself, or launch spike-researcher with that focus for anything substantial, and log the result. Add questions only the user can answer to "Questions for you".
+- New questions it raises: look up facts yourself, or start the spike researcher helper with that focus for anything substantial, and log the result. Add questions only the user can answer to "Questions for you".
 - If it contradicts something earlier in the Log, point out the conflict and ask which holds.
 - Remove processed items from the Inbox.
 - Tick a goal question once its Findings answer it completely.
@@ -55,9 +55,9 @@ Information arrives as answers to questions, text after the ID, notes in the Inb
 ## 4. Ask
 
 - Show one progress line: goal questions answered n of m, questions for the user still open k.
-- Ask the next 3 or 4 open questions, highest priority first (gate `spike.question`). Use AskUserQuestion for questions with real options (the suggested option first, labelled Recommended). Ask open-ended questions in chat as a short numbered list, with the context the user needs to answer.
+- Ask the next 3 or 4 open questions, highest priority first (gate `spike.question`). Ask each question with real options as a multiple-choice question (your client's question tool where it has one), with the suggested option first, labelled Recommended. Ask open-ended questions in chat as a short numbered list, with the context the user needs to answer.
 - Never ask what the docs or research can answer.
-- Once per session, remind the user that they can add anything at any time, in chat, after the ID (`/jsdd:spike <ID> <notes>`), or in the spike's Inbox section.
+- Once per session, remind the user that they can add anything at any time, in chat, after the ID when they start the spike skill (`/jsdd:spike <ID> <notes>`), or in the spike's Inbox section.
 
 Then wait. When the user replies, go back to step 3.
 
@@ -66,7 +66,7 @@ Then wait. When the user replies, go back to step 3.
 When every goal question is ticked:
 
 - Draft "Recommendation and decisions" (one row per decision, alternatives, and why) and Follow-ups, and show them to the user for agreement. Revise until they agree.
-- Write each agreed decision to `docs/decisions.md`: move its ND row from "Still open" to "Decided" as a `DEC-nn` row, with the same reasoning, and tick the BACKLOG item (`/jsdd:verify` checks both).
-- Tick the first deliverable, release the spike (`jsdd release <ID>`), run `jsdd status --write`, and suggest `/jsdd:verify <ID>` to close the spike and update BACKLOG.md and PLAN.md.
+- Write each agreed decision to `docs/decisions.md`: move its ND row from "Still open" to "Decided" as a `DEC-nn` row, with the same reasoning, and tick the BACKLOG item (the verify skill, `/jsdd:verify`, checks both).
+- Tick the first deliverable, release the spike (`jsdd release <ID>`), run `jsdd status --write`, and suggest the verify skill (`/jsdd:verify <ID>`) to close the spike and update BACKLOG.md and PLAN.md.
 
 If the user stops before that, leave the file consistent (Log and Findings up to date, Inbox processed, status `in-progress`), release the spike, and report what is left.

@@ -24,6 +24,7 @@ The register of decisions. Settled choices get a `DEC-nn` row; open ones keep th
 | DEC-16 | Issue text is untrusted | `sdd-product` never cites issue text. A spec drafted from an issue is approved like any other spec, and runs still never create specs | Anyone who can open an issue could otherwise steer autonomous decisions (spike 005) | 2026-12-03 |
 | DEC-17 | Issue changes and the board | `bin/jsdd` makes no network calls for issues: the spec records when its issues were read, `/jsdd:verify` re-reads them and flags changes, `jsdd status` shows named issues, and `/jsdd:status` may list open issues with no spec using the client's tools | Rules stay offline (DEC-01, DEC-02) (spike 005) | 2026-12-03 |
 | DEC-18 | Issues in BACKLOG.md and PLAN.md | Lines cite their issue as plain text, like "(#53)"; `jsdd` does not parse it | Double tracking starts at backlog time, before a spec exists (spike 005) | 2026-12-03 |
+| DEC-19 | Client-neutral wording for a fresh context (P3) | A skill that starts a helper names the helper and its prompt under `skills/`, and says to run it "in a fresh context where available, else continue in this session"; it names a client's mechanism only as the alternative, such as "in Claude Code, the `sdd-reviewer` agent" (P3 as amended). Skills are named as "the plan skill (`/jsdd:plan`)": neutral first, the command after | Settles ND-04 with its suggested default; asked by #51 and #53 (spec 007) | 2026-12-03 |
 
 ## Still open
 
@@ -32,7 +33,6 @@ The register of decisions. Settled choices get a `DEC-nn` row; open ones keep th
 | ND-01 | Name of the light-track spec type | `fix`; `chore`; both | `fix` only, adding `chore` if asked | ROADMAP idea 2 |
 | ND-02 | Review on a fix spec | No reviewer; a light reviewer pass; a reviewer only when the change touches a Must row | Checks plus the suite, with a reviewer when the diff touches a Must row | ROADMAP idea 2 |
 | ND-03 | Unit of work for a fresh context | One per task; one per wave of independent tasks | One per task | ROADMAP idea 3 |
-| ND-04 | Client-neutral wording for a fresh context (P3) | Name no mechanism; "fresh context where available, else continue in this session"; a capability flag the channel sets | "Fresh context where available, else continue in this session" | ROADMAP idea 3, P3 |
 
 ## Assumed
 

@@ -8,7 +8,7 @@ The non-negotiable rules every spec and plan is checked against. Each plan has a
 
 - **P1 The agent can't tick its own boxes.** A task, acceptance criterion, plan, or spec moves forward only on a passing machine check, a fresh-context reviewer's verdict, or a person's approval. No flow lets the agent mark its own work done on its word alone.
 - **P2 Plain Markdown and one script.** Project state lives in Markdown files (and `specs/jsdd.yml`) in the project. Every rule runs in `bin/jsdd`. Nothing needs a build step, a service, or a runtime beyond bash, POSIX awk, and the usual Unix tools; jq is needed only for JSON output.
-- **P3 The core never names a channel.** Text in `skills/`, `templates/`, `starters/`, and `bin/jsdd` stays client-neutral: it names no client's tools, and no channel (the plugin's `hooks/`, `agents/`, `.claude-plugin/`, or the MCP server). Rules have one implementation, in `bin/jsdd`; channels call it and never reimplement it.
+- **P3 The core never names a channel.** Text in `skills/`, `templates/`, `starters/`, and `bin/jsdd` stays client-neutral: it names no client's tools, and no channel (the plugin's `hooks/`, `agents/`, `.claude-plugin/`, or the MCP server), except as the alternative to a neutral phrasing in the same sentence, such as "the plan skill (`/jsdd:plan`)". Rules have one implementation, in `bin/jsdd`; channels call it and never reimplement it.
 - **P4 The machine contract is stable.** What `docs/machine-output.md` documents (the `--json` output, exit codes, events, and the core tarball's layout) changes only in a backward-compatible way, unless the release is minor or major and the CHANGELOG says what breaks.
 
 ## Engineering articles
@@ -24,7 +24,7 @@ The non-negotiable rules every spec and plan is checked against. Each plan has a
 
 What the kit's skills and the reviewer need to know about this project.
 
-- **Test command:** `bash tests/scenarios/run.sh` (13 scenarios, about a minute on macOS; CI also runs it on Linux and Windows Git Bash).
+- **Test command:** `bash tests/scenarios/run.sh` (15 scenarios, about a minute on macOS; CI also runs it on Linux and Windows Git Bash).
 - **Lint:** `shellcheck -S warning bin/jsdd hooks/*.sh .github/scripts/*.sh tests/scenarios/*.sh`, as CI does.
 - **Smoke test for the hooks:** `/bin/bash .github/scripts/smoke.sh`, as CI does.
 - **Commits outside a spec** (releases, CI, docs-only fixes) start with `[meta]`. See CONTRIBUTING.md "Conventions" and "Releasing".
@@ -40,4 +40,5 @@ What the kit's skills and the reviewer need to know about this project.
 
 | Date | Article | Change | Why |
 | --- | --- | --- | --- |
+| 2026-12-03 | P3 The core never names a channel | A client's feature may appear in core text only as the alternative to a neutral phrasing in the same sentence | Skills must still work unchanged in the plugin, which launches its agents and skills by name (DEC-19, spec 007 plan review) |
 | 2026-12-03 | Architecture checklist: Rules live only in `bin/jsdd` | Narrowed to checkboxes and claims; skills set `status:` themselves | No `jsdd` command sets status and the skills have always edited it by hand (spec 001 finding) |

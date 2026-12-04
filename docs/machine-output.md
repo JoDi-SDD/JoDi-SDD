@@ -238,8 +238,11 @@ starters/
 
 Tools that bundle the kit, rather than install the Claude Code plugin, pin a release by this file's `sha256` digest (`gh release view vX.Y.Z --json assets`) and use nothing else. The layout is part of the contract, like the JSON schemas: a change to it is a breaking change.
 
+Each `skills/<name>/SKILL.md` in it has frontmatter the [Agent Skills format](https://agentskills.io/specification) accepts: the argument hint the repository keeps at the top level (where Claude Code reads it) is under `metadata` as `argument-hint`, double-quoted. Nothing else in the file differs from the repository. The tarball is built from a commit of its own with that change, so the commit ID `git archive` records in it is not the release commit's.
+
 A copy of these folders works on its own:
 
 - `bin/jsdd version` (or `--json`) reports the release, with no plugin manifest and outside any project. Check it against the versions you support at startup.
 - `bin/jsdd template <name>` prints a template from `templates/` (`spec`, `plan`, `tasks`, `verify-report`, …). In a project it points the template's paths at the project's docs folder. An unknown name exits 2 and lists the known ones.
+- `bin/jsdd starter <name>` prints a starter from `starters/` as `jsdd init` copies it: `constitution` (`specs/constitution.md`), `readme` (`specs/README.md`), `intent`, `requirements`, `decisions`, `backlog`, `plan`. In a project it points the starter's paths at the project's docs folder. An unknown name exits 2 and lists the known ones.
 - Every other command works on the project it runs in, as with the plugin.

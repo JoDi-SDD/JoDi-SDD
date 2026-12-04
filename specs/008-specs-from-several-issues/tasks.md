@@ -7,7 +7,7 @@
   - check: `bash tests/scenarios/run.sh 14`
   - Steps: with `tickets: ["#42", "o/r#7"]` and `refs: ["FR-ISSUE-03", "#9", "o/r#10", "#42", "BACKLOG.md item, #3"]` the body ends with `Closes #42`, `Closes o/r#7`, `Refs #9`, `Refs o/r#10`; a spec with only `refs: ["#9"]` ends with `Refs #9`; ticketing off gives no `Refs` line.
 
-- [ ] **T2** Rewrite the specify skill's step 2a for one or more issue references → AC-1, AC-2
+- [x] **T2** Rewrite the specify skill's step 2a for one or more issue references → AC-1, AC-2
   - files: `skills/specify/SKILL.md` (step 2a, `argument-hint`)
   - check: `bash .github/scripts/check-skills.sh skills/specify`
 

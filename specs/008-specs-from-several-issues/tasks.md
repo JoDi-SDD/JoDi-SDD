@@ -11,9 +11,10 @@
   - files: `skills/specify/SKILL.md` (step 2a, `argument-hint`)
   - check: `bash .github/scripts/check-skills.sh skills/specify`
 
-- [ ] **T3** Document several issues and `Refs` lines, and amend DEC-13 to DEC-15 → AC-3
+- [x] **T3** Document several issues and `Refs` lines, and amend DEC-13 to DEC-15 → AC-3
   - files: `docs/linking-issues.md` (steps 2, 3, 7, and "What it doesn't do", which says only `Closes` is written), `starters/specs/README.md` ("Linking GitHub issues"), `docs/product/decisions.md` (DEC-13, DEC-14, DEC-15), `CHANGELOG.md` (Unreleased)
   - check: manual: the walkthrough and the workflow guide describe drafting from several references and the `Refs` lines, the walkthrough's `refs` example is a bare reference, DEC-13 to DEC-15 say what 008 changed, and the changelog entry says what changed.
+  - checked: Claude: walkthrough steps 2, 3, 7 and 'What it doesn't do', the workflow guide (starters and specs/README.md, identical), DEC-13 to DEC-15 (amended by 008) and the Unreleased entry describe several issues and Refs lines; walkthrough refs example is a bare reference (2026-12-04) (2026-12-04)
 
 - [ ] **T4** Run the specify skill on several references → AC-5
   - files: none (a throwaway project)

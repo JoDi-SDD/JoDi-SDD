@@ -26,7 +26,7 @@
   - check: `bash tests/scenarios/run.sh 16 02 09 10`
   - Capture the check's stdout and stderr to a temporary file only in JSON mode. Read the tail with `jq --rawfile`. Print the data object before `claim_mark_done`.
 
-- [ ] **T6** Report manual checks and refusals from done as JSON → AC-8, AC-9
+- [x] **T6** Report manual checks and refusals from done as JSON → AC-8, AC-9
   - files: `bin/jsdd` (`cmd_done`: manual and no-check paths, refusals before the check), `tests/scenarios/16-json-for-clients.sh` (step "done as JSON: manual and refusals")
   - check: `bash tests/scenarios/run.sh 16 02 10`
 

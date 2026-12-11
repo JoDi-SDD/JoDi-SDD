@@ -237,3 +237,27 @@ jsdd claim 007 >/dev/null
 run jsdd done 007 AC-1 --json
 ok "$out" '.ok and .data.item == "AC-1" and .data.ticked and .data.check.command == "echo listed" and .data.output.tail == "listed\n"' "a baseline criterion's report is wrong"
 jsdd release 007 >/dev/null
+
+step "done as JSON: a manual check runs nothing; refusals carry no data"
+man=$(jsdd new feature "By hand")
+frontmatter "$man" status in-progress
+printf '# 008 · Tasks: By hand\n\n## Tasks\n\n- [ ] **T1** [P] Try it · check: manual: a person adds a note → AC-1\n- [ ] **T2** [P] No check yet → AC-1\n- [ ] **T3** [P] Unclaimed · check: `touch ran.txt` → AC-1\n' >"$(dirname "$man")/tasks.md"
+mtasks="$(dirname "$man")/tasks.md"
+jsdd claim 008 T1 >/dev/null
+jsdd claim 008 T2 >/dev/null
+run jsdd done 008 T1 --json
+[ "$code" = 1 ] || fail "a manual check without --manual exited $code, not 1"
+ok "$out" '.data.check == { kind: "manual", command: null, note: null } and (.data.ticked | not) and .data.exit_code == null and .data.output == null' "a manual check is not reported as manual"
+grep -q '^- \[ \] \*\*T1\*\*' "$mtasks" || fail "a manual check was ticked without a note"
+run jsdd done 008 T1 --manual "scenario added a note" --json
+ok "$out" '.ok and .data.ticked and .data.check == { kind: "manual", command: null, note: "scenario added a note" } and .data.output == null' "a manual tick is not reported with its note"
+grep -q '^- \[x\] \*\*T1\*\*.*scenario added a note' "$mtasks" || fail "the manual tick or its note is missing"
+run jsdd done 008 T2 --json
+ok "$out" '.data.check.kind == "none" and (.data.ticked | not) and .exit == 1' "a task with no check is not reported"
+run jsdd done 008 T3 --json
+[ "$code" = 1 ] || fail "done on an unclaimed task exited $code, not 1"
+ok "$out" '.data == null and (.errors[0].message | test("claim 008 T3 first"))' "an unclaimed task is not refused as an error"
+[ ! -f ran.txt ] || fail "done ran the check of an unclaimed task"
+run jsdd done 006 T4 --json
+ok "$out" '.data == null and .exit == 1 and (.errors[0].message | test("already ticked"))' "a ticked task is not refused as an error"
+jsdd release 008 T2 >/dev/null

@@ -1332,8 +1332,8 @@ done_report() {
       [ "$last" = '\n' ] || lines=$((lines + 1))
     fi
   fi
-  jq -n -c --arg spec "$1" --arg item "$2" --argjson ticked "$3" --arg kind "$4" --arg cmd "$5" --arg note "$6" \
-    --arg rc "$7" --arg has "$of" --rawfile tail "$tf" --argjson bytes "$bytes" --argjson lines "$lines" \
+  jq -n -c --arg spec "$1" --arg item "$2" --argjson ticked "$3" --arg kind "${4:-}" --arg cmd "${5:-}" --arg note "${6:-}" \
+    --arg rc "${7:-}" --arg has "$of" --rawfile tail "$tf" --argjson bytes "$bytes" --argjson lines "$lines" \
     --argjson tbytes "$tbytes" --arg already "${9:-}" '
     def n: if . == "" then null else . end;
     { spec: $spec, item: $item, ticked: $ticked, already_ticked: ($already != ""),
@@ -1417,6 +1417,8 @@ cmd_done() {
       echo "check failed (exit $rc); $id $t not ticked" >&2; exit 1
     fi
   elif [ -z "$note" ]; then
+    # A client tells "a person has to check this" apart from the other refusals.
+    done_report "$id" "$t" false "$(done_check_kind "$kind")" "" ""
     echo "$id $t has no check command in backticks after 'check:'." >&2
     echo "For a manual check, run: jsdd done $id $t --manual \"<who checked what>\"" >&2
     exit 1

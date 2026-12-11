@@ -12,7 +12,7 @@
   - check: `bash tests/scenarios/run.sh 16 07`
   - `claims --mine --json` and `claims --prune --json` keep exiting 2. Stale: set a claim's `since` back in its owner file. Offline: one successful fetch, then `SDD_CLAIMS_REUSE=0` and a remote URL that points nowhere. Never fetched: `fetched_at` null, `offline` false.
 
-- [ ] **T3** Report claim outcomes as JSON, in local and remote mode → AC-3, AC-4, AC-12
+- [x] **T3** Report claim outcomes as JSON, in local and remote mode → AC-3, AC-4, AC-12
   - files: `bin/jsdd` (`claim_spec`, `claim_task`, new `claim_report`; `json_schema` for `claim`, flag-only), `tests/scenarios/16-json-for-clients.sh` (step "claim as JSON", run in both modes)
   - check: `bash tests/scenarios/run.sh 16 04 07 10`
   - Text paths keep their stdout lines. JSON mode prints only the data object.

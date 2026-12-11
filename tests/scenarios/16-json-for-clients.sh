@@ -139,3 +139,46 @@ out=$(SDD_CLAIMS_REUSE=0 remote claims --json)
 ok "$out" '.data.remote.fetched_at == null and (.data.remote.offline | not)' "never fetched is not reported"
 git remote set-url origin "$TMP/origin.git"
 remote release 004 >/dev/null
+
+# run <command...>: its stdout in $out and its exit code in $code.
+run() { code=0; out=$("$@" 2>/dev/null) || code=$?; }
+imp=$(jsdd new feature "Import")
+frontmatter "$imp" status in-progress
+printf '# 005 · Tasks: Import\n\n## Tasks\n\n- [ ] **T1** Read files · check: `test -f imp1.txt` → AC-1\n- [ ] **T2** Write notes · check: `test -f imp2.txt` → AC-1\n' >"$(dirname "$imp")/tasks.md"
+git add -A && git commit -qm "[meta] Import spec"
+local_jsdd() { "$KIT/bin/jsdd" "$@"; }
+# claim_steps <runner> <mode>: claim outcomes as JSON, with one runner per claim mode.
+claim_steps() {
+  local r=$1 mode=$2
+  run $r claim 005 --json
+  [ "$code" = 0 ] || fail "$mode: claim 005 --json exited $code"
+  ok "$out" '.schema == "jsdd.claim/1" and .data.outcome == "claimed" and .data.spec == "005" and .data.task == null and .data.mode == "'"$mode"'" and .data.claim.owner == "session-a" and (.data.claim.since | type == "string") and (.data.claim.stale | not)' "$mode: claiming a spec is wrong"
+  run $r claim 005 --json
+  ok "$out" '.data.outcome == "already_yours" and .exit == 0' "$mode: claiming a held spec again is not already_yours"
+  $r release 005 >/dev/null
+  run $r claim 005 next --json
+  ok "$out" '.data.outcome == "claimed" and .data.task == "T1" and .data.claim.task == "T1"' "$mode: claim next is wrong"
+  run $r claim 005 next --json
+  ok "$out" '.data.outcome == "already_yours" and .data.task == "T1"' "$mode: claim next again is not already_yours"
+  run as session-b $r claim 005 T1 --json
+  [ "$code" = 6 ] || fail "$mode: claiming a held task exited $code, not 6"
+  ok "$out" '.ok == false and .exit == 6 and .data.outcome == "held_by_other" and .data.claim.owner == "session-a" and (.errors[0].message | test("is claimed by"))' "$mode: a held task is not reported with its holder"
+  run as session-b $r claim 005 T2 --json
+  [ "$code" = 1 ] || fail "$mode: claiming a waiting task exited $code, not 1"
+  ok "$out" '.data.outcome == "refused" and .data.reason == "waits_on" and .data.waits_on == ["T1"]' "$mode: a waiting task is not reported"
+  run as session-b $r claim 005 --json
+  [ "$code" = 1 ] || fail "$mode: claiming a spec with others' tasks exited $code, not 1"
+  ok "$out" '.data.reason == "tasks_held_by_others" and (.data.others | map(.task)) == ["T1"]' "$mode: others' task claims are not reported"
+  run as session-b $r claim 005 next --json
+  ok "$out" '.data.reason == "no_task_free" and (.data.others | map(.task)) == ["T1"] and .exit == 1' "$mode: no free task is not reported"
+  run $r claim 005 T9 --json
+  ok "$out" '.data.reason == "no_such_task" and .exit == 1' "$mode: an unknown task is not reported"
+  [ "$(JSDD_OUTPUT=json $r claim 005 next 2>/dev/null)" = T1 ] || fail "$mode: JSDD_OUTPUT=json changed claim's text"
+  $r release 005 T1 >/dev/null
+}
+
+step "claim as JSON in local mode: outcomes, holders, and the text command's exit codes"
+claim_steps local_jsdd local
+
+step "claim as JSON in remote mode: the same outcomes"
+claim_steps remote remote

@@ -878,37 +878,82 @@ note_unmerged() {
     done
 }
 
+# say <text>: a line on stdout in text mode only; JSON mode prints its data instead.
+say() { [ -n "$JSON" ] || printf '%s\n' "$*"; }
+
+# claim_report <outcome> <reason> <ID> <Tn> [<claim> [<others> [<waits>]]]: in
+# JSON mode, a claim's outcome as the data of jsdd.claim/1: claimed,
+# already_yours, held_by_other, or refused with a reason; the claim (this
+# session's, or the holder's), the blocking claims, and the tasks it waits on.
+claim_report() {
+  [ -n "$JSON" ] || return 0
+  local claim=null
+  [ -z "${5:-}" ] || claim=$(claim_obj "$5")
+  jq -n -c --arg outcome "$1" --arg reason "$2" --arg spec "$3" --arg task "$4" --arg mode "$(claims_mode)" \
+    --argjson claim "$claim" --argjson others "${6:-[]}" --arg waits "${7:-}" '
+    { outcome: $outcome, reason: (if $reason == "" then null else $reason end), spec: $spec,
+      task: (if $task == "" then null else $task end), mode: $mode, claim: $claim, others: $others,
+      waits_on: ($waits | split(",") | map(select(length > 0))) }'
+}
+
+# others_tasks_json <ID>: the unfinished task claims other sessions hold on a spec, as JSON.
+others_tasks_json() {
+  local c name
+  for c in "$CLAIMS/$1"-T*/; do
+    [ -d "$c" ] && [ ! -f "$c/done" ] || continue
+    name=$(basename "$c")
+    mine "$name" || claim_obj "$name"
+  done | jq -s -c .
+}
+
 claim_spec() {
   local id=$1 busy
-  if [ -d "$CLAIMS/$id" ] && mine "$id"; then echo "$id already claimed by you"; return; fi
+  if [ -d "$CLAIMS/$id" ] && mine "$id"; then
+    say "$id already claimed by you"; claim_report already_yours "" "$id" "" "$id"; return
+  fi
   busy=$(others_tasks "$id")
   if [ -n "$busy" ]; then
+    claim_report refused tasks_held_by_others "$id" "" "" "$(others_tasks_json "$id")"
     printf '%s has tasks claimed by other sessions:\n%s\n' "$id" "$busy" >&2; exit 1
   fi
   if ! claim_take "$id"; then
+    claim_report held_by_other "" "$id" "" "$id"
     echo "$id is claimed $(claim_desc "$id")" >&2; exit 6
   fi
   event claim "spec=$id"
-  echo "claimed $id"
+  say "claimed $id"
+  claim_report claimed "" "$id" "" "$id"
 }
 
 claim_task() {
-  local id=$1 f="$2/tasks.md" t row ticked state
-  [ -f "$f" ] || { echo "$id has no tasks.md" >&2; exit 1; }
+  local id=$1 f="$2/tasks.md" t row ticked state held
+  [ -f "$f" ] || { claim_report refused no_tasks_md "$id" ""; echo "$id has no tasks.md" >&2; exit 1; }
   if [ -d "$CLAIMS/$id" ] && ! mine "$id"; then
+    claim_report held_by_other "" "$id" "" "$id"
     echo "$id is claimed $(claim_desc "$id")" >&2; exit 6
   fi
   if [ "$3" = next ]; then
     # Resume a task this session already holds.
     t=$(task_rows "$id" "$f" | awk '!found && $2 == 0 && $4 == "mine" { print $1; found = 1 }')
-    if [ -n "$t" ]; then echo "$t"; echo "($id $t is already claimed by you)" >&2; return; fi
+    if [ -n "$t" ]; then
+      say "$t"; claim_report already_yours "" "$id" "$t" "$id-$t"
+      echo "($id $t is already claimed by you)" >&2; return
+    fi
     # If another session takes the pick first, mkdir fails and the next pick skips it.
     while t=$(pick_task "$id" "$f") && [ -n "$t" ]; do
-      if claim_take "$id-$t"; then event claim "spec=$id" "task=$t"; echo "$t"; note_unmerged "$id" "$f" "$t"; return; fi
+      if claim_take "$id-$t"; then
+        event claim "spec=$id" "task=$t"; say "$t"; claim_report claimed "" "$id" "$t" "$id-$t"
+        note_unmerged "$id" "$f" "$t"; return
+      fi
     done
     if [ "$(task_note "$id" "$f")" = "all tasks done" ]; then
+      claim_report refused all_tasks_done "$id" ""
       echo "every task of $id is ticked or done; next: /jsdd:verify $id" >&2; exit 1
     fi
+    held=$(task_rows "$id" "$f" | while read -r t ticked _ state; do
+      if [ "$ticked" = 0 ] && { [ "$state" = mine ] || [ "$state" = other ]; }; then claim_obj "$id-$t"; fi
+    done | jq -s -c .)
+    claim_report refused no_task_free "$id" "" "" "$held"
     echo "no task of $id can start now:" >&2
     task_gates "$id" "$f" | while read -r t ticked _ state gate; do
       [ "$ticked" = 1 ] && continue
@@ -921,22 +966,26 @@ claim_task() {
   fi
   t=$(norm_task "$3")
   row=$(task_gates "$id" "$f" | awk -v t="$t" '$1 == t')
-  [ -n "$row" ] || { echo "$id has no task $t" >&2; exit 1; }
+  [ -n "$row" ] || { claim_report refused no_such_task "$id" "$t"; echo "$id has no task $t" >&2; exit 1; }
   read -r _ ticked _ state gate <<EOF
 $row
 EOF
-  [ "$ticked" = 1 ] && { echo "$id $t is already ticked" >&2; exit 1; }
+  [ "$ticked" = 1 ] && { claim_report refused already_ticked "$id" "$t"; echo "$id $t is already ticked" >&2; exit 1; }
   case $state in
-    mine) echo "$t"; echo "($id $t is already claimed by you)" >&2; return ;;
-    done) echo "$id $t is already done (claim marked done)" >&2; exit 1 ;;
-    other) echo "$id $t is claimed $(claim_desc "$id-$t")" >&2; exit 6 ;;
+    mine) say "$t"; claim_report already_yours "" "$id" "$t" "$id-$t"; echo "($id $t is already claimed by you)" >&2; return ;;
+    done) claim_report refused already_done "$id" "$t" "$id-$t"; echo "$id $t is already done (claim marked done)" >&2; exit 1 ;;
+    other) claim_report held_by_other "" "$id" "$t" "$id-$t"; echo "$id $t is claimed $(claim_desc "$id-$t")" >&2; exit 6 ;;
   esac
   if [ "$gate" != - ]; then
+    claim_report refused waits_on "$id" "$t" "" "[]" "$gate"
     echo "$id $t waits on $(gate_list "$gate"); claim it with \`claim $id next\` once they are finished" >&2; exit 1
   fi
-  claim_take "$id-$t" || { echo "$id $t is claimed $(claim_desc "$id-$t")" >&2; exit 6; }
+  if ! claim_take "$id-$t"; then
+    claim_report held_by_other "" "$id" "$t" "$id-$t"; echo "$id $t is claimed $(claim_desc "$id-$t")" >&2; exit 6
+  fi
   event claim "spec=$id" "task=$t"
-  echo "$t"
+  say "$t"
+  claim_report claimed "" "$id" "$t" "$id-$t"
   note_unmerged "$id" "$f" "$t"
 }
 
@@ -3995,13 +4044,14 @@ cmd_starter() {
 # nothing when it has none, into SCHEMA. The commands skills, hooks, and GitHub
 # read as text (pr, gate, budget, run next, stop-check, charter get) never
 # print JSON. Those whose text skills or hooks read but that also have JSON
-# (coverage, claims) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
+# (coverage, claims, claim) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
 # $JSDD_OUTPUT=json (DEC-20).
 json_schema() {
   SCHEMA=""; SCHEMA_FLAG_ONLY=""
   case $1 in
     coverage) SCHEMA="jsdd.coverage/1"; SCHEMA_FLAG_ONLY=1 ;;
     claims) [ -n "$2" ] || { SCHEMA="jsdd.claims/1"; SCHEMA_FLAG_ONLY=1; } ;;
+    claim) SCHEMA="jsdd.claim/1"; SCHEMA_FLAG_ONLY=1 ;;
     next|status|mode|profile|paths|version) SCHEMA="jsdd.$1/1" ;;
     charter) [ -n "$2" ] || SCHEMA="jsdd.charter/1" ;;
     auto) case $2 in queue|dry-run|doctor) SCHEMA="jsdd.$2/1" ;; run) SCHEMA="jsdd.auto-run/1" ;; esac ;;

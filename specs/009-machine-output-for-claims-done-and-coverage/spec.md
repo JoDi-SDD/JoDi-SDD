@@ -2,7 +2,7 @@
 id: 009
 title: "Machine output for claims, done, and coverage"
 type: feature
-status: draft
+status: planned
 phase: 2
 depends_on: []
 refs: ["FR-SPEC-16", "FR-SPEC-26", "FR-SPEC-27", "FR-CLAIM-20"]
@@ -74,7 +74,7 @@ The server claims the next task of spec 012 for its client.
 
 - **R1** (FR-SPEC-26) When `jsdd coverage --json` runs, the system shall print one `jsdd.coverage/1` document with one entry per requirement row in scope (its ID, priority, text, the specs that cover it with their status, and whether it is done) and the summary counts per priority, as the text output shows them.
 - **R2** (FR-SPEC-26) When `jsdd coverage --json` runs with `--phase`, `--priority`, `--missing`, or requirement IDs or groups, the system shall list the same requirements and the same counts as the text output for the same arguments.
-- **R3** (FR-SPEC-26) If no requirement is in scope, or the project has no requirements file, then `jsdd coverage --json` shall print a document with no entries and exit 0, as the text output does.
+- **R3** (FR-SPEC-26) If no requirement is in scope, then `jsdd coverage --json` shall print a document with no entries and exit 0; if the project has no requirements file, it shall report that as an error and exit 1. Both match the text command.
 
 **Claims**
 
@@ -101,12 +101,12 @@ The server claims the next task of spec 012 for its client.
 **Contract**
 
 - **R17** (FR-SPEC-26, FR-SPEC-27, FR-CLAIM-20) The text output of `coverage`, `claim`, `release`, `claims`, and `done` shall not change.
-- **R18** (FR-SPEC-26, FR-SPEC-27, FR-CLAIM-20) While `JSDD_OUTPUT=json` is set, `coverage` and `claims` shall print JSON without `--json`, and `claim`, `release`, and `done` shall print text unless `--json` is given, because the skills read their text.
+- **R18** (FR-SPEC-26, FR-SPEC-27, FR-CLAIM-20) `coverage`, `claims`, `claim`, `release`, and `done` shall print JSON only when `--json` is given; `JSDD_OUTPUT=json` shall leave their text unchanged, because skills and hooks read it.
 - **R19** (FR-SPEC-16, FR-SPEC-26, FR-SPEC-27, FR-CLAIM-20) `docs/machine-output.md` shall document every new schema and field, and list the new JSON commands and how each follows `JSDD_OUTPUT`.
 
 ## Acceptance criteria
 
-- **AC-1** (R1, R3) Given a project with requirement rows and specs that cover some, when `jsdd coverage --json` runs, then `jq` parses it as one `jsdd.coverage/1` document with an entry per requirement row and the per-priority counts; and in a project with no requirement in scope, the document has no entries and the exit code is 0.
+- **AC-1** (R1, R3) Given a project with requirement rows and specs that cover some, when `jsdd coverage --json` runs, then `jq` parses it as one `jsdd.coverage/1` document with an entry per requirement row and the per-priority counts; with a scope that matches no requirement, the document has no entries and the exit code is 0; and with no requirements file, `ok` is false, the error names the missing file, and the exit code is 1.
 - **AC-2** (R2, R17) Given the same project, for each of `--phase`, `--priority M`, `--missing`, and a requirement group, the IDs and counts in `--json` match the text output for the same arguments, and the text output is byte-identical to before this spec.
 - **AC-3** (R4, R8) Given a spec with tasks, when a session runs `jsdd claim <ID> --json`, `jsdd claim <ID> next --json`, and the same `claim` again, then the outcomes are claimed, claimed (with the task), and already held by this session, each with the owner, since when, stale, and mode, and exit 0; in local and in remote mode.
 - **AC-4** (R5, R8) Given a task another session holds, when this session claims it with `--json`, then the document names the holder and since when, and the exit code is 6, as the text command's; given a spec whose next task waits on a held one, the reason is reported and the exit code is 1; in local and in remote mode.
@@ -117,7 +117,7 @@ The server claims the next task of spec 012 for its client.
 - **AC-9** (R12) Given a task this session has not claimed, and a ticked task, when `jsdd done --json` runs on each, then nothing runs, the refusal is in `errors`, and the exit codes match the text command's.
 - **AC-10** (R13, R14, R16) Given a project with a claimed spec, a spec with two task claims (one done), and a requirements file, when `jsdd status --json` runs, then every field documented before this spec is still present with the same type, the schema is `jsdd.status/1`, each spec carries its structured claim and task claims, and the coverage summary matches `jsdd coverage`; without a requirements file it carries no summary.
 - **AC-11** (R15, R16) Given ready, parked, waiting, and verify-declined specs, when `jsdd next --json` runs, then each entry whose `next` or reason names a skill carries an action with that skill's name and the spec ID, the others carry none, and the schema is `jsdd.next/1`; the same holds for the next steps inside `status --json`.
-- **AC-12** (R18) Given `JSDD_OUTPUT=json`, when each new JSON command runs without `--json`, then `coverage` and `claims` print JSON, and `claim`, `release`, and `done` print text.
+- **AC-12** (R18) Given `JSDD_OUTPUT=json`, when each new JSON command runs without `--json`, then each prints its text, unchanged.
 - **AC-13** (R19) `docs/machine-output.md` lists `jsdd.coverage/1`, the claim, release, claims, and done schemas, the new `status` and `next` fields, and each new command's `JSDD_OUTPUT` behavior; the reviewer checks it against the output.
 
 ## Capability changes
@@ -133,10 +133,15 @@ The server claims the next task of spec 012 for its client.
 
 - Q: Is the paraphrase of #44 to #47 right, and does the spec deliver all four in full? A: Yes, approved as written; all four go in `tickets` (person, 2026-12-04).
 - Q: R10, how far is a check's output tail in `done --json` capped? A: The last 200 lines, cut to their last 64 KB when longer (person, 2026-12-04).
-- Q: R18, which new JSON commands follow `JSDD_OUTPUT=json`? A: `coverage` and `claims` only; `claim`, `release`, and `done` need `--json`, because the skills read their text (person, 2026-12-04).
+- Q: R18, which new JSON commands follow `JSDD_OUTPUT=json`? A: None; all five need `--json`, because skills and the session-start hook read their text. (First answered "`coverage` and `claims` only" on the premise that no skill reads their text; the plan review found that premise wrong, and the person changed the answer.) (person, 2026-12-04)
 
 ## Changelog
 
 - 2026-12-04 Created.
 - 2026-12-04 Drafted from #44, #45, #46, and #47 (all four delivered in full); added FR-SPEC-26, FR-SPEC-27, and FR-CLAIM-20, and reworded FR-SPEC-16.
 - 2026-12-04 Clarified: paraphrase approved, the tail cap (R10), and `JSDD_OUTPUT` for the new commands (R18).
+- 2026-12-04 Approved (by JoDi27, by running /jsdd:plan).
+- 2026-12-04 Planning: R3 and AC-1 corrected; without a requirements file the text command exits 1, so the JSON one does too.
+- 2026-12-04 Plan review: R18's answer rested on a wrong premise (skills and the session-start hook read `coverage` and `claims` text); reopened for the person.
+- 2026-12-04 Clarified R18 again: none of the new JSON commands follows `JSDD_OUTPUT`.
+- 2026-12-04 Planned: 9 tasks; plan reviewed by sdd-reviewer (round 1), findings applied.

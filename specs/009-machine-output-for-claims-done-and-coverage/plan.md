@@ -216,4 +216,9 @@ All in `tests/scenarios/16-json-for-clients.sh`, run with `bash tests/scenarios/
 
 ## Deviations
 
+| Task | What changed | Why |
+| --- | --- | --- |
+| T7 | `tests/scenarios/14-tickets.sh` also changed: its pinned key list of a `status --json` spec entry now includes `claim_detail` and `task_claims` | That step pins the exact keys, and R13 adds two on purpose (additive, P4); found by the full suite after T9 |
+| T1 | `cmd_coverage` exits explicitly when `coverage_rows` fails (`\|\| exit $?`) | Under `json_wrap` the command runs in a `\|\| rc=$?` context, where `set -e` is off, so the missing-requirements error was ignored |
+
 ## Amendments

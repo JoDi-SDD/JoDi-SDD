@@ -30,7 +30,7 @@
   - files: `bin/jsdd` (`cmd_done`: manual and no-check paths, refusals before the check), `tests/scenarios/16-json-for-clients.sh` (step "done as JSON: manual and refusals")
   - check: `bash tests/scenarios/run.sh 16 02 10`
 
-- [ ] **T7** Add structured claims and coverage to status JSON → AC-10
+- [x] **T7** Add structured claims and coverage to status JSON → AC-10
   - files: `bin/jsdd` (`status_json`: `claim_detail`, `task_claims`, `coverage`), `tests/scenarios/16-json-for-clients.sh` (step "status as JSON")
   - check: `bash tests/scenarios/run.sh 16 09`
   - Check every field of the current `jsdd.status/1` row of `docs/machine-output.md`, with its type, so nothing existing changes.

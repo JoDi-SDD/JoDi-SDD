@@ -3497,17 +3497,25 @@ cmd_pr() {
 
 # status_json: the board as data: the mode, every spec, and next's rows.
 status_json() {
-  local specs nxt
+  local specs nxt cov
   specs=$(records | sort | tsv_json id type status phase depends_on done total open_questions title dir claim task_note parked tickets | jq -c '
     map(.done |= tonumber | .total |= tonumber | .open_questions |= tonumber
         | .tickets |= (if . == null then [] else split(",") end)
         | .depends_on |= (if . == null then [] else split(",") end)
         | .parked |= (if . == null then null else { gate: split(": ")[0], reason: (split(": ")[1:] | join(": ")) } end))')
   nxt=$(RECORDS_WARN="" next_json)
+  # Each spec's claims as claim objects, and the coverage summary (null without
+  # a requirements file), so a client needs no second command.
+  cov=null
+  [ ! -f "$REQUIREMENTS" ] || cov=$(coverage_rows | coverage_summary_json)
   jq -n -c --arg mode "$MODE" --arg src "$MODE_SOURCE" --arg warn "$MODE_WARN" --arg profile "$PROFILE" \
-    --argjson specs "$specs" --argjson next "$nxt" --argjson assumed "$(assumed_count)" '
+    --argjson specs "$specs" --argjson next "$nxt" --argjson assumed "$(assumed_count)" \
+    --argjson claims "$(claims_json)" --argjson coverage "$cov" '
     { mode: $mode, mode_source: $src, mode_warning: (if $warn == "" then null else $warn end), profile: $profile,
-      specs: $specs, next: $next, assumed_decisions: $assumed,
+      specs: ($specs | map(.id as $id
+        | .claim_detail = ([$claims[] | select(.spec == $id and .task == null)] | first // null)
+        | .task_claims = [$claims[] | select(.spec == $id and .task != null)])),
+      next: $next, assumed_decisions: $assumed, coverage: $coverage,
       counts: ($specs | group_by(.status) | map({ (.[0].status // "unknown"): length }) | add // {}) }'
 }
 

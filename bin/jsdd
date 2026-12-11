@@ -1349,7 +1349,7 @@ done_report() {
 
 cmd_done() {
   [ $# -ge 2 ] || { usage >&2; exit 2; }
-  local id dir f t ac="" row tab n line cmd kind body last sub note="" rc tmp crlf frozen outf="" item
+  local id dir f t ac="" row tab n line cmd kind body last sub note="" rc tmp crlf frozen outf=""
   id=$(norm_id "$1")
   case $2 in [Aa][Cc]*) ac=1; t=$(norm_ac "$2") ;; *) t=$(norm_task "$2") ;; esac
   shift 2

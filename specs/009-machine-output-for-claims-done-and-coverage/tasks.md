@@ -40,7 +40,7 @@
   - check: `bash tests/scenarios/run.sh 16 02 09`
   - Check every field of the current `jsdd.next/1` row, with its type. Check that `jsdd next` text is unchanged.
 
-- [ ] **T9** Document the new schemas and fields → AC-13
+- [x] **T9** Document the new schemas and fields → AC-13
   - files: `docs/machine-output.md` (JSON command list, the flag-only rule per DEC-20, schema rows for `jsdd.coverage/1`, `jsdd.claims/1`, `jsdd.claim/1`, `jsdd.release/1`, and `jsdd.done/1`, the new `jsdd.status/1` and `jsdd.next/1` fields), `README.md` (jq line), `CHANGELOG.md` (Unreleased), `specs/constitution.md` (Project specifics: 16 scenarios), `tests/scenarios/16-json-for-clients.sh` (step "every schema is documented")
   - check: `bash tests/scenarios/run.sh 16`
   - Before `/jsdd:verify`, run the lint CI runs: `shellcheck -S warning bin/jsdd hooks/*.sh .github/scripts/*.sh tests/scenarios/*.sh`.

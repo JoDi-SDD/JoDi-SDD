@@ -55,7 +55,12 @@ These commands print JSON with `--json`, or when `JSDD_OUTPUT=json`:
 - `auto queue`, `auto dry-run`, `auto doctor`, `auto run`
 - `run status`, `run result`
 
-Other commands refuse `--json` (exit 2). `JSDD_OUTPUT` never changes the commands that skills, hooks, or GitHub read as text: `pr`, `gate`, `budget`, `charter get`, `run next`, `run stop-check`, and `claims --mine`. `jsdd auto run` also gives the session it starts `JSDD_OUTPUT=text`.
+These print JSON only with `--json`, because skills and hooks read their text, so `JSDD_OUTPUT=json` leaves them as text (DEC-20):
+
+- `coverage`, `claims` (without `--mine` or `--prune`)
+- `claim`, `release`, `done`
+
+Other commands refuse `--json` (exit 2). `JSDD_OUTPUT` never changes the commands that skills, hooks, or GitHub read as text: `pr`, `gate`, `budget`, `charter get`, `run next`, `run stop-check`, `claims --mine`, and the five above. `jsdd auto run` also gives the session it starts `JSDD_OUTPUT=text`.
 
 Every JSON command prints exactly one document on stdout, also when it fails. stderr becomes `warnings` on success, or the error message on failure.
 
@@ -72,8 +77,13 @@ On failure, `ok` is false, `exit` is the exit code, `errors` is `[{ "code": "<ex
 
 | Schema | `data` |
 | --- | --- |
-| `jsdd.next/1` | `ready[]` (`id`, `type`, `status`, `title`, `tickets[]`, `next`: the command to run), `parked[]` (`gate`, `reason`), `waiting[]` (`waiting_on[]`), `blocked[]` (`reason`); every entry has `tickets[]`: the issues the spec lists, empty while ticketing is off |
-| `jsdd.status/1` | `mode`, `mode_source`, `mode_warning`, `profile`, `specs[]` (`id`, `type`, `status`, `phase`, `depends_on[]`, `done`, `total`, `open_questions`, `title`, `dir`, `claim`, `task_note`, `parked`, `tickets[]`: the issues the spec lists, `#n` or `owner/repo#n`, empty while ticketing is off), `next` (as `jsdd.next/1`), `assumed_decisions`, `counts` (by status) |
+| `jsdd.next/1` | `ready[]` (`id`, `type`, `status`, `title`, `tickets[]`, `next`: the command to run), `parked[]` (`gate`, `reason`), `waiting[]` (`waiting_on[]`), `blocked[]` (`reason`); every entry has `tickets[]`: the issues the spec lists, empty while ticketing is off, and `action`: `{ skill, spec }` when the entry names a skill to run (`spike`, `baseline`, `specify`, `plan`, `implement`, `verify`), for a client that runs skills its own way, else null |
+| `jsdd.status/1` | `mode`, `mode_source`, `mode_warning`, `profile`, `specs[]` (`id`, `type`, `status`, `phase`, `depends_on[]`, `done`, `total`, `open_questions`, `title`, `dir`, `claim` (text), `task_note`, `parked`, `tickets[]`: the issues the spec lists, `#n` or `owner/repo#n`, empty while ticketing is off, `claim_detail`: the spec claim as a claim (see below) or null, `task_claims[]`: its task claims, done ones included), `next` (as `jsdd.next/1`), `assumed_decisions`, `counts` (by status), `coverage`: the summary of `jsdd.coverage/1`, or null without a requirements file |
+| `jsdd.coverage/1` | `scope[]` (the IDs and groups given, `--phase` resolved), `filters` (`priority`, `missing`), `requirements[]` (`id`, `priority`: null for an NFR, `text`, `specs[]` (`id`, `status`), `covered`, `done`), `summary[]` (`priority`, `total`, `with_spec`, `done`); `--priority` and `--missing` filter `requirements[]` only, as they filter the text table; no requirements file exits 1 |
+| `jsdd.claims/1` | `mode` (`local` or `remote`), `remote` (null in local mode, else `name`, `fetched_at`: null before any fetch, `offline`: the list comes from the cache because the last fetch failed), `claims[]`: every spec and task claim, done ones included |
+| `jsdd.claim/1` | `outcome` (`claimed`, `already_yours`, `held_by_other`, `refused`), `reason` (when refused: `tasks_held_by_others`, `no_task_free`, `all_tasks_done`, `waits_on`, `already_ticked`, `already_done`, `no_such_task`, `no_tasks_md`), `spec`, `task`, `mode`, `claim` (this session's, or the holder's), `others[]` (the claims in the way), `waits_on[]`; exit 0, 1, 6, or 7, as the text command |
+| `jsdd.release/1` | `outcome` (`released`, `no_claim`, `held_by_other`), `spec`, `task`, `mode`, `claim` (the released one, or the holder's) |
+| `jsdd.done/1` | `spec`, `item` (`T3` or `AC-2`), `ticked`, `already_ticked` (it only marked the claim done), `check` (`kind`: `command`, `manual`, or `none`; `command`; `note`), `exit_code`, `output` (null when nothing ran, else `tail`: the last 200 lines, cut to their last 64 KB, `bytes` and `lines` of all of it, `truncated`). A manual check, or none, without `--manual` runs nothing and exits 1 with `ticked: false`. A refusal before the check (no claim, ticked, two checks, a changed frozen check) has `data: null` |
 | `jsdd.mode/1` | `mode`, `source`, `warning`, `profile`, `tickets` (`github` when `specs/jsdd.yml` turns issue linking on, else null), `config` (`exists`, `valid`, `errors[]`), `allowed_modes[]`; with `--explain`: `gates[]` (`gate`, `policy`, `source`, `decides`), `budgets[]` |
 | `jsdd.charter/1` | `charter` (has an autonomous section), `autonomous_allowed`, `preset`, `product`, `types[]`, `phases[]` (null: every phase), `exclude_groups[]`, `budgets`, `gates` |
 | `jsdd.version/1` | `version`: the kit release this `bin/jsdd` belongs to, stamped into it at release, so it needs no plugin manifest or project |
@@ -85,6 +95,8 @@ On failure, `ok` is false, `exit` is the exit code, `errors` is `[{ "code": "<ex
 | `jsdd.run-status/1` | `spec`, `owner`, `mine`, `branch`, `status`, `started`, `parked`, `hours_left`, `wall_time_hours`, `attempts_per_task`, `budget_spent`; for `--loop`: `taken[]`, `specs_per_run`, `hours_left`, `takes_more`, `stops_because`, `next` |
 | `jsdd.run-result/1` | the latest run (see below), plus `spec` and `pr` (looked up with `gh` when it works) |
 | `jsdd.auto-run/1` | `spec`, `outcome`, `exit`, `branch`, `pushed`, `pr`, `result` (the run), `logs` (`session`, `events`); for `--loop`: `loop` (the loop's result) and `claude` |
+
+**A claim** takes one shape everywhere: `spec`, `task` (null for a spec claim), `owner` (the session ID), `user` and `host` (remote mode, else null), `since` (UTC, as `2026-12-04T11:25:00Z`), `stale` (older than `SDD_STALE_HOURS`), `done` (a finished task claim), and `branch` (the branch a done task claim was done on, else null).
 
 **Skip reasons** (`jsdd.queue/1` and `jsdd.dry-run/1`):
 

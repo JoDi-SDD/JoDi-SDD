@@ -300,3 +300,10 @@ expect "009  approved    Approved" jsdd next
 expect "/jsdd:plan 009" jsdd next
 expect "014  in-progress Finished" jsdd next
 expect "011  blocked: verification declined; resume with /jsdd:plan 011" jsdd next
+
+step "every schema and new field a client reads here is documented"
+for word in jsdd.coverage/1 jsdd.claims/1 jsdd.claim/1 jsdd.release/1 jsdd.done/1 claim_detail task_claims \
+  '`action`' '`coverage`' already_yours held_by_other tasks_held_by_others no_task_free waits_on no_claim \
+  already_ticked truncated with_spec fetched_at offline; do
+  grep -qF -- "$word" "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not mention $word"
+done

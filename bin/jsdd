@@ -1196,7 +1196,7 @@ cmd_claim() {
 
 cmd_release() {
   [ $# -ge 1 ] || { usage >&2; exit 2; }
-  local id name a t="" force=0
+  local id name a t="" force=0 claim=null
   id=$(norm_id "$1"); shift
   for a in "$@"; do
     case $a in
@@ -1206,13 +1206,24 @@ cmd_release() {
     esac
   done
   name=$id; [ -n "$t" ] && name="$id-$t"
-  [ -d "$CLAIMS/$name" ] || { echo "no claim on $id $t"; return; }
+  [ -d "$CLAIMS/$name" ] || { say "no claim on $id $t"; release_report no_claim "$id" "$t"; return; }
   if [ $force = 0 ] && ! mine "$name"; then
+    release_report held_by_other "$id" "$t" "$(claim_obj "$name")"
     echo "$id $t is claimed $(claim_desc "$name"); use --force if that session is gone" >&2; exit 1
   fi
+  [ -z "$JSON" ] || claim=$(claim_obj "$name")
   claim_drop "$name" || exit 1
   event release "spec=$id" ${t:+"task=$t"}
-  echo "released $id $t"
+  say "released $id $t"
+  release_report released "$id" "$t" "$claim"
+}
+
+# release_report <outcome> <ID> <Tn> [<claim JSON>]: in JSON mode, the data of
+# jsdd.release/1: released, no_claim, or held_by_other, with the claim.
+release_report() {
+  [ -n "$JSON" ] || return 0
+  jq -n -c --arg outcome "$1" --arg spec "$2" --arg task "$3" --arg mode "$(claims_mode)" --argjson claim "${4:-null}" '
+    { outcome: $outcome, spec: $spec, task: (if $task == "" then null else $task end), mode: $mode, claim: $claim }'
 }
 
 # task_line <tasks.md> <Tn>: "<line number><TAB><line>" of the task, outside
@@ -4044,7 +4055,7 @@ cmd_starter() {
 # nothing when it has none, into SCHEMA. The commands skills, hooks, and GitHub
 # read as text (pr, gate, budget, run next, stop-check, charter get) never
 # print JSON. Those whose text skills or hooks read but that also have JSON
-# (coverage, claims, claim) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
+# (coverage, claims, claim, release) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
 # $JSDD_OUTPUT=json (DEC-20).
 json_schema() {
   SCHEMA=""; SCHEMA_FLAG_ONLY=""
@@ -4052,6 +4063,7 @@ json_schema() {
     coverage) SCHEMA="jsdd.coverage/1"; SCHEMA_FLAG_ONLY=1 ;;
     claims) [ -n "$2" ] || { SCHEMA="jsdd.claims/1"; SCHEMA_FLAG_ONLY=1; } ;;
     claim) SCHEMA="jsdd.claim/1"; SCHEMA_FLAG_ONLY=1 ;;
+    release) SCHEMA="jsdd.release/1"; SCHEMA_FLAG_ONLY=1 ;;
     next|status|mode|profile|paths|version) SCHEMA="jsdd.$1/1" ;;
     charter) [ -n "$2" ] || SCHEMA="jsdd.charter/1" ;;
     auto) case $2 in queue|dry-run|doctor) SCHEMA="jsdd.$2/1" ;; run) SCHEMA="jsdd.auto-run/1" ;; esac ;;

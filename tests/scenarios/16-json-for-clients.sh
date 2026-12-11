@@ -182,3 +182,19 @@ claim_steps local_jsdd local
 
 step "claim as JSON in remote mode: the same outcomes"
 claim_steps remote remote
+
+step "release as JSON: released, held by another, and no claim, with the text command's exit codes"
+jsdd claim 005 >/dev/null
+run jsdd release 005 --json
+[ "$code" = 0 ] || fail "releasing an own claim exited $code"
+ok "$out" '.schema == "jsdd.release/1" and .data.outcome == "released" and .data.spec == "005" and .data.task == null and .data.mode == "local" and .data.claim.owner == "session-a"' "releasing an own claim is wrong"
+[ ! -d "$COMMON/sdd-claims/005" ] || fail "release --json kept the claim"
+run jsdd release 004 --json
+[ "$code" = 1 ] || fail "releasing another's claim exited $code, not 1"
+ok "$out" '.ok == false and .data.outcome == "held_by_other" and .data.claim.owner == "session-b" and (.errors[0].message | test("--force"))' "another's claim is not refused with its holder"
+[ -d "$COMMON/sdd-claims/004" ] || fail "a refused release dropped the claim"
+run jsdd release 005 T2 --json
+[ "$code" = 0 ] || fail "releasing no claim exited $code"
+ok "$out" '.data.outcome == "no_claim" and .data.task == "T2" and .data.claim == null' "no claim is not reported"
+jsdd claim 005 T1 >/dev/null
+[ "$(JSDD_OUTPUT=json jsdd release 005 T1)" = "released 005 T1" ] || fail "JSDD_OUTPUT=json changed release's text"

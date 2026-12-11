@@ -17,7 +17,7 @@
   - check: `bash tests/scenarios/run.sh 16 04 07 10`
   - Text paths keep their stdout lines. JSON mode prints only the data object.
 
-- [ ] **T4** Report release outcomes as JSON → AC-5, AC-12
+- [x] **T4** Report release outcomes as JSON → AC-5, AC-12
   - files: `bin/jsdd` (`cmd_release`; `json_schema` for `release`, flag-only), `tests/scenarios/16-json-for-clients.sh` (step "release as JSON")
   - check: `bash tests/scenarios/run.sh 16 04 07`
 

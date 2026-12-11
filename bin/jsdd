@@ -1124,11 +1124,12 @@ board() {
 # next_rows: what "next" shows, one tab-separated line each: kind, id, type,
 # status, title, then for "ready" the command to run, for "parked" the gate and
 # reason, for "waiting" the specs it waits on (comma-separated), for "blocked"
-# why, then the spec's tickets (comma-separated, or "-"). Kinds come in that order; within "ready", in the order to work on them.
+# why, then the spec's tickets (comma-separated, or "-"), then the skill the
+# line names, for a client that runs skills its own way ("-" when it names none). Kinds come in that order; within "ready", in the order to work on them.
 next_rows() {
   records | sort | awk -F '\t' '
     { id[NR] = $1; st[$1] = $3; deps[$1] = $5; title[$1] = $9; open[$1] = $8; type[$1] = $2; sclaim[$1] = $11; tnote[$1] = $12; parked[$1] = $13; tickets[$1] = ($14 == "" ? "-" : $14) }
-    function row(kind, k, more) { t = title[k]; gsub(/\t/, " ", t); printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", kind, k, type[k], st[k], t, more, tickets[k] }
+    function row(kind, k, more, sk) { t = title[k]; gsub(/\t/, " ", t); printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", kind, k, type[k], st[k], t, more, tickets[k], (sk == "" ? "-" : sk) }
     END {
       rank["in-progress"] = 1; rank["planned"] = 2; rank["approved"] = 3; rank["draft"] = 4
       for (r = 1; r <= 4; r++) for (i = 1; i <= NR; i++) {
@@ -1137,26 +1138,27 @@ next_rows() {
         if (deps[k] != "-") { m = split(deps[k], d, ","); for (j = 1; j <= m; j++) if (st[d[j]] != "done") waiting = waiting "," d[j] }
         if (waiting != "") { blockedby[k] = substr(waiting, 2); continue }
         if (parked[k] != "-") continue
+        sk = ""
         if (sclaim[k] != "-") {
           hint = "claimed " sclaim[k]
           if (type[k] == "spike") hint = hint "; add notes to its Inbox"
         }
-        else if (type[k] == "spike") hint = "/jsdd:spike " k
-        else if (type[k] == "baseline") hint = (st[k] == "draft" ? "/jsdd:baseline " : "/jsdd:verify ") k
-        else if (tnote[k] == "all tasks done") hint = "/jsdd:verify " k
+        else if (type[k] == "spike") { hint = "/jsdd:spike " k; sk = "spike" }
+        else if (type[k] == "baseline") { sk = (st[k] == "draft" ? "baseline" : "verify"); hint = "/jsdd:" sk " " k }
+        else if (tnote[k] == "all tasks done") { hint = "/jsdd:verify " k; sk = "verify" }
         else if (tnote[k] ~ /^no task free/) hint = tnote[k]
-        else if (st[k] == "in-progress" || st[k] == "planned") hint = "/jsdd:implement " k (tnote[k] != "-" ? "   (" tnote[k] ")" : "")
-        else if (tnote[k] == "verify spec change") hint = "/jsdd:specify " k ", then /jsdd:plan " k "   (spec change from verify)"
-        else if (open[k] > 0) hint = "/jsdd:specify " k "   (" open[k] " open questions)"
-        else if (st[k] == "approved") hint = "/jsdd:plan " k
-        else hint = "review spec, then /jsdd:plan " k
-        row("ready", k, hint)
+        else if (st[k] == "in-progress" || st[k] == "planned") { hint = "/jsdd:implement " k (tnote[k] != "-" ? "   (" tnote[k] ")" : ""); sk = "implement" }
+        else if (tnote[k] == "verify spec change") { hint = "/jsdd:specify " k ", then /jsdd:plan " k "   (spec change from verify)"; sk = "specify" }
+        else if (open[k] > 0) { hint = "/jsdd:specify " k "   (" open[k] " open questions)"; sk = "specify" }
+        else if (st[k] == "approved") { hint = "/jsdd:plan " k; sk = "plan" }
+        else { hint = "review spec, then /jsdd:plan " k; sk = "plan" }
+        row("ready", k, hint, sk)
       }
       for (i = 1; i <= NR; i++) if (parked[id[i]] != "-" && st[id[i]] != "done" && st[id[i]] != "dropped") row("parked", id[i], parked[id[i]])
       for (i = 1; i <= NR; i++) {
         k = id[i]
         if (k in blockedby) row("waiting", k, blockedby[k])
-        else if (st[k] == "blocked" && tnote[k] == "verify declined") row("blocked", k, "verification declined; resume with /jsdd:plan " k)
+        else if (st[k] == "blocked" && tnote[k] == "verify declined") row("blocked", k, "verification declined; resume with /jsdd:plan " k, "plan")
         else if (st[k] == "blocked") row("blocked", k, "see spec")
       }
     }'
@@ -1178,7 +1180,8 @@ next_json() {
   next_rows | jq -R -s -c '
     split("\n") | map(select(length > 0) | split("\t")) as $r
     | def base: { id: .[1], type: .[2], status: .[3], title: .[4],
-                  tickets: (if (.[6] // "-") == "-" then [] else (.[6] | split(",")) end) };
+                  tickets: (if (.[6] // "-") == "-" then [] else (.[6] | split(",")) end),
+                  action: (if (.[7] // "-") == "-" then null else { skill: .[7], spec: .[1] } end) };
       { ready:   [$r[] | select(.[0] == "ready")   | base + { next: .[5] }],
         parked:  [$r[] | select(.[0] == "parked")  | base + { gate: (.[5] | split(": ")[0]), reason: (.[5] | split(": ")[1:] | join(": ")) }],
         waiting: [$r[] | select(.[0] == "waiting") | base + { waiting_on: (.[5] | split(",")) }],

@@ -273,3 +273,30 @@ ok "$out" '.data.specs[] | select(.id == "001") | .claim_detail == null and .tas
 mv docs/requirements.md "$TMP/requirements.md"
 ok "$(jsdd status --json)" '.ok and .data.coverage == null' "status without a requirements file has a coverage summary"
 mv "$TMP/requirements.md" docs/requirements.md
+
+step "next as JSON: an action with the skill and spec wherever next names a skill"
+s=$(jsdd new feature "Approved"); frontmatter "$s" status approved                          # 009
+s=$(jsdd new feature "Unclear"); printf '\n[NEEDS CLARIFICATION: which format?]\n' >>"$s"   # 010
+s=$(jsdd new feature "Declined"); frontmatter "$s" status blocked                           # 011
+printf '# Verify report\n\n**Decision:** declined\n' >"$(dirname "$s")/verify-report.md"
+jsdd new feature "Parked" >/dev/null                                                         # 012
+SDD_MODE=autopilot jsdd park 012 spec.clarify "which fields" >/dev/null
+s=$(jsdd new feature "Waits"); frontmatter "$s" depends_on '["010"]'                        # 013
+s=$(jsdd new feature "Finished"); frontmatter "$s" status in-progress                       # 014
+printf '# 014 · Tasks\n\n## Tasks\n\n- [x] **T1** Done · check: `true` → AC-1\n' >"$(dirname "$s")/tasks.md"
+out=$(jsdd next --json)
+ok "$out" '.schema == "jsdd.next/1"' "next --json is not jsdd.next/1"
+ok "$out" '.data | all((.ready, .parked, .waiting, .blocked)[]; (.id | type == "string") and (.type | type == "string") and (.status | type == "string") and (.title | type == "string") and (.tickets | type == "array") and has("action"))' "a field of next changed"
+ok "$out" '.data.ready | all(.[]; .next | type == "string")' "a ready entry lost its next"
+# action <id>: the action next --json gives a spec, as compact JSON.
+action() { printf '%s' "$out" | jq -c --arg id "$1" '[(.data.ready, .data.parked, .data.waiting, .data.blocked)[] | select(.id == $id)][0].action'; }
+for want in '001 {"skill":"implement","spec":"001"}' '005 {"skill":"implement","spec":"005"}' '009 {"skill":"plan","spec":"009"}' \
+  '010 {"skill":"specify","spec":"010"}' '011 {"skill":"plan","spec":"011"}' '014 {"skill":"verify","spec":"014"}' \
+  '007 {"skill":"baseline","spec":"007"}' '004 null' '003 null' '012 null' '013 null'; do
+  [ "$(action "${want%% *}")" = "${want#* }" ] || fail "next --json gives ${want%% *} the action $(action "${want%% *}"), not ${want#* }"
+done
+[ "$(jsdd status --json | jq -c .data.next)" = "$(printf '%s' "$out" | jq -c .data)" ] || fail "status's next differs from next --json"
+expect "009  approved    Approved" jsdd next
+expect "/jsdd:plan 009" jsdd next
+expect "014  in-progress Finished" jsdd next
+expect "011  blocked: verification declined; resume with /jsdd:plan 011" jsdd next

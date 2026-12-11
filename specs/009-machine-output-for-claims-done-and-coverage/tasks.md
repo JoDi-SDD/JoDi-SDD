@@ -35,7 +35,7 @@
   - check: `bash tests/scenarios/run.sh 16 09`
   - Check every field of the current `jsdd.status/1` row of `docs/machine-output.md`, with its type, so nothing existing changes.
 
-- [ ] **T8** Add a client-neutral action to next JSON → AC-11
+- [x] **T8** Add a client-neutral action to next JSON → AC-11
   - files: `bin/jsdd` (`next_rows` eighth column, `next_json` `action`), `tests/scenarios/16-json-for-clients.sh` (step "next as JSON")
   - check: `bash tests/scenarios/run.sh 16 02 09`
   - Check every field of the current `jsdd.next/1` row, with its type. Check that `jsdd next` text is unchanged.

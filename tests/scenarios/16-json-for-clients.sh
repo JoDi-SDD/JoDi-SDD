@@ -94,3 +94,48 @@ out=$(jsdd coverage --json) && fail "coverage --json succeeded with no requireme
 ok "$out" '.ok == false and .exit == 1 and .data == null and (.errors[0].message | test("no requirements file"))' "no requirements file is not reported"
 rc 1 jsdd coverage --json
 mv "$TMP/requirements.md" docs/requirements.md
+
+# A spec with tasks for the claim steps, and a remote for remote mode.
+tags=$(jsdd new feature "Tags")
+frontmatter "$tags" status in-progress
+printf '# 003 · Tasks: Tags\n\n## Tasks\n\n- [ ] **T1** Store tags · check: `test -f tags1.txt` → AC-1\n- [ ] **T2** Show tags · check: `test -f tags2.txt` → AC-1\n- [ ] **T3** List tags · check: `test -f tags3.txt` → AC-1\n' >"$(dirname "$tags")/tasks.md"
+jsdd new feature "Export" >/dev/null
+git add -A && git commit -qm "[meta] More specs"
+git clone -q --bare . "$TMP/origin.git"
+git remote add origin "$TMP/origin.git"
+git fetch -q origin
+remote() { SDD_CLAIMS=remote "$KIT/bin/jsdd" "$@"; }
+COMMON=$(git rev-parse --git-common-dir)
+
+step "claims as JSON: owner, since, stale, done, and branch; --mine and --prune stay text"
+jsdd claim 003 T1 >/dev/null
+touch tags1.txt
+jsdd done 003 T1 >/dev/null
+jsdd claim 003 T2 >/dev/null
+as session-b jsdd claim 004 >/dev/null
+edit "$COMMON/sdd-claims/004/owner" 's/^since=.*/since=1000/'
+out=$(jsdd claims --json)
+ok "$out" '.schema == "jsdd.claims/1" and .ok and .data.mode == "local" and .data.remote == null' "claims --json is not a local jsdd.claims/1 document"
+ok "$out" '.data.claims | map("\(.spec) \(.task)") == ["003 T1", "003 T2", "004 null"]' "claims --json does not list the three claims"
+ok "$out" '.data.claims[0] | .owner == "session-a" and .done and .branch == "main" and (.since | test("^[0-9-]+T[0-9:]+Z$")) and (.stale | not)' "the done task claim is wrong"
+ok "$out" '.data.claims[1] | (.done | not) and .branch == null and .user == null' "the open task claim is wrong"
+ok "$out" '.data.claims[2] | .owner == "session-b" and .stale and .since == "1970-01-01T00:16:40Z"' "the stale spec claim is wrong"
+rc 2 jsdd claims --mine --json
+rc 2 jsdd claims --prune --json
+has "$(JSDD_OUTPUT=json jsdd claims)" '"schema"' && fail "JSDD_OUTPUT=json changed the claims listing"
+expect "004      claimed  by session-" env JSDD_OUTPUT=json "$KIT/bin/jsdd" claims
+
+step "claims as JSON in remote mode: the remote, and the cache when it is unreachable"
+out=$(remote claims --json)
+ok "$out" '.data.mode == "remote" and .data.remote.name == "origin" and (.data.remote.fetched_at | type == "string") and (.data.remote.offline | not) and .data.claims == []' "remote claims --json is wrong"
+remote claim 004 >/dev/null
+out=$(remote claims --json)
+ok "$out" '.data.claims | length == 1 and .[0].spec == "004" and .[0].user == "scenario" and (.[0].host | type == "string")' "a remote claim carries no user or host"
+git remote set-url origin "$TMP/gone.git"
+out=$(SDD_CLAIMS_REUSE=0 remote claims --json)
+ok "$out" '.ok and .data.remote.offline and (.data.claims | length == 1)' "an unreachable remote is not reported as offline"
+rm -f "$COMMON/sdd-claims-remote.fetched"
+out=$(SDD_CLAIMS_REUSE=0 remote claims --json)
+ok "$out" '.data.remote.fetched_at == null and (.data.remote.offline | not)' "never fetched is not reported"
+git remote set-url origin "$TMP/origin.git"
+remote release 004 >/dev/null

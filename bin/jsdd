@@ -1411,6 +1411,48 @@ prune_claims() {
   return 0
 }
 
+# claim_obj <claim>: a claim as JSON, the shape every claim takes in JSON
+# output: spec, task (null for a spec claim), owner, user and host (remote
+# mode), since (UTC), stale, done, and the branch a done task claim was done on.
+claim_obj() {
+  local name=$1 task="" done=false st=false
+  case $name in *-T*) task=${name#*-} ;; esac
+  [ ! -f "$CLAIMS/$name/done" ] || done=true
+  if stale "$name"; then st=true; fi
+  jq -n -c --arg spec "${name%%-*}" --arg task "$task" --arg owner "$(claim_get "$name" owner)" \
+    --arg user "$(claim_get "$name" user)" --arg host "$(claim_get "$name" host)" \
+    --arg since "$(claim_get "$name" since)" --arg branch "$(claim_get "$name" branch)" \
+    --argjson stale "$st" --argjson done "$done" '
+    def n: if . == "" then null else . end;
+    { spec: $spec, task: ($task | n), owner: ($owner | n), user: ($user | n), host: ($host | n),
+      since: (if $since == "" then null else ($since | tonumber | todate) end),
+      stale: $stale, done: $done, branch: ($branch | n) }'
+}
+
+# claims_json [<ID>]: every spec and task claim, done ones included, as a JSON
+# array (the claims "jsdd claims" lists); with an ID, only that spec's.
+claims_json() {
+  local c
+  for c in "$CLAIMS"/${1:-[0-9]}*/; do
+    [ -d "$c" ] || continue
+    claim_obj "$(basename "$c")"
+  done | jq -s -c .
+}
+
+# claims_remote_json: where remote claims come from, as JSON (null in local
+# mode): the remote's name, when it was last fetched, and whether the last
+# fetch failed, so the list comes from the cache.
+claims_remote_json() {
+  remote_mode || { echo null; return 0; }
+  local at="" state=""
+  [ ! -f "$CLAIMS_STAMP" ] || read -r at _ state < "$CLAIMS_STAMP"
+  jq -n -c --arg name "$CLAIMS_REMOTE" --arg at "$at" --arg state "$state" '
+    { name: $name, fetched_at: (if $at == "" then null else ($at | tonumber | todate) end),
+      offline: ($state == "offline") }'
+}
+
+claims_mode() { if remote_mode; then echo remote; else echo local; fi; }
+
 cmd_claims() {
   local out c held=""
   case ${1:-} in
@@ -1426,6 +1468,12 @@ cmd_claims() {
     "") ;;
     *) echo "usage: jsdd claims [--prune | --mine]" >&2; exit 2 ;;
   esac
+  if [ -n "$JSON" ]; then
+    local_leftovers >&2
+    jq -n -c --arg mode "$(claims_mode)" --argjson remote "$(claims_remote_json)" --argjson claims "$(claims_json)" \
+      '{ mode: $mode, remote: $remote, claims: $claims }'
+    return
+  fi
   claims_banner
   local_leftovers
   out=$(list_claims all)
@@ -3947,12 +3995,13 @@ cmd_starter() {
 # nothing when it has none, into SCHEMA. The commands skills, hooks, and GitHub
 # read as text (pr, gate, budget, run next, stop-check, charter get) never
 # print JSON. Those whose text skills or hooks read but that also have JSON
-# (coverage) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
+# (coverage, claims) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
 # $JSDD_OUTPUT=json (DEC-20).
 json_schema() {
   SCHEMA=""; SCHEMA_FLAG_ONLY=""
   case $1 in
     coverage) SCHEMA="jsdd.coverage/1"; SCHEMA_FLAG_ONLY=1 ;;
+    claims) [ -n "$2" ] || { SCHEMA="jsdd.claims/1"; SCHEMA_FLAG_ONLY=1; } ;;
     next|status|mode|profile|paths|version) SCHEMA="jsdd.$1/1" ;;
     charter) [ -n "$2" ] || SCHEMA="jsdd.charter/1" ;;
     auto) case $2 in queue|dry-run|doctor) SCHEMA="jsdd.$2/1" ;; run) SCHEMA="jsdd.auto-run/1" ;; esac ;;

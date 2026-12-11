@@ -7,7 +7,7 @@
   - check: `bash tests/scenarios/run.sh 16 02`
   - Before changing `bin/jsdd`, record the exact text of `coverage` with `--phase 1`, `--priority M`, `--missing`, and a group into the scenario as expected output. Then write the JSON step, and watch it fail.
 
-- [ ] **T2** List claims as JSON, with the shared claim object → AC-6, AC-12
+- [x] **T2** List claims as JSON, with the shared claim object → AC-6, AC-12
   - files: `bin/jsdd` (new `claim_obj`, `claims_json`; `cmd_claims`; `json_schema` for `claims` with no argument, flag-only), `tests/scenarios/16-json-for-clients.sh` (step "claims as JSON")
   - check: `bash tests/scenarios/run.sh 16 07`
   - `claims --mine --json` and `claims --prune --json` keep exiting 2. Stale: set a claim's `since` back in its owner file. Offline: one successful fetch, then `SDD_CLAIMS_REUSE=0` and a remote URL that points nowhere. Never fetched: `fetched_at` null, `offline` false.

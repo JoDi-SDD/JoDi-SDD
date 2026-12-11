@@ -198,3 +198,42 @@ run jsdd release 005 T2 --json
 ok "$out" '.data.outcome == "no_claim" and .data.task == "T2" and .data.claim == null' "no claim is not reported"
 jsdd claim 005 T1 >/dev/null
 [ "$(JSDD_OUTPUT=json jsdd release 005 T1)" = "released 005 T1" ] || fail "JSDD_OUTPUT=json changed release's text"
+
+# Checks whose output is long, wide, or full of characters JSON must escape.
+chk=$(jsdd new feature "Checks")
+frontmatter "$chk" status in-progress
+printf '# 006 · Tasks: Checks\n\n## Tasks\n\n- [ ] **T1** [P] Long · check: `bash t1.sh` → AC-1\n- [ ] **T2** [P] Wide · check: `bash t2.sh` → AC-1\n- [ ] **T3** [P] Escapes · check: `bash t3.sh` → AC-1\n- [ ] **T4** [P] Passes · check: `bash t4.sh` → AC-1\n' >"$(dirname "$chk")/tasks.md"
+printf '%s\n' "awk 'BEGIN { for (i = 1; i <= 300; i++) print \"line \" i }'" 'exit 3' >t1.sh
+printf '%s\n' "awk 'BEGIN { s = \"\"; for (i = 0; i < 102400; i++) s = s \"x\"; print s }'" 'exit 1' >t2.sh
+printf '%s\n' "printf 'say \"hi\" \\\\ back \\033[31mred\\033[0m\\ttab\\n'" 'exit 1' >t3.sh
+printf '%s\n' 'echo fine' >t4.sh
+git add -A && git commit -qm "[meta] Checks spec"
+for t in T1 T2 T3 T4; do jsdd claim 006 $t >/dev/null; done
+
+step "done as JSON: a failing check's capped tail, its exit code, and the size of all its output"
+run jsdd done 006 T1 --json
+[ "$code" = 1 ] || fail "a failing check exited $code, not 1"
+[ "$(printf '%s\n' "$out" | jq -s 'length')" = 1 ] || fail "done --json printed more than one document"
+ok "$out" '.schema == "jsdd.done/1" and .ok == false and .data.spec == "006" and .data.item == "T1" and (.data.ticked | not) and (.data.already_ticked | not)' "a failing check's report is wrong"
+ok "$out" '.data.check == { kind: "command", command: "bash t1.sh", note: null } and .data.exit_code == 3' "the failing check or its exit code is wrong"
+full=$( (bash t1.sh || true) | wc -c)
+ok "$out" '.data.output | .lines == 300 and .bytes == '"$((full))"' and .truncated and (.tail | split("\n") | map(select(length > 0))) == [range(101; 301) | "line \(.)"]' "the output tail is not the last 200 lines"
+grep -q '^- \[ \] \*\*T1\*\*' "$(dirname "$chk")/tasks.md" || fail "a failing check ticked T1"
+run jsdd done 006 T2 --json
+ok "$out" '.data.output | .bytes == 102401 and .lines == 1 and .truncated and (.tail | utf8bytelength) <= 65536 and (.tail | utf8bytelength) > 60000' "one wide line is not cut to 64 KB"
+run jsdd done 006 T3 --json
+ok "$out" '.data.output | .tail | contains("say \"hi\" \\ back") and contains("\u001b[31mred") and contains("\ttab")' "quotes, backslashes, and escapes did not survive"
+out=$(JSDD_OUTPUT=json "$KIT/bin/jsdd" done 006 T3 2>&1) || true
+has "$out" "check: bash t3.sh" && ! has "$out" '"schema"' || fail "JSDD_OUTPUT=json changed done's text: $out"
+
+step "done as JSON: a passing check ticks, and a baseline's criterion reports the same"
+run jsdd done 006 T4 --json
+[ "$code" = 0 ] || fail "a passing check exited $code"
+ok "$out" '.ok and .data.ticked and .data.exit_code == 0 and .data.output == { tail: "fine\n", bytes: 5, lines: 1, truncated: false }' "a passing check's report is wrong"
+grep -q '^- \[x\] \*\*T4\*\*' "$(dirname "$chk")/tasks.md" || fail "a passing check did not tick T4"
+base=$(jsdd new baseline "Old notes")
+edit "$base" 's|^- \[ \] \*\*AC-1\*\* .*|- [ ] **AC-1** Lists notes · check: `echo listed` → R1|'
+jsdd claim 007 >/dev/null
+run jsdd done 007 AC-1 --json
+ok "$out" '.ok and .data.item == "AC-1" and .data.ticked and .data.check.command == "echo listed" and .data.output.tail == "listed\n"' "a baseline criterion's report is wrong"
+jsdd release 007 >/dev/null

@@ -1029,20 +1029,22 @@ strs_json() { jq -n -c '$ARGS.positional' --args "$@"; }
 
 # json_wrap <schema> <command...>: run the command, which prints its data as
 # JSON, and print the envelope. Returns the command's exit code.
+# The data goes to jq in a file, never on its command line: a check's output
+# tail in "done" can be larger than Windows allows a command line to be.
 json_wrap() {
-  local schema=$1 out err rc=0 data
+  local schema=$1 out err dataf rc=0
   shift
-  err=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX")
-  out=$("$@" 2>"$err") || rc=$?
-  data=$(printf '%s' "$out" | jq -c -s 'if length == 1 then .[0] else null end' 2>/dev/null) || data=null
-  [ -n "$data" ] || data=null
-  jq -n --arg schema "$schema" --arg v "$(jsdd_version)" --argjson data "$data" --argjson rc "$rc" \
+  err=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX"); out=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX"); dataf=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX")
+  ("$@") >"$out" 2>"$err" || rc=$?
+  jq -c -s 'if length == 1 then .[0] else null end' "$out" >"$dataf" 2>/dev/null || echo null >"$dataf"
+  [ -s "$dataf" ] || echo null >"$dataf"
+  jq -n --arg schema "$schema" --arg v "$(jsdd_version)" --slurpfile data "$dataf" --argjson rc "$rc" \
     --arg code "$(exit_name "$rc")" --arg err "$(tr -d '\r' <"$err")" '
     ($err | split("\n") | map(select(length > 0))) as $lines
-    | { schema: $schema, jsdd: $v, ok: ($rc == 0), exit: $rc, data: $data,
+    | { schema: $schema, jsdd: $v, ok: ($rc == 0), exit: $rc, data: $data[0],
         warnings: (if $rc == 0 then $lines else [] end),
         errors: (if $rc == 0 then [] else [{ code: $code, message: (if ($lines | length) > 0 then $lines | join("\n") else "exit \($rc): \($code)" end) }] end) }'
-  rm -f "$err"
+  rm -f "$err" "$out" "$dataf"
   return "$rc"
 }
 
@@ -1310,9 +1312,41 @@ task_check() {
 # done: the only way a task gets ticked. Runs the task's check from the
 # repository root and ticks the task only when the check exits 0. A baseline
 # spec has no tasks: its acceptance criteria in spec.md are ticked the same way.
+# done_check_kind <task_check result>: "manual" for a check: manual:, "none"
+# for a task with no check at all.
+done_check_kind() { case $1 in manual*) echo manual ;; *) echo none ;; esac; }
+
+# done_report <ID> <Tn|AC-n> <ticked> <kind> <command> <note> <exit code> <output file> [already]:
+# in JSON mode, the data of jsdd.done/1. The output is the check's last 200
+# lines, cut to their last 64 KB, with the size of all of it; jq reads the tail
+# from a file, so its size never hits a command-line limit.
+done_report() {
+  [ -n "$JSON" ] || return 0
+  local of=${8:-} tf bytes=0 lines=0 tbytes=0 last
+  tf=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX")
+  if [ -n "$of" ]; then
+    tail -n 200 "$of" | tail -c 65536 >"$tf"
+    bytes=$(($(wc -c <"$of"))); lines=$(($(wc -l <"$of"))); tbytes=$(($(wc -c <"$tf")))
+    if [ "$bytes" -gt 0 ]; then
+      last=$(tail -c 1 "$of" | od -An -c | tr -d ' ')
+      [ "$last" = '\n' ] || lines=$((lines + 1))
+    fi
+  fi
+  jq -n -c --arg spec "$1" --arg item "$2" --argjson ticked "$3" --arg kind "$4" --arg cmd "$5" --arg note "$6" \
+    --arg rc "$7" --arg has "$of" --rawfile tail "$tf" --argjson bytes "$bytes" --argjson lines "$lines" \
+    --argjson tbytes "$tbytes" --arg already "${9:-}" '
+    def n: if . == "" then null else . end;
+    { spec: $spec, item: $item, ticked: $ticked, already_ticked: ($already != ""),
+      check: (if $kind == "" then null else { kind: $kind, command: ($cmd | n), note: ($note | n) } end),
+      exit_code: (if $rc == "" then null else ($rc | tonumber) end),
+      output: (if $has == "" then null
+               else { tail: $tail, bytes: $bytes, lines: $lines, truncated: ($tbytes < $bytes) } end) }'
+  rm -f "$tf"
+}
+
 cmd_done() {
   [ $# -ge 2 ] || { usage >&2; exit 2; }
-  local id dir f t ac="" row tab n line cmd kind body last sub note="" rc tmp crlf frozen
+  local id dir f t ac="" row tab n line cmd kind body last sub note="" rc tmp crlf frozen outf="" item
   id=$(norm_id "$1")
   case $2 in [Aa][Cc]*) ac=1; t=$(norm_ac "$2") ;; *) t=$(norm_task "$2") ;; esac
   shift 2
@@ -1341,8 +1375,11 @@ cmd_done() {
   case $line in *"- [x]"*|*"- [X]"*)
     # A tick whose claim could not be marked done (remote unreachable): mark it now.
     if [ -z "$ac" ] && [ ! -f "$CLAIMS/$id-$t/done" ]; then
+      done_report "$id" "$t" true "" "" "" "" "" already
       claim_mark_done "$id-$t" || exit 1
-      echo "$id $t is already ticked; marked its claim done"; return
+      say "$id $t is already ticked; marked its claim done"
+      [ -z "$JSON" ] || echo "$id $t is already ticked; marked its claim done" >&2
+      return
     fi
     echo "$id $t is already ticked" >&2; exit 1 ;;
   esac
@@ -1365,9 +1402,18 @@ cmd_done() {
 
   if [ -n "$cmd" ]; then
     [ -z "$note" ] || { echo "$id $t has a check command; --manual is only for manual checks" >&2; exit 1; }
-    echo "check: $cmd"
-    rc=0; (cd "$ROOT" && bash -c "$cmd") || rc=$?
+    say "check: $cmd"
+    rc=0
+    if [ -n "$JSON" ]; then
+      # A client gets the check's output as a capped tail, never as a stream.
+      outf=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX")
+      (cd "$ROOT" && bash -c "$cmd") >"$outf" 2>&1 </dev/null || rc=$?
+    else
+      (cd "$ROOT" && bash -c "$cmd") || rc=$?
+    fi
     if [ $rc -ne 0 ]; then
+      done_report "$id" "$t" false command "$cmd" "" "$rc" "$outf"
+      rm -f "$outf"
       echo "check failed (exit $rc); $id $t not ticked" >&2; exit 1
     fi
   elif [ -z "$note" ]; then
@@ -1397,10 +1443,16 @@ cmd_done() {
       printf "%s- checked: %s (%s)%s\n", ENVIRON["SUB"], ENVIRON["NOTE"], ENVIRON["DATE"], (crlf ? "\r" : "")
     }' "$f" > "$tmp" && mv "$tmp" "$f"
   event "$([ -n "$ac" ] && echo ac.done || echo task.done)" "spec=$id" "$([ -n "$ac" ] && echo "ac=$t" || echo "task=$t")" "check=$([ -n "$cmd" ] && echo passed || echo manual)"
-  if [ -n "$cmd" ]; then echo "check passed; ticked $id $t"; else echo "ticked $id $t (manual check recorded)"; fi
+  if [ -n "$cmd" ]; then say "check passed; ticked $id $t"; else say "ticked $id $t (manual check recorded)"; fi
+  if [ -n "$cmd" ]; then done_report "$id" "$t" true command "$cmd" "" 0 "$outf"
+  else done_report "$id" "$t" true "$(done_check_kind "$kind")" "" "$note"
+  fi
+  rm -f "$outf"
   [ -n "$ac" ] || claim_mark_done "$id-$t" || exit 1
   if [ -z "$ac" ] && [ "$(task_note "$id" "$f")" = "all tasks done" ]; then
-    echo "every task of $id is ticked; next: /jsdd:verify $id"
+    if [ -n "$JSON" ]; then echo "every task of $id is ticked; next: /jsdd:verify $id" >&2
+    else echo "every task of $id is ticked; next: /jsdd:verify $id"
+    fi
   fi
 }
 
@@ -4055,7 +4107,7 @@ cmd_starter() {
 # nothing when it has none, into SCHEMA. The commands skills, hooks, and GitHub
 # read as text (pr, gate, budget, run next, stop-check, charter get) never
 # print JSON. Those whose text skills or hooks read but that also have JSON
-# (coverage, claims, claim, release) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
+# (coverage, claims, claim, release, done) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
 # $JSDD_OUTPUT=json (DEC-20).
 json_schema() {
   SCHEMA=""; SCHEMA_FLAG_ONLY=""
@@ -4064,6 +4116,7 @@ json_schema() {
     claims) [ -n "$2" ] || { SCHEMA="jsdd.claims/1"; SCHEMA_FLAG_ONLY=1; } ;;
     claim) SCHEMA="jsdd.claim/1"; SCHEMA_FLAG_ONLY=1 ;;
     release) SCHEMA="jsdd.release/1"; SCHEMA_FLAG_ONLY=1 ;;
+    done) SCHEMA="jsdd.done/1"; SCHEMA_FLAG_ONLY=1 ;;
     next|status|mode|profile|paths|version) SCHEMA="jsdd.$1/1" ;;
     charter) [ -n "$2" ] || SCHEMA="jsdd.charter/1" ;;
     auto) case $2 in queue|dry-run|doctor) SCHEMA="jsdd.$2/1" ;; run) SCHEMA="jsdd.auto-run/1" ;; esac ;;

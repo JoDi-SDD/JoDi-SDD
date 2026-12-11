@@ -21,7 +21,7 @@
   - files: `bin/jsdd` (`cmd_release`; `json_schema` for `release`, flag-only), `tests/scenarios/16-json-for-clients.sh` (step "release as JSON")
   - check: `bash tests/scenarios/run.sh 16 04 07`
 
-- [ ] **T5** Report a check's run from done as JSON, with the capped tail → AC-7, AC-12
+- [x] **T5** Report a check's run from done as JSON, with the capped tail → AC-7, AC-12
   - files: `bin/jsdd` (`json_wrap` reads data with `--slurpfile`; `cmd_done`'s check run, capture, tail, sizes, and text lines in JSON mode; `json_schema` for `done`, flag-only), `tests/scenarios/16-json-for-clients.sh` (step "done as JSON: checks": 300 lines then failing, one 100 KB line, quotes, backslashes, and ANSI escapes, a passing check, a baseline `AC-n`)
   - check: `bash tests/scenarios/run.sh 16 02 09 10`
   - Capture the check's stdout and stderr to a temporary file only in JSON mode. Read the tail with `jq --rawfile`. Print the data object before `claim_mark_done`.

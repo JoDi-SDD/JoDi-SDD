@@ -1506,6 +1506,37 @@ coverage_summary() {
     }'
 }
 
+# coverage_summary_json: coverage_rows on stdin as the per-priority counts the
+# text summary shows, in its order: [{ priority, total, with_spec, done }].
+coverage_summary_json() {
+  tsv_json id priority specs state text | jq -c '
+    . as $r | ["M", "S", "C", "W", null]
+    | map(. as $p | [$r[] | select(.priority == $p)]
+          | select(length > 0)
+          | { priority: $p, total: length, with_spec: (map(select(.state != "none")) | length),
+              done: (map(select(.state == "done")) | length) })'
+}
+
+# coverage_json <scope> <priority> <missing>: coverage_rows on stdin as the
+# data of jsdd.coverage/1. The summary counts every row in scope; the
+# requirements list gets --priority and --missing, as the text table does.
+coverage_json() {
+  local rows summary
+  rows=$(cat)
+  summary=$(printf '%s' "$rows" | coverage_summary_json)
+  printf '%s' "$rows" | tsv_json id priority specs state text | jq -c \
+    --arg scope "$1" --arg pri "$2" --arg missing "$3" --argjson summary "$summary" '
+    { scope: ($scope | split(" ") | map(select(length > 0))),
+      filters: { priority: (if $pri == "" then null else $pri end), missing: ($missing != "") },
+      requirements: [ .[]
+        | select($pri == "" or .priority == $pri)
+        | select($missing == "" or .state == "none")
+        | { id, priority, text,
+            specs: (if .specs == null then [] else (.specs | split(",") | map(split(":") | { id: .[0], status: .[1] })) end),
+            covered: (.state != "none"), done: (.state == "done") } ],
+      summary: $summary }'
+}
+
 cmd_coverage() {
   local scope="" pri="" missing="" rows
   while [ $# -gt 0 ]; do
@@ -1517,7 +1548,12 @@ cmd_coverage() {
       *) scope="$scope $1"; shift ;;
     esac
   done
-  rows=$(coverage_rows "${scope# }")
+  rows=$(coverage_rows "${scope# }") || exit $?
+  if [ -n "$JSON" ]; then
+    [ -n "$rows" ] || echo "no requirements in scope" >&2
+    printf '%s\n' "$rows" | coverage_json "${scope# }" "$pri" "$missing"
+    return
+  fi
   [ -n "$rows" ] || { echo "no requirements in scope"; return; }
   printf '%s\n' "$rows" | coverage_summary
   echo
@@ -3908,12 +3944,15 @@ cmd_starter() {
 }
 
 # json_schema <command> <sub> <arg>: the schema of a command's JSON output, or
-# nothing when it has none, into SCHEMA. Only these follow $JSDD_OUTPUT=json; the commands
-# skills, hooks, and GitHub read as text (pr, gate, budget, run next,
-# stop-check, charter get) never print JSON.
+# nothing when it has none, into SCHEMA. The commands skills, hooks, and GitHub
+# read as text (pr, gate, budget, run next, stop-check, charter get) never
+# print JSON. Those whose text skills or hooks read but that also have JSON
+# (coverage) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
+# $JSDD_OUTPUT=json (DEC-20).
 json_schema() {
-  SCHEMA=""
+  SCHEMA=""; SCHEMA_FLAG_ONLY=""
   case $1 in
+    coverage) SCHEMA="jsdd.coverage/1"; SCHEMA_FLAG_ONLY=1 ;;
     next|status|mode|profile|paths|version) SCHEMA="jsdd.$1/1" ;;
     charter) [ -n "$2" ] || SCHEMA="jsdd.charter/1" ;;
     auto) case $2 in queue|dry-run|doctor) SCHEMA="jsdd.$2/1" ;; run) SCHEMA="jsdd.auto-run/1" ;; esac ;;
@@ -3984,7 +4023,7 @@ json_schema "${1:-}" "${2:-}" "${3:-}"
 if [ -n "$JSON_FLAG" ] && [ -z "$SCHEMA" ]; then
   echo "jsdd ${1:-}${2:+ $2} has no JSON output (the commands that do: docs/machine-output.md)" >&2; exit 2
 fi
-if [ -n "$SCHEMA" ] && { [ -n "$JSON_FLAG" ] || [ "${JSDD_OUTPUT:-text}" = json ]; }; then
+if [ -n "$SCHEMA" ] && { [ -n "$JSON_FLAG" ] || { [ -z "$SCHEMA_FLAG_ONLY" ] && [ "${JSDD_OUTPUT:-text}" = json ]; }; }; then
   need_jq
   JSON=1
   json_wrap "$SCHEMA" main "$@" || exit $?

@@ -2,7 +2,7 @@
 
 ## Tasks
 
-- [ ] **T1** Print coverage as JSON, behind a flag-only schema → AC-1, AC-2, AC-12
+- [x] **T1** Print coverage as JSON, behind a flag-only schema → AC-1, AC-2, AC-12
   - files: `bin/jsdd` (`json_schema` and `SCHEMA_FLAG_ONLY`, the `--json` dispatcher block, `cmd_coverage`, new `coverage_json`), `tests/scenarios/16-json-for-clients.sh` (new: project setup with requirement rows, specs, and a bare remote; step "coverage as JSON")
   - check: `bash tests/scenarios/run.sh 16 02`
   - Before changing `bin/jsdd`, record the exact text of `coverage` with `--phase 1`, `--priority M`, `--missing`, and a group into the scenario as expected output. Then write the JSON step, and watch it fail.

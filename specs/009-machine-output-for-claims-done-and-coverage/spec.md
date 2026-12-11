@@ -2,7 +2,7 @@
 id: 009
 title: "Machine output for claims, done, and coverage"
 type: feature
-status: planned
+status: in-progress
 phase: 2
 depends_on: []
 refs: ["FR-SPEC-16", "FR-SPEC-26", "FR-SPEC-27", "FR-CLAIM-20"]
@@ -145,3 +145,4 @@ The server claims the next task of spec 012 for its client.
 - 2026-12-04 Plan review: R18's answer rested on a wrong premise (skills and the session-start hook read `coverage` and `claims` text); reopened for the person.
 - 2026-12-04 Clarified R18 again: none of the new JSON commands follows `JSDD_OUTPUT`.
 - 2026-12-04 Planned: 9 tasks; plan reviewed by sdd-reviewer (round 1), findings applied.
+- 2026-12-11 Implementing (plan approved by JoDi27, by running /jsdd:implement).

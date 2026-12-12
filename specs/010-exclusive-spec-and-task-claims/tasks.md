@@ -12,7 +12,7 @@
   - check: `bash tests/scenarios/run.sh 17 04 10 16`
   - Write the race step first, and watch it fail with the pause. In half the rounds the loser runs with `--json`; compare its outcome and reason with a sequential refusal.
 
-- [ ] **T3** Report, list, and clear a leftover lock → AC-7
+- [x] **T3** Report, list, and clear a leftover lock → AC-7
   - files: `bin/jsdd`:
     - the lock timeout: refusal text, `claim_report refused claim_in_progress`, exit 6, and the `JSDD_TEST_LOCK_WAIT` override of the 10 s wait;
     - `list_claims` prints `lock-*` as "locked", and `cmd_claims --json` adds `locks[]`;

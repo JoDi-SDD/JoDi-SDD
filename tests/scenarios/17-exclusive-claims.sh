@@ -126,3 +126,47 @@ reset "$PROJ"
 as s1 jsdd claim 001 T1 >/dev/null
 as s1 jsdd claim 001 >/dev/null || fail "s1 could not claim the spec it holds a task of"
 reset "$PROJ"
+
+# interrupt: start a spec claim as s1 that pauses while holding the lock, and
+# kill it there (text mode: --json would run it in a subshell the kill misses).
+interrupt() {
+  local claims=$1 pid i
+  JSDD_TEST_CLAIM_PAUSE=5 CLAUDE_CODE_SESSION_ID=s1 "$KIT/bin/jsdd" claim 001 >/dev/null 2>&1 & pid=$!
+  for i in $(seq 1 100); do [ ! -d "$claims/lock-001" ] || break; sleep 0.05; done
+  kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true
+  [ -f "$claims/lock-001/owner" ] || fail "the interrupted claim left no lock with an owner"
+}
+
+step "an interrupted claim leaves a lock with an owner that release --force clears"
+claims=$(git rev-parse --git-common-dir)/sdd-claims
+interrupt "$claims"
+expect "001      locked   by s1" jsdd claims
+[ "$(jsdd claims --json | jq -r '.data.locks[0].spec + " " + .data.locks[0].owner')" = "001 s1" ] \
+  || fail "claims --json has no lock for 001 by s1: $(jsdd claims --json)"
+[ "$(jsdd claims --json | jq '.data.claims | length')" = 0 ] || fail "the lock is listed as a claim"
+rc=0; out=$(JSDD_TEST_LOCK_WAIT=1 as s2 jsdd claim 001 --json 2>/dev/null) || rc=$?
+[ "$rc" = 6 ] && [ "$(printf '%s' "$out" | jq -r '.data.outcome + "/" + .data.reason')" = refused/claim_in_progress ] \
+  || fail "a spec claim behind the lock was not refused with claim_in_progress, exit 6 (exit $rc): $out"
+rc=0; out=$(cd "$wt" && JSDD_TEST_LOCK_WAIT=1 as s2 jsdd claim 001 next 2>&1) || rc=$?
+[ "$rc" = 6 ] && has "$out" "jsdd release 001 --force" || fail "a task claim behind the lock was not refused, naming the fix (exit $rc): $out"
+out=$(as s2 jsdd release 001 --force --json)
+[ "$(printf '%s' "$out" | jq -r '.data.outcome + " " + .data.lock.spec + " " + (.data.claim | tostring)')" = "released 001 null" ] \
+  || fail "release --force did not report the cleared lock: $out"
+[ ! -d "$claims/lock-001" ] || fail "release --force left the lock"
+as s2 jsdd claim 001 >/dev/null || fail "the spec claim failed after the lock was cleared"
+as s2 jsdd release 001 >/dev/null
+(cd "$wt" && as s2 jsdd claim 001 next >/dev/null) || fail "the task claim failed after the lock was cleared"
+reset "$PROJ"
+interrupt "$claims"
+(cd "$wt" && as s2 jsdd release 001 T1 --force >/dev/null)
+[ ! -d "$claims/lock-001" ] || fail "release 001 T1 --force left the lock"
+
+step "prune drops a done spec's lock and hidden leftovers of dead processes"
+interrupt "$claims"
+mkdir "$claims/.new-001-T1.999999" "$claims/.del-001.999999"
+frontmatter "$spec" status done
+jsdd claims --prune >/dev/null
+frontmatter "$spec" status planned
+[ ! -d "$claims/lock-001" ] || fail "prune kept the lock of a done spec"
+[ ! -d "$claims/.new-001-T1.999999" ] && [ ! -d "$claims/.del-001.999999" ] || fail "prune kept hidden leftovers: $(ls -a "$claims")"
+reset "$PROJ"

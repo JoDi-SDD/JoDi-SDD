@@ -1309,7 +1309,7 @@ cmd_claim() {
 
 cmd_release() {
   [ $# -ge 1 ] || { usage >&2; exit 2; }
-  local id name a t="" force=0 claim=null
+  local id name a t="" force=0 claim=null lock=null
   id=$(norm_id "$1"); shift
   for a in "$@"; do
     case $a in
@@ -1319,7 +1319,16 @@ cmd_release() {
     esac
   done
   name=$id; [ -n "$t" ] && name="$id-$t"
-  [ -d "$CLAIMS/$name" ] || { say "no claim on $id $t"; release_report no_claim "$id" "$t"; return; }
+  # --force also clears the spec's claim lock, which a killed claim leaves behind.
+  if [ $force = 1 ] && [ -d "$CLAIMS/lock-$id" ]; then
+    lock=$(lock_obj "$id")
+    claim_rm "lock-$id" || { echo "could not remove the claim lock on $id; run again" >&2; exit 1; }
+    say "released the claim lock on $id"
+  fi
+  if [ ! -d "$CLAIMS/$name" ]; then
+    if [ "$lock" != null ]; then release_report released "$id" "$t" null "$lock"; return; fi
+    say "no claim on $id $t"; release_report no_claim "$id" "$t"; return
+  fi
   if [ $force = 0 ] && ! mine "$name"; then
     release_report held_by_other "$id" "$t" "$(claim_obj "$name")"
     echo "$id $t is claimed $(claim_desc "$name"); use --force if that session is gone" >&2; exit 1
@@ -1328,15 +1337,18 @@ cmd_release() {
   claim_drop "$name" || exit 1
   event release "spec=$id" ${t:+"task=$t"}
   say "released $id $t"
-  release_report released "$id" "$t" "$claim"
+  release_report released "$id" "$t" "$claim" "$lock"
 }
 
-# release_report <outcome> <ID> <Tn> [<claim JSON>]: in JSON mode, the data of
-# jsdd.release/1: released, no_claim, or held_by_other, with the claim.
+# release_report <outcome> <ID> <Tn> [<claim JSON> [<lock JSON>]]: in JSON mode,
+# the data of jsdd.release/1: released, no_claim, or held_by_other, with the
+# claim, and the claim lock --force cleared (or null).
 release_report() {
   [ -n "$JSON" ] || return 0
-  jq -n -c --arg outcome "$1" --arg spec "$2" --arg task "$3" --arg mode "$(claims_mode)" --argjson claim "${4:-null}" '
-    { outcome: $outcome, spec: $spec, task: (if $task == "" then null else $task end), mode: $mode, claim: $claim }'
+  jq -n -c --arg outcome "$1" --arg spec "$2" --arg task "$3" --arg mode "$(claims_mode)" --argjson claim "${4:-null}" \
+    --argjson lock "${5:-null}" '
+    { outcome: $outcome, spec: $spec, task: (if $task == "" then null else $task end), mode: $mode, claim: $claim,
+      lock: $lock }'
 }
 
 # task_line <tasks.md> <Tn>: "<line number><TAB><line>" of the task, outside
@@ -1582,6 +1594,12 @@ list_claims() {
       printf '  %-8s claimed  %s\n' "${name/-/ }" "$(claim_desc "$name")"
     fi
   done
+  for c in "$CLAIMS"/lock-*/; do
+    [ -d "$c" ] || continue
+    name=$(basename "$c")
+    printf '  %-8s locked   %s (being claimed, or an interrupted claim: jsdd release %s --force clears it)\n' \
+      "${name#lock-}" "$(claim_desc "$name")" "${name#lock-}"
+  done
 }
 
 # on_main <ID>: the spec's folder is on the main branch (local, or the claims
@@ -1612,8 +1630,9 @@ prune_claims() {
     c=${c%/}; name=$(basename "$c")
     case $name in
       id-*) if on_main "${name#id-}"; then claim_drop "$name" || true; fi; continue ;;
+      lock-*|gen-*) id=${name#*-} ;;   # a spec's claim lock or generation: goes with its spec
+      *) id=${name%%-*} ;;
     esac
-    id=${name%%-*}
     if remote_mode; then
       base=$(git -C "$ROOT" ls-tree --name-only "refs/remotes/$CLAIMS_REMOTE/$MAIN_BRANCH" -- specs/ 2>/dev/null \
         | sed 's|^specs/||' | grep "^$id-" | head -1) || true
@@ -1627,12 +1646,17 @@ prune_claims() {
     fi
     status=$(fm "$spec" status)
     case $status in done|dropped) claim_drop "$name" || true; continue ;; esac
-    case $name in *-T*) ;; *) continue ;; esac
+    case $name in [0-9]*-T*) ;; *) continue ;; esac
     [ -f "$c/done" ] && [ -f "$tasks" ] || continue
     t=${name#*-}
     if [ "$(task_rows "$id" "$tasks" | awk -v t="$t" '$1 == t { print $2 }')" = 1 ]; then claim_drop "$name" || true; fi
   done
   rm -rf "$tmp"
+  # Hidden leftovers of a process killed mid-move: .new-<name>.<pid>, .del-<name>.<pid>.
+  for c in "$CLAIMS"/.new-* "$CLAIMS"/.del-*; do
+    [ -e "$c" ] || continue
+    kill -0 "${c##*.}" 2>/dev/null || rm -rf "$c"
+  done
   return 0
 }
 
@@ -1664,6 +1688,27 @@ claims_json() {
   for c in "$CLAIMS"/${1:-[0-9]}*/; do
     [ -d "$c" ] || continue
     claim_obj "$(basename "$c")"
+  done | jq -s -c .
+}
+
+# lock_obj <ID>: a spec's claim lock as JSON (spec, owner, since), read once;
+# nothing when there is none.
+lock_obj() {
+  local raw
+  raw=$(cat "$CLAIMS/lock-$1/owner" 2>/dev/null) || return 0
+  jq -n -c --arg spec "$1" --arg raw "$raw" '
+    ($raw | split("\n") | map(select(test("=")) | capture("^(?<k>[^=]*)=(?<v>.*)$") | { (.k): .v })
+      | reverse | add // {}) as $o
+    | { spec: $spec, owner: ($o.owner // null),
+        since: (if ($o.since // "") == "" then null else ($o.since | tonumber | todate) end) }'
+}
+
+# locks_json: every claim lock (local mode), as a JSON array.
+locks_json() {
+  local c
+  for c in "$CLAIMS"/lock-*/; do
+    [ -d "$c" ] || continue
+    c=$(basename "$c"); lock_obj "${c#lock-}"
   done | jq -s -c .
 }
 
@@ -1699,7 +1744,7 @@ cmd_claims() {
   if [ -n "$JSON" ]; then
     local_leftovers >&2
     jq -n -c --arg mode "$(claims_mode)" --argjson remote "$(claims_remote_json)" --argjson claims "$(claims_json)" \
-      '{ mode: $mode, remote: $remote, claims: $claims }'
+      --argjson locks "$(locks_json)" '{ mode: $mode, remote: $remote, claims: $claims, locks: $locks }'
     return
   fi
   claims_banner

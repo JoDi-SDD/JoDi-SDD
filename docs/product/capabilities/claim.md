@@ -18,13 +18,18 @@ Last changed: 002 (2026-12-03)
 
 **Proven by:** AC-2: `bash tests/scenarios/run.sh 04 07`
 
-## FR-CLAIM-03 · While another session holds an unfinished task claim on a spec, the system shall refuse a claim on the whole spec (exit 1); while another session holds the whole spec, it shall refuse a task claim (exit 6).
+## FR-CLAIM-03 · While another session holds an unfinished task claim on a spec, the system shall refuse a claim on the whole spec (exit 1); while another session holds the whole spec, it shall refuse a task claim (exit 6); when the two kinds of claim race, at most one succeeds and the loser gets the same refusal, in local and remote mode.
 
-Last changed: 002 (2026-12-03)
+Last changed: 010 (2026-12-12)
 
 - While another session holds an unfinished task claim on a spec, the system shall refuse a claim on the whole spec (exit 1); while another session holds the whole spec, it shall refuse a task claim (exit 6). (`bin/jsdd claim_spec, claim_task`)
+- When a session claims a whole spec and another session claims a task of that spec at the same time, the system shall let at most one of the two claims succeed, in local and in remote mode. (`bin/jsdd spec_lock, claim_spec, claim_task, claims_snapshot, gen_push, claim_take`)
+- If a spec claim loses that race, then the system shall refuse it as it refuses a spec claim while another session holds an unfinished task (exit 1, naming the task claims); if a task claim loses it, then the system shall refuse it as it refuses a task claim while another session holds the spec (exit 6, naming the holder); with `--json`, the outcome and reason shall be the ones that refusal reports (FR-CLAIM-20). (`bin/jsdd claim_spec_locked, claim_task_locked, claim_retry`)
+- If a claim attempt is refused, then the system shall leave no claim of the refused session's behind, so the refused session can try again once the winner releases. (`bin/jsdd spec_lock, claim_cleanup, gen_push`)
+- While one session holds both a claim on a spec and task claims on it, the system shall keep accepting that session's claims. (`bin/jsdd others_tasks, claim_task_locked`)
+- If a claim attempt is interrupted part way (its process is killed), then anything it leaves that blocks other claims on the spec shall be listed by `jsdd claims` with its owner, like any other claim (in local mode, the spec's claim lock: "locked" in the text, `locks[]` in JSON, and refused claims report `claim_in_progress`, exit 6), and `jsdd release --force` shall clear it. (`bin/jsdd spec_lock, lock_refuse, list_claims, locks_json, cmd_release`)
 
-**Proven by:** AC-3: manual check, recorded in spec 002 Evidence
+**Proven by:** AC-3 of spec 002: manual check, recorded in spec 002 Evidence; AC-1, AC-2, AC-3, AC-4, AC-6, AC-7 of spec 010: `bash tests/scenarios/run.sh 17`
 
 ## FR-CLAIM-04 · When `jsdd claim <ID> next` runs and this session holds an unfinished task on the spec, the system shall return that task instead of a new one.
 
@@ -90,13 +95,14 @@ Last changed: 002 (2026-12-03)
 
 **Proven by:** AC-11: `bash tests/scenarios/run.sh 04`
 
-## FR-CLAIM-12 · In remote mode, the system shall store each claim as a ref `refs/sdd-claims/<name>` on the remote, taken with a push leased on its absence, so exactly one clone wins a race.
+## FR-CLAIM-12 · In remote mode, the system shall store each claim as a ref `refs/sdd-claims/<name>` on the remote, taken with a push leased on its absence, so exactly one clone wins a race; every take, release, and done of a spec or task claim also moves the spec's generation ref `gen-<ID>` in the same atomic push, and a take stops with exit 7 when it has not landed after 10 tries (a release or done exits 1).
 
-Last changed: 002 (2026-12-03)
+Last changed: 010 (2026-12-12)
 
 - In remote mode, the system shall store each claim as a ref `refs/sdd-claims/<name>` on the remote, taken with a push leased on its absence, so exactly one clone wins a race. (`bin/jsdd claim_take, remote_push, claims_sync`)
+- In remote mode, the system shall push every take, release, and done of a spec or task claim together with the spec's generation ref `refs/sdd-claims/gen-<ID>` in one atomic push, leased on the claim ref and on the generation it last read; when the generation keeps moving and a take has not landed after 10 tries, it shall stop with exit 7 and say to run again, while a release or done that has not landed after 10 tries keeps today's refusal (exit 1, "run again"). (`bin/jsdd gen_push, claims_snapshot, snapshot_valid, claim_take, claim_drop, claim_mark_done`)
 
-**Proven by:** AC-12: `bash tests/scenarios/run.sh 07`
+**Proven by:** AC-12 of spec 002: `bash tests/scenarios/run.sh 07`; AC-2, AC-9 of spec 010: `bash tests/scenarios/run.sh 17`
 
 ## FR-CLAIM-13 · While the remote is unreachable, the system shall refuse writes (claim, release, done, new, prune, `auto run`), serve reads from the last fetch and say so, and with `SDD_CLAIMS=local` claim offline and warn about those claims on later reads.
 
@@ -135,6 +141,14 @@ Last changed: 009 (2026-12-12)
 
 **Proven by:** AC-3, AC-4, AC-5, AC-6, AC-12 (spec 009): `bash tests/scenarios/run.sh 16`
 
+## FR-CLAIM-21 · A claim's owner shall be readable from the moment the claim is visible to any reader, in local mode and in remote mode's local cache.
+
+Last changed: 010 (2026-12-12)
+
+- The system shall make a claim's owner readable from the moment the claim is visible to any reader, in local mode and in remote mode's local cache. (`bin/jsdd claim_place, claim_rm, cache_put, claims_rebuild, claim_obj`)
+
+**Proven by:** AC-5 of spec 010: `bash tests/scenarios/run.sh 17`
+
 ## History
 
 | Date | Spec | Row | Change |
@@ -155,3 +169,6 @@ Last changed: 009 (2026-12-12)
 | 2026-12-03 | 002 | FR-CLAIM-14 | adds |
 | 2026-12-03 | 002 | FR-CLAIM-15 | adds |
 | 2026-12-12 | 009 | FR-CLAIM-20 | adds |
+| 2026-12-12 | 010 | FR-CLAIM-03 | modifies |
+| 2026-12-12 | 010 | FR-CLAIM-12 | modifies |
+| 2026-12-12 | 010 | FR-CLAIM-21 | adds |

@@ -30,6 +30,9 @@ expect() {
   has "$out" "$want" || fail "'$*' did not print '$want'. Got:
 $out"
 }
+# skip <reason>: stop the scenario here on purpose, as passed (run.sh counts a
+# scenario that stops before its last line as failed otherwise).
+skip() { echo "  (skipped: $*)"; [ -z "${SCENARIO_END:-}" ] || : > "$SCENARIO_END"; exit 0; }
 # refuses <command...>: the command must exit non-zero.
 refuses() { if "$@" >/dev/null 2>&1; then fail "'$*' succeeded but should have been refused"; fi; }
 # edit <file> <sed script>: sed -i that works with BSD and GNU sed.

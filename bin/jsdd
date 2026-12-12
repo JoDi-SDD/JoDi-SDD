@@ -565,13 +565,18 @@ records() {
 
 # --- claims ----------------------------------------------------------------
 # Parallel sessions claim work before starting it, so two never pick the same
-# spec or task. A claim is a directory made with mkdir, which is atomic:
+# spec or task. A claim is a directory, built hidden and moved into place in
+# one rename (claim_place), and removed by renaming it aside first (claim_rm),
+# so no reader ever sees one without its owner:
 #   $CLAIMS/003/        the whole spec (specify, plan, spike, verify)
 #   $CLAIMS/003-T4/     one task (implement); a "done" file marks it finished,
 #                       for worktrees that do not see the tick in tasks.md yet
 #   $CLAIMS/id-004/     a spec ID reserved by "new"
+#   $CLAIMS/lock-003/   local mode: held only while a spec or task claim on 003
+#                       checks for the other kind and takes its own
+#   $CLAIMS/.new-*.<pid>, .del-*.<pid>   a move or removal in progress
 # Each claim holds an "owner" file with owner=, since= (epoch), at= (local
-# time), and once a task is done, branch= (where its code is).
+# time), nonce=, and once a task is done, branch= (where its code is).
 #
 # In remote mode the same layout is a cache of refs on $CLAIMS_REMOTE:
 # refs/sdd-claims/<name> points at an empty-tree commit whose message holds
@@ -579,8 +584,13 @@ records() {
 # claims are ever the same commit). Every write is a push leased on the ref's
 # current value, so the remote decides who wins: a claim succeeds only if the
 # ref does not exist, a release or done only if the ref is still the one this
-# session last saw. Reads fetch refs/sdd-claims/* into refs/sdd-claims-remote/
-# and rebuild the cache, reusing a fetch younger than $FETCH_REUSE seconds.
+# session last saw. Reads reuse a fetch younger than $FETCH_REUSE seconds; a
+# read that fetches does it as a claim's snapshot does (claims_read_fetch), and
+# lists from its own copy of the cache. A write's sync fetches refs/sdd-claims/*
+# into refs/sdd-claims-remote/ and rebuilds the cache.
+# A write to a spec or task claim also moves refs/sdd-claims/gen-<ID>, the
+# spec's generation, in the same atomic push, and decides from a snapshot of
+# its own (refs/sdd-claims-snap-<pid>/, $CLAIMS.snap.<pid>): see claims_snapshot.
 # The storage functions below are the only code that writes $CLAIMS.
 
 remote_mode() { [ "$CLAIMS_MODE" = remote ]; }
@@ -620,11 +630,13 @@ remote_git() {
   return $rc
 }
 
-# claims_rebuild: the cache, from refs/sdd-claims-remote/*.
+# claims_rebuild [<ref prefix> <dir>]: the cache, from refs/sdd-claims-remote/*
+# (or a claim's own snapshot, from its prefix into its directory).
 claims_rebuild() {
+  local CLAIMS=${2:-$CLAIMS} prefix=${1:-refs/sdd-claims-remote}
   local tmp="$CLAIMS.tmp.$$" line name="" sha
   rm -rf "$tmp"; mkdir -p "$tmp"
-  git -C "$ROOT" for-each-ref --format='@@claim %(refname:lstrip=2) %(objectname)%0a%(contents)' refs/sdd-claims-remote |
+  git -C "$ROOT" for-each-ref --format='@@claim %(refname:lstrip=2) %(objectname)%0a%(contents)' "$prefix" |
     while IFS= read -r line; do
       case $line in
         "@@claim "*)
@@ -637,8 +649,12 @@ claims_rebuild() {
           [ "$line" != state=done ] || : > "$tmp/$name/done" ;;
       esac
     done
-  rm -rf "$CLAIMS"
+  # Move the old cache aside before moving the new one in (never rm -rf in
+  # place, which shows entries without their owner while it deletes).
+  rm -rf "$CLAIMS.old.$$"
+  mv "$CLAIMS" "$CLAIMS.old.$$" 2>/dev/null || true
   mv "$tmp" "$CLAIMS" 2>/dev/null || true
+  rm -rf "$CLAIMS.old.$$"
   # Another session rebuilt it in between: then mv put ours inside theirs.
   rm -rf "${CLAIMS:?}/$(basename "$tmp")" "$tmp"
 }
@@ -657,6 +673,11 @@ claims_sync() {
   if ! git -C "$ROOT" remote get-url "$CLAIMS_REMOTE" >/dev/null 2>&1; then
     echo "remote claims: no git remote '$CLAIMS_REMOTE' (set it with: git config jsdd.claimsRemote <name>)" >&2; exit 2
   fi
+  if [ "${1:-}" != write ]; then
+    claims_read_fetch "$now" && return 0
+    [ -f "$CLAIMS_STAMP" ] && sed 's/ ok$/ offline/' "$CLAIMS_STAMP" > "$CLAIMS_STAMP.$$" && mv "$CLAIMS_STAMP.$$" "$CLAIMS_STAMP"
+    return 0
+  fi
   claims_spec="+refs/sdd-claims/*:refs/sdd-claims-remote/*"
   # One round trip; without a main branch on the remote, fetch only the claims.
   if remote_git fetch -q --prune --no-tags "$CLAIMS_REMOTE" "$claims_spec" \
@@ -673,6 +694,116 @@ claims_sync() {
   fi
   [ -f "$CLAIMS_STAMP" ] && sed 's/ ok$/ offline/' "$CLAIMS_STAMP" > "$CLAIMS_STAMP.$$" && mv "$CLAIMS_STAMP.$$" "$CLAIMS_STAMP"
   return 0
+}
+
+# claims_read_fetch <now>: a read's fetch. Like a claim's snapshot, it fetches the
+# claims into this process's own refs/sdd-claims-snap-<pid>/ (a fetch into the
+# shared refs fails while another worktree's fetch holds their locks, and a slow
+# one can land after a newer one), rebuilds the shared cache from them, and points
+# CLAIMS at a copy of its own, which no other process swaps while this one reads.
+# The main branch comes in the same fetch when it can (the board lists specs only
+# on main); when its ref is busy or missing, the read fetches the claims alone.
+claims_read_fetch() {
+  local snap="refs/sdd-claims-snap-$$"
+  remote_git fetch -q --prune --no-tags "$CLAIMS_REMOTE" "+refs/sdd-claims/*:$snap/*" \
+      "+refs/heads/$MAIN_BRANCH:refs/remotes/$CLAIMS_REMOTE/$MAIN_BRANCH" ||
+    remote_git fetch -q --prune --no-tags "$CLAIMS_REMOTE" "+refs/sdd-claims/*:$snap/*" || return 1
+  SNAP_REF=$snap; SHARED_CLAIMS=$CLAIMS
+  trap claim_cleanup EXIT
+  claims_rebuild "$SNAP_REF" "$SHARED_CLAIMS"
+  printf '%s %s ok\n' "$1" "$(date '+%H:%M')" > "$CLAIMS_STAMP"
+  claims_rebuild "$SNAP_REF" "$SHARED_CLAIMS.snap.$$"
+  CLAIMS="$SHARED_CLAIMS.snap.$$"
+}
+
+# --- a claim's own snapshot (remote mode) -------------------------------------
+# The cache is shared by every worktree of the clone and rebuilt by any read, so
+# a claim never decides from it. claims_snapshot fetches the claims into
+# refs/sdd-claims-snap-<pid>/, which only this process writes (a fetch into the
+# shared refs fails while another worktree's fetch holds their locks), rebuilds
+# the shared cache and this process's own copy from them, and points CLAIMS at
+# the copy (SHARED_CLAIMS keeps the cache). With a spec ID it then
+# checks the copy against the spec's generation (snapshot_valid) and fetches
+# again when it caught a push half-way. claim_cleanup removes both on exit.
+#
+# A view that fails validation but that two fetches in a row show unchanged is
+# accepted: a push caught half-way lasts microseconds, not a round trip, so the
+# chain names a change made outside it (an older kit, a hand edit). Pushes stay
+# leased on the generation. ACCEPTED lists the specs accepted that way, and
+# SNAP_SOFT=1 makes "kept changing" return 1 instead of exiting (prune).
+SHARED_CLAIMS="" SNAP_REF="" ACCEPTED=" " SNAP_SOFT=""
+claims_snapshot() {
+  remote_mode || return 0
+  local id=${1:-} try=0 view last=""
+  SNAP_REF="refs/sdd-claims-snap-$$"
+  [ -n "$SHARED_CLAIMS" ] || SHARED_CLAIMS=$CLAIMS
+  trap claim_cleanup EXIT
+  [ -n "$GIT_COMMON" ] || { echo "remote claims need a git repository" >&2; exit 1; }
+  if ! git -C "$ROOT" remote get-url "$CLAIMS_REMOTE" >/dev/null 2>&1; then
+    echo "remote claims: no git remote '$CLAIMS_REMOTE' (set it with: git config jsdd.claimsRemote <name>)" >&2; exit 2
+  fi
+  while :; do
+    CLAIMS=$SHARED_CLAIMS
+    if ! remote_git fetch -q --prune --no-tags "$CLAIMS_REMOTE" "+refs/sdd-claims/*:$SNAP_REF/*"; then
+      printf 'cannot reach the claims remote %s, so nothing was claimed or changed:\n%s\n' "$CLAIMS_REMOTE" "$REMOTE_ERR" >&2
+      echo "To work offline, SDD_CLAIMS=local jsdd ... takes a claim on this machine only; other clones do not see it." >&2
+      exit 7
+    fi
+    claims_rebuild "$SNAP_REF" "$SHARED_CLAIMS"
+    printf '%s %s ok\n' "$(date +%s)" "$(date '+%H:%M')" > "$CLAIMS_STAMP"
+    claims_rebuild "$SNAP_REF" "$SHARED_CLAIMS.snap.$$"
+    CLAIMS="$SHARED_CLAIMS.snap.$$"
+    if [ -z "$id" ] || spec_valid "$id"; then return 0; fi
+    view=$(snapshot_view "$id")
+    if [ -n "$last" ] && [ "$view" = "$last" ]; then ACCEPTED="$ACCEPTED$id "; return 0; fi
+    last=$view
+    try=$((try + 1))
+    if [ $try -ge 10 ]; then
+      [ -z "$SNAP_SOFT" ] || return 1
+      echo "claims on $id kept changing; run again" >&2; exit 7
+    fi
+  done
+}
+
+# snapshot_valid <ID>: the snapshot shows every change the spec's generation
+# chain names (its last 10 links; a later link wins for the same claim). A
+# spec with no generation yet is valid as it is.
+snapshot_valid() {
+  local gen
+  gen=$(git -C "$ROOT" rev-parse -q --verify "$SNAP_REF/gen-$1" 2>/dev/null) || return 0
+  git -C "$ROOT" log -10 --format=%b "$gen" 2>/dev/null | sed -n 's/^change=//p' | {
+    seen=" "
+    while read -r kind name sha; do
+      case $seen in *" $name "*) continue ;; esac
+      seen="$seen$name "
+      now=$(git -C "$ROOT" rev-parse -q --verify "$SNAP_REF/$name" 2>/dev/null || true)
+      case $kind in
+        take|done) [ "$now" = "$sha" ] || exit 1 ;;
+        release) [ -z "$now" ] || exit 1 ;;
+      esac
+    done
+  }
+}
+
+# spec_valid <ID>: the snapshot is valid for the spec, or was accepted as stable.
+spec_valid() {
+  case $ACCEPTED in *" $1 "*) return 0 ;; esac
+  snapshot_valid "$1"
+}
+
+# snapshot_view <ID>: the spec's generation and claim refs in the snapshot, to
+# tell whether two fetches saw the same thing.
+snapshot_view() {
+  git -C "$ROOT" for-each-ref --format='%(refname:lstrip=2) %(objectname)' \
+    "$SNAP_REF/gen-$1" "$SNAP_REF/$1" "$SNAP_REF/$1-*" 2>/dev/null
+}
+
+# snapshot_drop: remove this process's snapshot refs and directory.
+snapshot_drop() {
+  [ -n "$SNAP_REF" ] || return 0
+  git -C "$ROOT" for-each-ref --format='delete %(refname)' "$SNAP_REF" | git -C "$ROOT" update-ref --stdin 2>/dev/null || true
+  rm -rf "${SHARED_CLAIMS:?}.snap.$$"
+  SNAP_REF=""
 }
 
 # claims_banner: where the claims come from, in remote mode.
@@ -703,15 +834,54 @@ claim_commit() {
   local name=$1 body; shift
   body=$(printf 'jsdd claim %s\n\n' "$name"; printf '%s\n' "$@" "nonce=$$-$RANDOM-$(date +%s)")
   GIT_AUTHOR_NAME=jsdd GIT_AUTHOR_EMAIL=jsdd@invalid GIT_COMMITTER_NAME=jsdd GIT_COMMITTER_EMAIL=jsdd@invalid \
-    git -C "$ROOT" commit-tree "$(git -C "$ROOT" hash-object -t tree /dev/null)" -m "$body"
+    git -C "$ROOT" commit-tree ${CLAIM_PARENT:+-p "$CLAIM_PARENT"} "$(git -C "$ROOT" hash-object -t tree /dev/null)" -m "$body"
 }
 
 # claim_store <name> <sha>: after a push, put the new commit in the cache.
 claim_store() {
-  git -C "$ROOT" update-ref "refs/sdd-claims-remote/$1" "$2"
-  rm -rf "${CLAIMS:?}/$1"; mkdir -p "$CLAIMS/$1"
-  { printf 'sha=%s\n' "$2"; git -C "$ROOT" log -1 --format=%b "$2" | grep '='; } > "$CLAIMS/$1/owner"
-  if grep -qx state=done "$CLAIMS/$1/owner"; then : > "$CLAIMS/$1/done"; fi
+  # The shared ref is a cache too: another worktree's fetch may hold its lock.
+  git -C "$ROOT" update-ref "refs/sdd-claims-remote/$1" "$2" 2>/dev/null || true
+  [ -z "$SNAP_REF" ] || git -C "$ROOT" update-ref "$SNAP_REF/$1" "$2"
+  cache_put "$CLAIMS" "$1" "$2"
+  [ -z "$SHARED_CLAIMS" ] || [ "$SHARED_CLAIMS" = "$CLAIMS" ] || cache_put "$SHARED_CLAIMS" "$1" "$2"
+}
+
+# cache_put <dir> <name> <sha>: one cache entry, built whole and swapped in.
+cache_put() {
+  local CLAIMS=$1; shift
+  # Built beside the cache, not in it: a rebuild that swaps the whole cache in
+  # the meantime can't take the half-built entry with it.
+  local tmp="$CLAIMS.new-$1.$$"
+  mkdir -p "$CLAIMS"; rm -rf "$tmp"; mkdir "$tmp"
+  { printf 'sha=%s\n' "$2"; git -C "$ROOT" log -1 --format=%b "$2" | grep '='; } > "$tmp/owner"
+  if grep -qx state=done "$tmp/owner"; then : > "$tmp/done"; fi
+  # Built whole, then swapped in: a reader never sees the entry without its owner.
+  claim_rm "$1" || true
+  mv "$tmp" "$CLAIMS/$1" 2>/dev/null || true
+  rm -rf "${CLAIMS:?}/$1/$(basename "$tmp")" "$tmp"   # a rebuild put a fresh entry there first: keep it
+}
+
+# --- a spec's generation (remote mode) ----------------------------------------
+# refs/sdd-claims/gen-<ID> changes with every write to a spec or task claim of
+# the spec, in the same atomic push: each generation is a commit whose message
+# names its change (change=take|done <name> <sha>, change=release <name>) and
+# whose parent is the generation before it. A push is leased on the generation
+# its snapshot saw, so of two racing claims of either kind exactly one lands,
+# and snapshot_valid can tell a fetch that caught a push half-way.
+
+# snap_gen <ID>: the generation in this process's snapshot, or nothing.
+snap_gen() { git -C "$ROOT" rev-parse -q --verify "$SNAP_REF/gen-$1" 2>/dev/null || true; }
+
+# gen_push <name> <lease> <refspec> <ID> <change>: push a change of
+# refs/sdd-claims/<name> and the spec's next generation (last), atomically,
+# leased on both. Sets GEN_SHA.
+GEN_SHA=""
+gen_push() {
+  local name=$1 lease=$2 refspec=$3 id=$4 change=$5 old
+  old=$(snap_gen "$id")
+  GEN_SHA=$(CLAIM_PARENT=$old claim_commit "gen-$id" "change=$change")
+  remote_git push -q --no-verify --atomic "--force-with-lease=refs/sdd-claims/$name:$lease" \
+    "--force-with-lease=refs/sdd-claims/gen-$id:$old" "$CLAIMS_REMOTE" "$refspec" "$GEN_SHA:refs/sdd-claims/gen-$id"
 }
 
 # remote_push <name> <lease> <refspec>: one leased push of refs/sdd-claims/<name>.
@@ -724,28 +894,83 @@ who_am_i() {
   printf 'user=%s\nhost=%s\n' "$(printf '%s' "$u" | tr -d '\r\n=')" "$(hostname -s 2>/dev/null || hostname)"
 }
 
-# claim_take <claim>: succeeds only if nobody holds it yet.
+# test_pause: sleep $JSDD_TEST_CLAIM_PAUSE seconds, for the scenarios only: it
+# widens the claim race windows so a test can show they stay closed.
+test_pause() { [ -z "${JSDD_TEST_CLAIM_PAUSE:-}" ] || sleep "$JSDD_TEST_CLAIM_PAUSE"; }
+
+# claim_place <name> <key=value...>: a local claim directory, put in place whole
+# so no reader ever sees it without its owner: built in a hidden directory, then
+# moved in by one rename. The rename fails, or lands inside, when <name> exists;
+# the claim is ours exactly when its nonce is. Tries again when <name> vanished
+# in between (its holder removed it).
+claim_place() {
+  local name=$1 tmp nonce try=0; shift
+  tmp="$CLAIMS/.new-$name.$$"; nonce="$$-$RANDOM-$(date +%s)"
+  mkdir -p "$CLAIMS"
+  while [ $try -lt 3 ]; do
+    try=$((try + 1))
+    rm -rf "$tmp"; mkdir "$tmp"
+    printf '%s\n' "$@" "nonce=$nonce" > "$tmp/owner"
+    case $name in lock-*) ;; *) test_pause ;; esac
+    mv "$tmp" "$CLAIMS/$name" 2>/dev/null || true
+    [ "$(claim_get "$name" nonce)" != "$nonce" ] || return 0
+    rm -rf "${CLAIMS:?}/$name/.new-$name.$$" "$tmp"
+    [ ! -d "$CLAIMS/$name" ] || return 1
+  done
+  return 1
+}
+
+# claim_rm <name>: remove a claim directory (local, or a cache entry) without
+# ever showing it ownerless: rename it to a hidden name first, then delete
+# that. On Git Bash a rename fails while another process reads the owner file,
+# so it retries for up to 2 s.
+claim_rm() {
+  local del="$CLAIMS/.del-$1.$$" i=0
+  rm -rf "$del"
+  while [ -e "$CLAIMS/$1" ]; do
+    if mv "$CLAIMS/$1" "$del" 2>/dev/null; then rm -rf "$del"; return 0; fi
+    i=$((i + 1)); [ $i -lt 20 ] || return 1
+    sleep 0.1
+  done
+  return 0
+}
+
+# claim_take <claim> [<ID>]: succeeds only if nobody holds it yet. With the
+# spec's ID, a remote claim also moves the spec's generation, and returns 3
+# when another claim on the spec landed first (check again).
 claim_take() {
   local sha since
   since=$(date +%s)
   if ! remote_mode; then
-    mkdir -p "$CLAIMS"
-    mkdir "$CLAIMS/$1" 2>/dev/null || return 1
-    printf 'owner=%s\nsince=%s\nat=%s\n' "$ME" "$since" "$(date '+%Y-%m-%d %H:%M')" > "$CLAIMS/$1/owner"
-    return 0
+    claim_place "$1" "owner=$ME" "since=$since" "at=$(date '+%Y-%m-%d %H:%M')"
+    return
   fi
   [ ! -d "$CLAIMS/$1" ] || return 1
   sha=$(claim_commit "$1" "owner=$ME" "$(who_am_i)" "since=$since" "at=$(date '+%Y-%m-%d %H:%M')" state=active)
+  if [ -n "${2:-}" ] && [ -n "$SNAP_REF" ]; then
+    # A spec or task claim: with the spec's generation. 3: the spec changed, check again.
+    local gold err
+    gold=$(snap_gen "$2")
+    if gen_push "$1" "" "$sha:refs/sdd-claims/$1" "$2" "take $1 $sha"; then
+      claim_store "$1" "$sha"; claim_store "gen-$2" "$GEN_SHA"; return 0
+    fi
+    err=$REMOTE_ERR
+    claims_snapshot "$2"
+    [ ! -d "$CLAIMS/$1" ] || return 1
+    [ "$(snap_gen "$2")" = "$gold" ] || return 3
+    printf 'remote claims: the push to %s failed:\n%s\n' "$CLAIMS_REMOTE" "$err" >&2; exit 7
+  fi
   if remote_push "$1" "" "$sha:refs/sdd-claims/$1"; then claim_store "$1" "$sha"; return 0; fi
   local err=$REMOTE_ERR
-  claims_sync write
+  if [ -n "$SNAP_REF" ]; then claims_snapshot; else claims_sync write; fi
   [ -d "$CLAIMS/$1" ] && return 1   # another clone took it first
   printf 'remote claims: the push to %s failed:\n%s\n' "$CLAIMS_REMOTE" "$err" >&2; exit 7
 }
 
-# claim_mark_done <claim>: a finished task; records the branch its code is on.
+# claim_mark_done <claim> [<ID>]: a finished task; records the branch its code
+# is on. With the spec's ID, a remote one moves the spec's generation too.
 claim_mark_done() {
-  local branch sha old
+  local branch sha old n=0 gold err=""
   branch=$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
   if ! remote_mode; then
     [ -z "$branch" ] || printf 'branch=%s\n' "$branch" >> "$CLAIMS/$1/owner"
@@ -754,20 +979,55 @@ claim_mark_done() {
   old=$(claim_get "$1" sha)
   sha=$(claim_commit "$1" "$(grep -v -e '^sha=' -e '^state=' -e '^nonce=' -e '^branch=' "$CLAIMS/$1/owner")" \
     state=done "branch=$branch" "done_at=$(date '+%Y-%m-%d %H:%M')")
-  if remote_push "$1" "$old" "$sha:refs/sdd-claims/$1"; then claim_store "$1" "$sha"; return 0; fi
-  printf 'remote claims: could not mark %s done on %s (did another session release it?):\n%s\n' "${1/-/ }" "$CLAIMS_REMOTE" "$REMOTE_ERR" >&2
+  if [ -n "${2:-}" ] && [ -n "$SNAP_REF" ]; then
+    while :; do
+      gold=$(snap_gen "$2")
+      if gen_push "$1" "$old" "$sha:refs/sdd-claims/$1" "$2" "done $1 $sha"; then
+        claim_store "$1" "$sha"; claim_store "gen-$2" "$GEN_SHA"; return 0
+      fi
+      err=$REMOTE_ERR   # the push's error, before the fetch replaces it
+      claims_snapshot "$2"; n=$((n + 1))
+      # Only the generation moved (another claim on the spec): push again.
+      [ "$(claim_get "$1" sha)" = "$old" ] && [ "$(snap_gen "$2")" != "$gold" ] && [ $n -lt 10 ] || break
+    done
+  elif remote_push "$1" "$old" "$sha:refs/sdd-claims/$1"; then claim_store "$1" "$sha"; return 0
+  fi
+  printf 'remote claims: could not mark %s done on %s (did another session release it?):\n%s\n' "${1/-/ }" "$CLAIMS_REMOTE" "${err:-$REMOTE_ERR}" >&2
   echo "The tick is in tasks.md; run the same jsdd done again to retry marking the claim." >&2
   return 1
 }
 
-# claim_drop <claim>: delete it, if it is still the one this session last saw.
+# drop_cached <claim>: after a remote delete, forget it in the refs and caches.
+drop_cached() {
+  git -C "$ROOT" update-ref -d "refs/sdd-claims-remote/$1" 2>/dev/null || true
+  [ -z "$SNAP_REF" ] || git -C "$ROOT" update-ref -d "$SNAP_REF/$1" 2>/dev/null || true
+  claim_rm "$1" || true
+  if [ -n "$SHARED_CLAIMS" ] && [ "$SHARED_CLAIMS" != "$CLAIMS" ]; then (CLAIMS=$SHARED_CLAIMS; claim_rm "$1") || true; fi
+}
+
+# claim_drop <claim> [<ID>]: delete it, if it is still the one this session last
+# saw. With the spec's ID, a remote one moves the spec's generation too.
 claim_drop() {
-  if ! remote_mode; then rm -rf "${CLAIMS:?}/$1"; return 0; fi
-  if remote_push "$1" "$(claim_get "$1" sha)" ":refs/sdd-claims/$1"; then
-    git -C "$ROOT" update-ref -d "refs/sdd-claims-remote/$1" 2>/dev/null || true
-    rm -rf "${CLAIMS:?}/$1"; return 0
+  local cur gold n=0 err=""
+  if ! remote_mode; then
+    claim_rm "$1" && return 0
+    printf 'could not remove the claim %s in %s; run again\n' "${1/-/ }" "$CLAIMS" >&2; return 1
   fi
-  printf 'remote claims: could not release %s on %s (it changed since it was read; run again):\n%s\n' "${1/-/ }" "$CLAIMS_REMOTE" "$REMOTE_ERR" >&2
+  if [ -n "${2:-}" ] && [ -n "$SNAP_REF" ]; then
+    while :; do
+      cur=$(claim_get "$1" sha); gold=$(snap_gen "$2")
+      if gen_push "$1" "$cur" ":refs/sdd-claims/$1" "$2" "release $1"; then
+        drop_cached "$1"; claim_store "gen-$2" "$GEN_SHA"; return 0
+      fi
+      err=$REMOTE_ERR   # the push's error, before the fetch replaces it
+      claims_snapshot "$2"; n=$((n + 1))
+      # Only the generation moved (another claim on the spec): push again.
+      [ -n "$cur" ] && [ "$(claim_get "$1" sha)" = "$cur" ] && [ "$(snap_gen "$2")" != "$gold" ] && [ $n -lt 10 ] || break
+    done
+  elif remote_push "$1" "$(claim_get "$1" sha)" ":refs/sdd-claims/$1"; then
+    drop_cached "$1"; return 0
+  fi
+  printf 'remote claims: could not release %s on %s (it changed since it was read; run again):\n%s\n' "${1/-/ }" "$CLAIMS_REMOTE" "${err:-$REMOTE_ERR}" >&2
   return 1
 }
 
@@ -889,6 +1149,7 @@ claim_report() {
   [ -n "$JSON" ] || return 0
   local claim=null
   [ -z "${5:-}" ] || claim=$(claim_obj "$5")
+  [ -n "$claim" ] || claim=null
   jq -n -c --arg outcome "$1" --arg reason "$2" --arg spec "$3" --arg task "$4" --arg mode "$(claims_mode)" \
     --argjson claim "$claim" --argjson others "${6:-[]}" --arg waits "${7:-}" '
     { outcome: $outcome, reason: (if $reason == "" then null else $reason end), spec: $spec,
@@ -906,8 +1167,76 @@ others_tasks_json() {
   done | jq -s -c .
 }
 
-claim_spec() {
-  local id=$1 busy
+# --- the per-spec claim lock (local mode) ------------------------------------
+# A spec claim and a task claim on one spec each check for the other kind and
+# then take their own claim. In local mode both steps run under lock-<ID>, a
+# claim directory placed whole (claim_place) and held only for that check and
+# take, so of two racing claims exactly one wins. Remote mode lets the remote
+# decide instead. A lock left by a killed process refuses claims on the spec
+# after a wait; jsdd release <ID> --force clears it.
+LOCKED="" LOCK_NONCE=""
+
+# spec_lock <ID>: take the spec's claim lock, waiting up to 10 s
+# ($JSDD_TEST_LOCK_WAIT, for the scenarios only, shortens it).
+spec_lock() {
+  remote_mode && return 0
+  local id=$1 tries=0 limit
+  limit=$(( ${JSDD_TEST_LOCK_WAIT:-10} * 10 ))
+  until claim_place "lock-$id" "owner=$ME" "since=$(date +%s)" "at=$(date '+%Y-%m-%d %H:%M')" \
+      "pid=$$" "host=$(hostname -s 2>/dev/null || hostname)"; do
+    tries=$((tries + 1))
+    [ "$tries" -lt "$limit" ] || lock_refuse "$id"
+    sleep 0.1
+  done
+  LOCKED=$id; LOCK_NONCE=$(claim_get "lock-$id" nonce)
+  trap claim_cleanup EXIT
+}
+
+# lock_refuse <ID>: the lock is still held after the wait: its holder is gone,
+# or very slow.
+lock_refuse() {
+  claim_report refused claim_in_progress "$1" ""
+  echo "$1 is being claimed $(claim_desc "lock-$1"); if that session is gone, run: jsdd release $1 --force" >&2
+  exit 6
+}
+
+# spec_unlock: drop this process's lock: rename it aside, then delete it.
+spec_unlock() {
+  [ -n "$LOCKED" ] || return 0
+  local del="$CLAIMS/.del-lock-$LOCKED.$$" i=0
+  rm -rf "$del"
+  # On Git Bash the rename fails while a waiting claim reads the lock's owner: retry for 2 s.
+  while [ -e "$CLAIMS/lock-$LOCKED" ]; do
+    if mv "$CLAIMS/lock-$LOCKED" "$del" 2>/dev/null; then
+      [ "$(sed -n 's/^nonce=//p' "$del/owner" 2>/dev/null | head -1)" = "$LOCK_NONCE" ] ||
+        echo "warning: the claim lock on $LOCKED changed while this session held it (a forced release?)" >&2
+      rm -rf "$del"; break
+    fi
+    i=$((i + 1))
+    [ $i -lt 20 ] || { echo "warning: could not remove the claim lock on $LOCKED; jsdd release $LOCKED --force clears it" >&2; break; }
+    sleep 0.1
+  done
+  LOCKED=""
+}
+
+# claim_cleanup: the one EXIT trap of a claim: whatever this process still holds.
+claim_cleanup() { spec_unlock; snapshot_drop; }
+
+# RETRY: set by claim_spec_locked and claim_task_locked when a remote push lost
+# to another claim on the spec, so the claim checks again from a new snapshot.
+RETRY=0
+claim_retry() {
+  local n=0 f=$1; shift
+  while :; do
+    RETRY=0; "$f" "$@"; [ "$RETRY" = 1 ] || return 0
+    n=$((n + 1)); [ $n -lt 10 ] || { echo "claims on $1 kept changing; run again" >&2; exit 7; }
+  done
+}
+
+claim_spec() { spec_lock "$1"; claim_retry claim_spec_locked "$@"; spec_unlock; }
+
+claim_spec_locked() {
+  local id=$1 busy rc
   if [ -d "$CLAIMS/$id" ] && mine "$id"; then
     say "$id already claimed by you"; claim_report already_yours "" "$id" "" "$id"; return
   fi
@@ -916,7 +1245,10 @@ claim_spec() {
     claim_report refused tasks_held_by_others "$id" "" "" "$(others_tasks_json "$id")"
     printf '%s has tasks claimed by other sessions:\n%s\n' "$id" "$busy" >&2; exit 1
   fi
-  if ! claim_take "$id"; then
+  test_pause
+  rc=0; claim_take "$id" "$id" || rc=$?
+  if [ $rc = 3 ]; then RETRY=1; return 0; fi
+  if [ $rc != 0 ]; then
     claim_report held_by_other "" "$id" "" "$id"
     echo "$id is claimed $(claim_desc "$id")" >&2; exit 6
   fi
@@ -925,8 +1257,10 @@ claim_spec() {
   claim_report claimed "" "$id" "" "$id"
 }
 
-claim_task() {
-  local id=$1 f="$2/tasks.md" t row ticked state held
+claim_task() { spec_lock "$1"; claim_retry claim_task_locked "$@"; spec_unlock; }
+
+claim_task_locked() {
+  local id=$1 f="$2/tasks.md" t row ticked state held rc
   [ -f "$f" ] || { claim_report refused no_tasks_md "$id" ""; echo "$id has no tasks.md" >&2; exit 1; }
   if [ -d "$CLAIMS/$id" ] && ! mine "$id"; then
     claim_report held_by_other "" "$id" "" "$id"
@@ -941,10 +1275,13 @@ claim_task() {
     fi
     # If another session takes the pick first, mkdir fails and the next pick skips it.
     while t=$(pick_task "$id" "$f") && [ -n "$t" ]; do
-      if claim_take "$id-$t"; then
+      test_pause
+      rc=0; claim_take "$id-$t" "$id" || rc=$?
+      if [ $rc = 0 ]; then
         event claim "spec=$id" "task=$t"; say "$t"; claim_report claimed "" "$id" "$t" "$id-$t"
         note_unmerged "$id" "$f" "$t"; return
       fi
+      if [ $rc = 3 ]; then RETRY=1; return 0; fi
     done
     if [ "$(task_note "$id" "$f")" = "all tasks done" ]; then
       claim_report refused all_tasks_done "$id" ""
@@ -980,7 +1317,10 @@ EOF
     claim_report refused waits_on "$id" "$t" "" "[]" "$gate"
     echo "$id $t waits on $(gate_list "$gate"); claim it with \`claim $id next\` once they are finished" >&2; exit 1
   fi
-  if ! claim_take "$id-$t"; then
+  test_pause
+  rc=0; claim_take "$id-$t" "$id" || rc=$?
+  if [ $rc = 3 ]; then RETRY=1; return 0; fi
+  if [ $rc != 0 ]; then
     claim_report held_by_other "" "$id" "$t" "$id-$t"; echo "$id $t is claimed $(claim_desc "$id-$t")" >&2; exit 6
   fi
   event claim "spec=$id" "task=$t"
@@ -1201,7 +1541,7 @@ cmd_claim() {
 
 cmd_release() {
   [ $# -ge 1 ] || { usage >&2; exit 2; }
-  local id name a t="" force=0 claim=null
+  local id name a t="" force=0 claim=null lock=null
   id=$(norm_id "$1"); shift
   for a in "$@"; do
     case $a in
@@ -1211,24 +1551,36 @@ cmd_release() {
     esac
   done
   name=$id; [ -n "$t" ] && name="$id-$t"
-  [ -d "$CLAIMS/$name" ] || { say "no claim on $id $t"; release_report no_claim "$id" "$t"; return; }
+  # --force also clears the spec's claim lock, which a killed claim leaves behind.
+  if [ $force = 1 ] && [ -d "$CLAIMS/lock-$id" ]; then
+    lock=$(lock_obj "$id")
+    claim_rm "lock-$id" || { echo "could not remove the claim lock on $id; run again" >&2; exit 1; }
+    say "released the claim lock on $id"
+  fi
+  if [ ! -d "$CLAIMS/$name" ]; then
+    if [ "$lock" != null ]; then release_report released "$id" "$t" null "$lock"; return; fi
+    say "no claim on $id $t"; release_report no_claim "$id" "$t"; return
+  fi
   if [ $force = 0 ] && ! mine "$name"; then
     release_report held_by_other "$id" "$t" "$(claim_obj "$name")"
     echo "$id $t is claimed $(claim_desc "$name"); use --force if that session is gone" >&2; exit 1
   fi
   [ -z "$JSON" ] || claim=$(claim_obj "$name")
-  claim_drop "$name" || exit 1
+  claim_drop "$name" "$id" || exit 1
   event release "spec=$id" ${t:+"task=$t"}
   say "released $id $t"
-  release_report released "$id" "$t" "$claim"
+  release_report released "$id" "$t" "$claim" "$lock"
 }
 
-# release_report <outcome> <ID> <Tn> [<claim JSON>]: in JSON mode, the data of
-# jsdd.release/1: released, no_claim, or held_by_other, with the claim.
+# release_report <outcome> <ID> <Tn> [<claim JSON> [<lock JSON>]]: in JSON mode,
+# the data of jsdd.release/1: released, no_claim, or held_by_other, with the
+# claim, and the claim lock --force cleared (or null).
 release_report() {
   [ -n "$JSON" ] || return 0
-  jq -n -c --arg outcome "$1" --arg spec "$2" --arg task "$3" --arg mode "$(claims_mode)" --argjson claim "${4:-null}" '
-    { outcome: $outcome, spec: $spec, task: (if $task == "" then null else $task end), mode: $mode, claim: $claim }'
+  jq -n -c --arg outcome "$1" --arg spec "$2" --arg task "$3" --arg mode "$(claims_mode)" --argjson claim "${4:-null}" \
+    --argjson lock "${5:-null}" '
+    { outcome: $outcome, spec: $spec, task: (if $task == "" then null else $task end), mode: $mode, claim: $claim,
+      lock: $lock }'
 }
 
 # task_line <tasks.md> <Tn>: "<line number><TAB><line>" of the task, outside
@@ -1379,7 +1731,7 @@ cmd_done() {
     # A tick whose claim could not be marked done (remote unreachable): mark it now.
     if [ -z "$ac" ] && [ ! -f "$CLAIMS/$id-$t/done" ]; then
       done_report "$id" "$t" true "" "" "" "" "" already
-      claim_mark_done "$id-$t" || exit 1
+      claim_mark_done "$id-$t" "$id" || exit 1
       say "$id $t is already ticked; marked its claim done"
       [ -z "$JSON" ] || echo "$id $t is already ticked; marked its claim done" >&2
       return
@@ -1453,7 +1805,7 @@ cmd_done() {
   else done_report "$id" "$t" true "$(done_check_kind "$kind")" "" "$note"
   fi
   rm -f "$outf"
-  [ -n "$ac" ] || claim_mark_done "$id-$t" || exit 1
+  [ -n "$ac" ] || claim_mark_done "$id-$t" "$id" || exit 1
   if [ -z "$ac" ] && [ "$(task_note "$id" "$f")" = "all tasks done" ]; then
     if [ -n "$JSON" ]; then echo "every task of $id is ticked; next: /jsdd:verify $id" >&2
     else echo "every task of $id is ticked; next: /jsdd:verify $id"
@@ -1473,6 +1825,12 @@ list_claims() {
     else
       printf '  %-8s claimed  %s\n' "${name/-/ }" "$(claim_desc "$name")"
     fi
+  done
+  for c in "$CLAIMS"/lock-*/; do
+    [ -d "$c" ] || continue
+    name=$(basename "$c")
+    printf '  %-8s locked   %s (being claimed, or an interrupted claim: jsdd release %s --force clears it)\n' \
+      "${name#lock-}" "$(claim_desc "$name")" "${name#lock-}"
   done
 }
 
@@ -1497,15 +1855,16 @@ on_main() {
 # task for the others. Abandoned claims show as stale instead; release them
 # with --force.
 prune_claims() {
-  local c name id dir status t spec tasks tmp="$CLAIMS.prune.$$" base
+  local c name id dir status t spec tasks tmp="$CLAIMS.prune.$$" base failed=" "
   mkdir -p "$tmp"
   for c in "$CLAIMS"/*/; do
     [ -d "$c" ] || continue
     c=${c%/}; name=$(basename "$c")
     case $name in
       id-*) if on_main "${name#id-}"; then claim_drop "$name" || true; fi; continue ;;
+      lock-*|gen-*) id=${name#*-} ;;   # a spec's claim lock or generation: goes with its spec
+      *) id=${name%%-*} ;;
     esac
-    id=${name%%-*}
     if remote_mode; then
       base=$(git -C "$ROOT" ls-tree --name-only "refs/remotes/$CLAIMS_REMOTE/$MAIN_BRANCH" -- specs/ 2>/dev/null \
         | sed 's|^specs/||' | grep "^$id-" | head -1) || true
@@ -1517,33 +1876,71 @@ prune_claims() {
       dir=$(spec_dir "$id" 2>/dev/null) || continue
       spec="$dir/spec.md"; tasks="$dir/tasks.md"
     fi
+    # A spec whose snapshot caught a push half-way: fetch again (a stable view
+    # is accepted); one that keeps changing is left for the next prune.
+    if remote_mode && ! spec_valid "$id"; then
+      SNAP_SOFT=1
+      if ! claims_snapshot "$id"; then SNAP_SOFT=""; failed="$failed$id "; continue; fi
+      SNAP_SOFT=""
+    fi
     status=$(fm "$spec" status)
-    case $status in done|dropped) claim_drop "$name" || true; continue ;; esac
-    case $name in *-T*) ;; *) continue ;; esac
+    case $status in
+      done|dropped)
+        case $name in
+          gen-*) case $failed in *" $id "*) ;; *) claim_drop "$name" || true ;; esac ;;   # last, if every drop landed
+          lock-*) claim_drop "$name" || true ;;
+          *) claim_drop "$name" "$id" || failed="$failed$id " ;;
+        esac
+        continue ;;
+    esac
+    case $name in [0-9]*-T*) ;; *) continue ;; esac
     [ -f "$c/done" ] && [ -f "$tasks" ] || continue
     t=${name#*-}
-    if [ "$(task_rows "$id" "$tasks" | awk -v t="$t" '$1 == t { print $2 }')" = 1 ]; then claim_drop "$name" || true; fi
+    if [ "$(task_rows "$id" "$tasks" | awk -v t="$t" '$1 == t { print $2 }')" = 1 ]; then claim_drop "$name" "$id" || true; fi
   done
   rm -rf "$tmp"
+  # Hidden leftovers of a process killed mid-move: .new-<name>.<pid>, .del-<name>.<pid>;
+  # in remote mode also in the shared cache, beside it (<cache>.new-*), and the
+  # snapshot directories and refs of claims that were killed (<cache>.snap.<pid>,
+  # refs/sdd-claims-snap-<pid>/).
+  local base=${SHARED_CLAIMS:-$CLAIMS} pid ref
+  for c in "$CLAIMS"/.new-* "$CLAIMS"/.del-* "$base"/.new-* "$base"/.del-* "$base".new-* "$base".snap.*; do
+    [ -e "$c" ] || continue
+    kill -0 "${c##*.}" 2>/dev/null || rm -rf "$c"
+  done
+  if remote_mode; then
+    git -C "$ROOT" for-each-ref --format='%(refname)' refs/ | grep '^refs/sdd-claims-snap-' | while read -r ref; do
+      pid=${ref#refs/sdd-claims-snap-}; pid=${pid%%/*}
+      kill -0 "$pid" 2>/dev/null || echo "delete $ref"
+    done | git -C "$ROOT" update-ref --stdin 2>/dev/null || true
+  fi
   return 0
 }
 
 # claim_obj <claim>: a claim as JSON, the shape every claim takes in JSON
 # output: spec, task (null for a spec claim), owner, user and host (remote
 # mode), since (UTC), stale, done, and the branch a done task claim was done on.
+# The owner file is read once, so a claim released while it is read is either
+# reported whole or not at all (nothing is printed when it is gone). A claim
+# directory that is still there without an owner file, read twice, is reported
+# with owner null: never hidden as no claim.
 claim_obj() {
-  local name=$1 task="" done=false st=false
+  local name=$1 task="" done=false raw
   case $name in *-T*) task=${name#*-} ;; esac
+  if ! raw=$(cat "$CLAIMS/$name/owner" 2>/dev/null); then
+    [ -d "$CLAIMS/$name" ] || return 0
+    raw=$(cat "$CLAIMS/$name/owner" 2>/dev/null) || { [ -d "$CLAIMS/$name" ] || return 0; raw=""; }
+  fi
   [ ! -f "$CLAIMS/$name/done" ] || done=true
-  if stale "$name"; then st=true; fi
-  jq -n -c --arg spec "${name%%-*}" --arg task "$task" --arg owner "$(claim_get "$name" owner)" \
-    --arg user "$(claim_get "$name" user)" --arg host "$(claim_get "$name" host)" \
-    --arg since "$(claim_get "$name" since)" --arg branch "$(claim_get "$name" branch)" \
-    --argjson stale "$st" --argjson done "$done" '
-    def n: if . == "" then null else . end;
-    { spec: $spec, task: ($task | n), owner: ($owner | n), user: ($user | n), host: ($host | n),
-      since: (if $since == "" then null else ($since | tonumber | todate) end),
-      stale: $stale, done: $done, branch: ($branch | n) }'
+  jq -n -c --arg spec "${name%%-*}" --arg task "$task" --arg raw "$raw" \
+    --argjson hours "$STALE_HOURS" --argjson done "$done" '
+    def n: if . == "" or . == null then null else . end;
+    ($raw | split("\n") | map(select(test("=")) | capture("^(?<k>[^=]*)=(?<v>.*)$") | { (.k): .v })
+      | reverse | add // {}) as $o
+    | { spec: $spec, task: ($task | n), owner: ($o.owner | n), user: ($o.user | n), host: ($o.host | n),
+        since: (if ($o.since | n) == null then null else ($o.since | tonumber | todate) end),
+        stale: (if ($o.since | n) == null then false else (now - ($o.since | tonumber)) > ($hours * 3600) end),
+        done: $done, branch: ($o.branch | n) }'
 }
 
 # claims_json [<ID>]: every spec and task claim, done ones included, as a JSON
@@ -1553,6 +1950,27 @@ claims_json() {
   for c in "$CLAIMS"/${1:-[0-9]}*/; do
     [ -d "$c" ] || continue
     claim_obj "$(basename "$c")"
+  done | jq -s -c .
+}
+
+# lock_obj <ID>: a spec's claim lock as JSON (spec, owner, since), read once;
+# nothing when there is none.
+lock_obj() {
+  local raw
+  raw=$(cat "$CLAIMS/lock-$1/owner" 2>/dev/null) || return 0
+  jq -n -c --arg spec "$1" --arg raw "$raw" '
+    ($raw | split("\n") | map(select(test("=")) | capture("^(?<k>[^=]*)=(?<v>.*)$") | { (.k): .v })
+      | reverse | add // {}) as $o
+    | { spec: $spec, owner: ($o.owner // null),
+        since: (if ($o.since // "") == "" then null else ($o.since | tonumber | todate) end) }'
+}
+
+# locks_json: every claim lock (local mode), as a JSON array.
+locks_json() {
+  local c
+  for c in "$CLAIMS"/lock-*/; do
+    [ -d "$c" ] || continue
+    c=$(basename "$c"); lock_obj "${c#lock-}"
   done | jq -s -c .
 }
 
@@ -1588,7 +2006,7 @@ cmd_claims() {
   if [ -n "$JSON" ]; then
     local_leftovers >&2
     jq -n -c --arg mode "$(claims_mode)" --argjson remote "$(claims_remote_json)" --argjson claims "$(claims_json)" \
-      '{ mode: $mode, remote: $remote, claims: $claims }'
+      --argjson locks "$(locks_json)" '{ mode: $mode, remote: $remote, claims: $claims, locks: $locks }'
     return
   fi
   claims_banner
@@ -2568,7 +2986,7 @@ cmd_run() {
         if command -v jq >/dev/null 2>&1 && [ ! -f "$(loop_result_file)" ]; then loop_result_write >/dev/null; fi
         echo "loop ended after $(loop_taken | grep -c . || true) specs: $(loop_taken | paste -sd ' ' -)"
         event loop.end "taken=$(loop_taken | paste -sd ' ' -)"
-        rm -rf "${CLAIMS:?}/$r"
+        claim_rm "$r" || true
       else
         # The run's result, unless the skill already wrote it (or --outcome says how it ended).
         if command -v jq >/dev/null 2>&1 && { [ -n "$outcome" ] || [ -z "$(result_entry "$id")" ]; }; then
@@ -2577,7 +2995,7 @@ cmd_run() {
         a=$( ! command -v jq >/dev/null 2>&1 || result_entry "$id" | jq -r '.outcome // empty')
         if my_loop; then printf 'result=%s:%s:%s\n' "$id" "${a:-unknown}" "$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo -)" >> "$CLAIMS/run-loop/owner"; fi
         event run.end "spec=$id" "outcome=${a:-unknown}"
-        rm -rf "${CLAIMS:?}/$r"; echo "run $id ended${a:+: $a}"
+        claim_rm "$r" || true; echo "run $id ended${a:+: $a}"
       fi ;;
     result)
       [ $# -ge 2 ] || { echo "usage: jsdd run result <ID> [--write [--outcome <outcome>] [--claude <file>] [--session-failed]] | --loop --write" >&2; exit 2; }
@@ -4147,8 +4565,9 @@ main() {
   # Remote claims: a write fetches first and stops when the remote is unreachable;
   # a read reuses a recent fetch and falls back to the cache.
   case "${1:-}" in
-    claim|release|done|new) claims_sync write ;;
-    claims) if [ "${2:-}" = --prune ]; then claims_sync write; else claims_sync; fi ;;
+    claim|release|done) claims_snapshot "$(norm_id "${2:-}" 2>/dev/null || true)" ;;
+    new) claims_sync write ;;
+    claims) if [ "${2:-}" = --prune ]; then claims_sync write; claims_snapshot; else claims_sync; fi ;;   # prune needs main too
     status|next) claims_sync ;;
     auto) case ${2:-} in queue|dry-run) claims_sync ;; esac ;;
   esac

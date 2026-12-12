@@ -40,7 +40,19 @@ for f in "$dir"/[0-9][0-9]-*.sh; do
   count=$((count + 1))
   printf '\n== %s\n' "$name"
   start=$SECONDS
-  if "$BASH" "$f"; then echo "   ok ($((SECONDS - start))s)"; else failed="$failed $name"; fi
+  # A scenario passes only when it exits 0 and ran to its last line: bash 3.2,
+  # under set -e with an EXIT trap (lib.sh), exits 0 after a syntax error or an
+  # unset variable. The marker is written after the scenario's last line;
+  # skip (lib.sh) writes it for a scenario that stops early on purpose.
+  end=$(mktemp); rm -f "$end"; rc=0
+  SCENARIO_END=$end "$BASH" -c '. "$0"; : > "$SCENARIO_END"' "$f" || rc=$?
+  if [ "$rc" = 0 ] && [ -f "$end" ]; then
+    echo "   ok ($((SECONDS - start))s)"
+  else
+    [ "$rc" != 0 ] || echo "   (it exited 0 before its last line: a syntax error, an unset variable, or an exit without skip)" >&2
+    failed="$failed $name"
+  fi
+  rm -f "$end"
 done
 [ "$count" -gt 0 ] || { echo "no scenario matches '${*:-}'" >&2; exit 1; }
 if [ -n "$failed" ]; then printf '\nscenarios failed:%s\n' "$failed" >&2; exit 1; fi

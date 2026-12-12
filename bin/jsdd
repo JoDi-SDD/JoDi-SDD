@@ -637,8 +637,12 @@ claims_rebuild() {
           [ "$line" != state=done ] || : > "$tmp/$name/done" ;;
       esac
     done
-  rm -rf "$CLAIMS"
+  # Move the old cache aside before moving the new one in (never rm -rf in
+  # place, which shows entries without their owner while it deletes).
+  rm -rf "$CLAIMS.old.$$"
+  mv "$CLAIMS" "$CLAIMS.old.$$" 2>/dev/null || true
   mv "$tmp" "$CLAIMS" 2>/dev/null || true
+  rm -rf "$CLAIMS.old.$$"
   # Another session rebuilt it in between: then mv put ours inside theirs.
   rm -rf "${CLAIMS:?}/$(basename "$tmp")" "$tmp"
 }
@@ -708,10 +712,15 @@ claim_commit() {
 
 # claim_store <name> <sha>: after a push, put the new commit in the cache.
 claim_store() {
+  local tmp="$CLAIMS/.new-$1.$$"
   git -C "$ROOT" update-ref "refs/sdd-claims-remote/$1" "$2"
-  rm -rf "${CLAIMS:?}/$1"; mkdir -p "$CLAIMS/$1"
-  { printf 'sha=%s\n' "$2"; git -C "$ROOT" log -1 --format=%b "$2" | grep '='; } > "$CLAIMS/$1/owner"
-  if grep -qx state=done "$CLAIMS/$1/owner"; then : > "$CLAIMS/$1/done"; fi
+  mkdir -p "$CLAIMS"; rm -rf "$tmp"; mkdir "$tmp"
+  { printf 'sha=%s\n' "$2"; git -C "$ROOT" log -1 --format=%b "$2" | grep '='; } > "$tmp/owner"
+  if grep -qx state=done "$tmp/owner"; then : > "$tmp/done"; fi
+  # Built whole, then swapped in: a reader never sees the entry without its owner.
+  claim_rm "$1" || true
+  mv "$tmp" "$CLAIMS/$1" 2>/dev/null || true
+  rm -rf "${CLAIMS:?}/$1/.new-$1.$$" "$tmp"   # a rebuild put a fresh entry there first: keep it
 }
 
 # remote_push <name> <lease> <refspec>: one leased push of refs/sdd-claims/<name>.
@@ -724,15 +733,54 @@ who_am_i() {
   printf 'user=%s\nhost=%s\n' "$(printf '%s' "$u" | tr -d '\r\n=')" "$(hostname -s 2>/dev/null || hostname)"
 }
 
+# test_pause: sleep $JSDD_TEST_CLAIM_PAUSE seconds, for the scenarios only: it
+# widens the claim race windows so a test can show they stay closed.
+test_pause() { [ -z "${JSDD_TEST_CLAIM_PAUSE:-}" ] || sleep "$JSDD_TEST_CLAIM_PAUSE"; }
+
+# claim_place <name> <key=value...>: a local claim directory, put in place whole
+# so no reader ever sees it without its owner: built in a hidden directory, then
+# moved in by one rename. The rename fails, or lands inside, when <name> exists;
+# the claim is ours exactly when its nonce is. Tries again when <name> vanished
+# in between (its holder removed it).
+claim_place() {
+  local name=$1 tmp nonce try=0; shift
+  tmp="$CLAIMS/.new-$name.$$"; nonce="$$-$RANDOM-$(date +%s)"
+  mkdir -p "$CLAIMS"
+  while [ $try -lt 3 ]; do
+    try=$((try + 1))
+    rm -rf "$tmp"; mkdir "$tmp"
+    printf '%s\n' "$@" "nonce=$nonce" > "$tmp/owner"
+    test_pause
+    mv "$tmp" "$CLAIMS/$name" 2>/dev/null || true
+    [ "$(claim_get "$name" nonce)" != "$nonce" ] || return 0
+    rm -rf "${CLAIMS:?}/$name/.new-$name.$$" "$tmp"
+    [ ! -d "$CLAIMS/$name" ] || return 1
+  done
+  return 1
+}
+
+# claim_rm <name>: remove a claim directory (local, or a cache entry) without
+# ever showing it ownerless: rename it to a hidden name first, then delete
+# that. On Git Bash a rename fails while another process reads the owner file,
+# so it retries for up to 2 s.
+claim_rm() {
+  local del="$CLAIMS/.del-$1.$$" i=0
+  rm -rf "$del"
+  while [ -e "$CLAIMS/$1" ]; do
+    if mv "$CLAIMS/$1" "$del" 2>/dev/null; then rm -rf "$del"; return 0; fi
+    i=$((i + 1)); [ $i -lt 20 ] || return 1
+    sleep 0.1
+  done
+  return 0
+}
+
 # claim_take <claim>: succeeds only if nobody holds it yet.
 claim_take() {
   local sha since
   since=$(date +%s)
   if ! remote_mode; then
-    mkdir -p "$CLAIMS"
-    mkdir "$CLAIMS/$1" 2>/dev/null || return 1
-    printf 'owner=%s\nsince=%s\nat=%s\n' "$ME" "$since" "$(date '+%Y-%m-%d %H:%M')" > "$CLAIMS/$1/owner"
-    return 0
+    claim_place "$1" "owner=$ME" "since=$since" "at=$(date '+%Y-%m-%d %H:%M')"
+    return
   fi
   [ ! -d "$CLAIMS/$1" ] || return 1
   sha=$(claim_commit "$1" "owner=$ME" "$(who_am_i)" "since=$since" "at=$(date '+%Y-%m-%d %H:%M')" state=active)
@@ -762,10 +810,13 @@ claim_mark_done() {
 
 # claim_drop <claim>: delete it, if it is still the one this session last saw.
 claim_drop() {
-  if ! remote_mode; then rm -rf "${CLAIMS:?}/$1"; return 0; fi
+  if ! remote_mode; then
+    claim_rm "$1" && return 0
+    printf 'could not remove the claim %s in %s; run again\n' "${1/-/ }" "$CLAIMS" >&2; return 1
+  fi
   if remote_push "$1" "$(claim_get "$1" sha)" ":refs/sdd-claims/$1"; then
     git -C "$ROOT" update-ref -d "refs/sdd-claims-remote/$1" 2>/dev/null || true
-    rm -rf "${CLAIMS:?}/$1"; return 0
+    claim_rm "$1" || true; return 0
   fi
   printf 'remote claims: could not release %s on %s (it changed since it was read; run again):\n%s\n' "${1/-/ }" "$CLAIMS_REMOTE" "$REMOTE_ERR" >&2
   return 1
@@ -889,6 +940,7 @@ claim_report() {
   [ -n "$JSON" ] || return 0
   local claim=null
   [ -z "${5:-}" ] || claim=$(claim_obj "$5")
+  [ -n "$claim" ] || claim=null
   jq -n -c --arg outcome "$1" --arg reason "$2" --arg spec "$3" --arg task "$4" --arg mode "$(claims_mode)" \
     --argjson claim "$claim" --argjson others "${6:-[]}" --arg waits "${7:-}" '
     { outcome: $outcome, reason: (if $reason == "" then null else $reason end), spec: $spec,
@@ -1531,19 +1583,22 @@ prune_claims() {
 # claim_obj <claim>: a claim as JSON, the shape every claim takes in JSON
 # output: spec, task (null for a spec claim), owner, user and host (remote
 # mode), since (UTC), stale, done, and the branch a done task claim was done on.
+# The owner file is read once, so a claim released while it is read is either
+# reported whole or not at all (nothing is printed when it is gone).
 claim_obj() {
-  local name=$1 task="" done=false st=false
+  local name=$1 task="" done=false raw
   case $name in *-T*) task=${name#*-} ;; esac
+  raw=$(cat "$CLAIMS/$name/owner" 2>/dev/null) || return 0
   [ ! -f "$CLAIMS/$name/done" ] || done=true
-  if stale "$name"; then st=true; fi
-  jq -n -c --arg spec "${name%%-*}" --arg task "$task" --arg owner "$(claim_get "$name" owner)" \
-    --arg user "$(claim_get "$name" user)" --arg host "$(claim_get "$name" host)" \
-    --arg since "$(claim_get "$name" since)" --arg branch "$(claim_get "$name" branch)" \
-    --argjson stale "$st" --argjson done "$done" '
-    def n: if . == "" then null else . end;
-    { spec: $spec, task: ($task | n), owner: ($owner | n), user: ($user | n), host: ($host | n),
-      since: (if $since == "" then null else ($since | tonumber | todate) end),
-      stale: $stale, done: $done, branch: ($branch | n) }'
+  jq -n -c --arg spec "${name%%-*}" --arg task "$task" --arg raw "$raw" \
+    --argjson hours "$STALE_HOURS" --argjson done "$done" '
+    def n: if . == "" or . == null then null else . end;
+    ($raw | split("\n") | map(select(test("=")) | capture("^(?<k>[^=]*)=(?<v>.*)$") | { (.k): .v })
+      | reverse | add // {}) as $o
+    | { spec: $spec, task: ($task | n), owner: ($o.owner | n), user: ($o.user | n), host: ($o.host | n),
+        since: (if ($o.since | n) == null then null else ($o.since | tonumber | todate) end),
+        stale: (if ($o.since | n) == null then false else (now - ($o.since | tonumber)) > ($hours * 3600) end),
+        done: $done, branch: ($o.branch | n) }'
 }
 
 # claims_json [<ID>]: every spec and task claim, done ones included, as a JSON

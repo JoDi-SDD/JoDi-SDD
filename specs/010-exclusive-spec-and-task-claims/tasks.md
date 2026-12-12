@@ -2,7 +2,7 @@
 
 ## Tasks
 
-- [ ] **T1** Write and remove claim entries whole → AC-5
+- [x] **T1** Write and remove claim entries whole → AC-5
   - files: `bin/jsdd` (`claim_take` local branch: clear a leftover `.new-<name>.$$`, build, move, check the nonce, retry up to 3 times when the entry vanished; new `claim_rm` that renames aside then deletes; `claim_drop` and `claim_store` use it, and `claim_store` builds then moves; `claims_rebuild` moves the old cache aside first; the `JSDD_TEST_CLAIM_PAUSE` seam between building and moving), `tests/scenarios/17-exclusive-claims.sh` (new: setup with one planned spec, two tasks, two worktrees, and a bare remote with two clones, the second with a worktree of its own; step "no claim is ever read without its owner", local and remote)
   - check: `bash tests/scenarios/run.sh 17 04 07`
   - Write the step first, and watch it fail against today's code with the pause put between `mkdir` and the owner write. Add the seam there first, then move it with the fix.

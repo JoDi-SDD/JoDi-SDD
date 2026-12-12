@@ -179,4 +179,8 @@ New scenario `tests/scenarios/17-exclusive-claims.sh`.
 
 ## Deviations
 
+| Task | Change | Why |
+| --- | --- | --- |
+| T1 | `claim_obj` reads a claim's owner file once and prints nothing when the claim is gone; `claim_report` falls back to null. | A reader could list a claim's directory, then read its owner after a release renamed it away, and report `owner: null` for a claim that no longer existed. Build-then-move and rename-aside alone did not cover that read (scenario 17 caught it). |
+
 ## Amendments

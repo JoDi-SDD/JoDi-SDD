@@ -2,7 +2,7 @@
 id: 010
 title: "Exclusive spec and task claims"
 type: feature
-status: planned
+status: in-progress
 phase: 2
 depends_on: []
 refs: ["FR-CLAIM-03", "FR-CLAIM-21"]
@@ -103,3 +103,4 @@ Two clones in remote mode race a spec claim against a task claim on the same spe
 - 2026-12-12 Approved (by JoDi27, by running /jsdd:plan).
 - 2026-12-12 Planned: plan.md and tasks.md (6 tasks), after three rounds of plan review.
 - 2026-12-12 Plan review round 4: no blocking findings; snapshots for done and prune, which chain is validated, and prune's generation deletion written into the plan and T4/T5.
+- 2026-12-12 Implementing (plan approved by JoDi27, by running /jsdd:implement).

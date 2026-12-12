@@ -243,7 +243,7 @@ Source: verify-report.md round 1, approved by JoDi27 (2026-12-12), with the reco
 
 #### Risks
 
-- After G2 accepts a view, the chain's last 10 links still name the change the remote no longer shows, so each later snapshot of that spec fails its first validation and pays a second fetch, until 10 newer links push the stale one out. Under contention the two fetches may disagree, so that spec retries more. Accepted: it only happens after a write outside the chain (an older kit, a hand edit).
+- After G2 accepts a view, the chain's last 10 links still name the change the remote no longer shows, so each later snapshot of that spec in a later command fails its first validation and pays a second fetch, until 10 newer links push the stale one out. Under contention the two fetches may disagree, so that spec retries more. Accepted: it only happens after a write outside the chain (an older kit, a hand edit).
 - G2's acceptance could, in theory, accept a torn view that stays torn across two fetches; it would need a server that keeps one ref of an atomic push hidden for a whole round trip. Every push is still leased on the generation, so the worst case is a refusal or a retry, not two winners from that alone.
 
 ### A2 · Verify round 2 (2026-12-12)

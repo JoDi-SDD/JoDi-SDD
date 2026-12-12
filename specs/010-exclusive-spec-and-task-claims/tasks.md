@@ -63,7 +63,7 @@
   - files: `bin/jsdd` (`prune_claims`: delete `refs/sdd-claims-snap-<pid>/*` and `<cache>.snap.<pid>` whose PID is gone; in remote mode also `.new-*`/`.del-*` in the shared cache and `<cache>.new-*` beside it), `tests/scenarios/17-exclusive-claims.sh` (step "prune drops the leftovers of killed claims in remote mode": plant a snapshot ref, a snapshot directory, and hidden cache leftovers for a PID that is not running (the first of 999999, 999998, … that `kill -0` fails on), then prune)
   - check: `bash tests/scenarios/run.sh 17 07`
 
-- [ ] **T11** Race 20 rounds across clones, and check the generation names every change → AC-2, AC-9 (A1/G8, A1/G7)
+- [x] **T11** Race 20 rounds across clones, and check the generation names every change → AC-2, AC-9 (A1/G8, A1/G7)
   - files: `tests/scenarios/17-exclusive-claims.sh` (remote race: rounds 1 to 20 across clones, 21 to 30 between worktrees with the fetcher; the done step also checks `change=take 001-T1` after the claim)
   - check: `bash tests/scenarios/run.sh 17`
 

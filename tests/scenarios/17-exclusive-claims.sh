@@ -192,14 +192,14 @@ rreset() {
 # rlisted <dir>: how many claims a fresh read in <dir> lists.
 rlisted() { (cd "$1" && SDD_CLAIMS_REUSE=0 "$KIT/bin/jsdd" claims | grep -c claimed) || true; }
 
-step "remote: a spec claim and a task claim race, one winner in each of 20 rounds"
+step "remote: a spec claim and a task claim race, one winner in each of 20 rounds across clones and 10 between worktrees"
 step "the loser claims again once the winner releases (remote)"
 stop=$TMP/stop-race; rm -f "$stop" "$TMP/ra.rc" "$TMP/rb.rc"
-for round in $(seq 1 20); do
+for round in $(seq 1 30); do
   go=$TMP/rgo-$round; json=""
   [ $((round % 2)) = 1 ] || json=json
-  if [ "$round" -le 10 ]; then da=$A db=$B; else da=$AW db=$A; fi
-  if [ "$round" = 11 ]; then
+  if [ "$round" -le 20 ]; then da=$A db=$B; else da=$AW db=$A; fi
+  if [ "$round" = 21 ]; then
     ( while [ ! -f "$stop" ] && [ -d "$TMP" ]; do (cd "$A" && SDD_CLAIMS_REUSE=0 CLAUDE_CODE_SESSION_ID=fetcher "$KIT/bin/jsdd" claims >/dev/null 2>&1) || true; done ) & fetcher=$!
   fi
   JSDD_TEST_CLAIM_PAUSE=0.2 racer "$TMP/ra" "$da" s1 claim 001 ${json:+--json}
@@ -225,6 +225,8 @@ touch "$stop"; wait "$fetcher" || true
 
 step "remote: claim, done, claim next, and claim the spec work after a done"
 at "$A" alice claim 001 T1 >/dev/null
+git --git-dir="$TMP/origin.git" log -1 --format=%b refs/sdd-claims/gen-001 | grep -q '^change=take 001-T1 ' \
+  || fail "a take did not move gen-001: $(git --git-dir="$TMP/origin.git" log -1 --format=%b refs/sdd-claims/gen-001)"
 at "$A" alice done 001 T1 >/dev/null || fail "done 001 T1 failed in remote mode"
 git --git-dir="$TMP/origin.git" log -1 --format=%b refs/sdd-claims/gen-001 | grep -q '^change=done 001-T1 ' \
   || fail "done did not move gen-001: $(git --git-dir="$TMP/origin.git" log -1 --format=%b refs/sdd-claims/gen-001)"

@@ -220,5 +220,44 @@ All in `tests/scenarios/16-json-for-clients.sh`, run with `bash tests/scenarios/
 | --- | --- | --- |
 | T7 | `tests/scenarios/14-tickets.sh` also changed: its pinned key list of a `status --json` spec entry now includes `claim_detail` and `task_claims` | That step pins the exact keys, and R13 adds two on purpose (additive, P4); found by the full suite after T9 |
 | T1 | `cmd_coverage` exits explicitly when `coverage_rows` fails (`\|\| exit $?`) | Under `json_wrap` the command runs in a `\|\| rc=$?` context, where `set -e` is off, so the missing-requirements error was ignored |
+| T9 | A1/G1: `README.md` was not changed, although T9 and the R19 row named its jq line | Its line ("`jsdd` with `--json` or `JSDD_OUTPUT=json`") is still correct: the five new JSON commands need jq only with `--json`. Chosen by JoDi27 in verify round 1 |
+| T5 | A1/G2: in JSON mode, `done` runs the check with stdin from `/dev/null`; in text mode it still reads the caller's stdin | A client that speaks over stdin, such as an MCP server on stdio, must never have a check read its pipe, which could hang or eat protocol bytes. Chosen by JoDi27 in verify round 1 |
 
 ## Amendments
+
+### A1 · Verify round 1 (2026-12-12)
+
+Source: verify-report.md round 1, approved by JoDi27 (2026-12-12).
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Record a Deviation: README.md unchanged; its jq line is still correct | Deviations row A1/G1 |
+| G2 | Record a Deviation: the check's stdin is `/dev/null` in JSON mode | Deviations row A1/G2 |
+| G3 | Move to BACKLOG.md: pass the claims to jq from a file in `status --json` and `claims --json` | BACKLOG.md "Next": "JSON claims on jq's command line" |
+| G4 | Move to BACKLOG.md: `coverage --priority -` lists NFR rows in text but none in JSON | BACKLOG.md "Next": "`coverage --priority -` in JSON" |
+| G5 | Fix the docs: the two missing `done` refusals and `release`'s exit codes in `docs/machine-output.md` | T10 |
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A1-1 | G1: (a) record a Deviation | (b) name the five commands in README.md's jq line | Chosen by JoDi27: the existing line is accurate |
+| A1-2 | G2: (a) keep the closed stdin and record it | (b) let the check read stdin, as in text mode | Chosen by JoDi27: a stdio client must never have its pipe read by a check |
+| A1-3 | G3: (a) BACKLOG.md | (b) read the claims with `--slurpfile` now | Chosen by JoDi27: no AC is affected, and it needs hundreds of claims at once |
+| A1-4 | G4: (a) BACKLOG.md | (b) map `-` to null now | Chosen by JoDi27: `-` is not a documented value |
+| A1-5 | G5: (a) fix the docs | (b) drop it | Chosen by JoDi27: the contract document must list every refusal and exit code a client sees (P4, R19) |
+
+#### Constitution check
+
+| Article | How the amendment complies |
+| --- | --- |
+| P4 The machine contract is stable | T10 only documents behavior that already exists; no output changes |
+| Article 2 Tests prove acceptance criteria | T10 extends scenario 16's "every schema … is documented" step, which proves AC-13 |
+| Article 4 Specs are living | Deviations A1/G1 and A1/G2 record both places where the code differs from the plan |
+| Article 1 Happy path first | G3 and G4 go to BACKLOG.md "Next" instead of growing this spec |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by (unit, integration, e2e, manual) |
+| --- | --- |
+| AC-13 | Scenario 16, step "every schema and new field a client reads here is documented", which T10 extends with the exact strings `no such task`, `has a check command`, and ``exit 0 (`released`, `no_claim`) or 1``, none of which the document holds today; the reviewer compares the rows with the output |

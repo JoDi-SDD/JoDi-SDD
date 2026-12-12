@@ -2,7 +2,7 @@
 id: 009
 title: "Machine output for claims, done, and coverage"
 type: feature
-status: approved
+status: planned
 phase: 2
 depends_on: []
 refs: ["FR-SPEC-16", "FR-SPEC-26", "FR-SPEC-27", "FR-CLAIM-20"]
@@ -147,3 +147,4 @@ The server claims the next task of spec 012 for its client.
 - 2026-12-04 Planned: 9 tasks; plan reviewed by sdd-reviewer (round 1), findings applied.
 - 2026-12-11 Implementing (plan approved by JoDi27, by running /jsdd:implement).
 - 2026-12-12 Verification round 1 found gaps; fixes approved, see verify-report.md.
+- 2026-12-12 Amendment A1 planned for verification round 1: G1 and G2 as Deviations, G3 and G4 in BACKLOG.md, G5 as T10; reviewed by sdd-reviewer.

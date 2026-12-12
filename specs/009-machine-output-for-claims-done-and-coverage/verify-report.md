@@ -3,7 +3,7 @@
 **Round:** 1 · **Date:** 2026-12-11 · **Git range:** d094d03..HEAD (the `[009]` commits; local `main` is behind `origin/main`)
 **Outcome:** gaps found
 **Decision:** approved (JoDi27, 2026-12-12)
-**Planned as:**
+**Planned as:** A1 in plan.md
 
 Full suite: `jsdd suite 009` passed, 16 of 16 scenarios (`suite-result.txt`). Lint (`shellcheck -S warning`) is clean, and scenarios 14 and 16 pass under macOS bash 3.2. No AC fails and no R is missing. The gaps are two places where the code differs from the plan with no Deviation recorded, and two follow-ups the reviewer noted.
 

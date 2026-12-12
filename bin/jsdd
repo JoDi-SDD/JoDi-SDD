@@ -698,10 +698,16 @@ claims_sync() {
 # the copy (SHARED_CLAIMS keeps the cache). With a spec ID it then
 # checks the copy against the spec's generation (snapshot_valid) and fetches
 # again when it caught a push half-way. claim_cleanup removes both on exit.
-SHARED_CLAIMS="" SNAP_REF=""
+#
+# A view that fails validation but that two fetches in a row show unchanged is
+# accepted: a push caught half-way lasts microseconds, not a round trip, so the
+# chain names a change made outside it (an older kit, a hand edit). Pushes stay
+# leased on the generation. ACCEPTED lists the specs accepted that way, and
+# SNAP_SOFT=1 makes "kept changing" return 1 instead of exiting (prune).
+SHARED_CLAIMS="" SNAP_REF="" ACCEPTED=" " SNAP_SOFT=""
 claims_snapshot() {
   remote_mode || return 0
-  local id=${1:-} try=0
+  local id=${1:-} try=0 view last=""
   SNAP_REF="refs/sdd-claims-snap-$$"
   [ -n "$SHARED_CLAIMS" ] || SHARED_CLAIMS=$CLAIMS
   trap claim_cleanup EXIT
@@ -720,9 +726,15 @@ claims_snapshot() {
     printf '%s %s ok\n' "$(date +%s)" "$(date '+%H:%M')" > "$CLAIMS_STAMP"
     claims_rebuild "$SNAP_REF" "$SHARED_CLAIMS.snap.$$"
     CLAIMS="$SHARED_CLAIMS.snap.$$"
-    if [ -z "$id" ] || snapshot_valid "$id"; then return 0; fi
+    if [ -z "$id" ] || spec_valid "$id"; then return 0; fi
+    view=$(snapshot_view "$id")
+    if [ -n "$last" ] && [ "$view" = "$last" ]; then ACCEPTED="$ACCEPTED$id "; return 0; fi
+    last=$view
     try=$((try + 1))
-    [ $try -lt 10 ] || { echo "claims on $id kept changing; run again" >&2; exit 7; }
+    if [ $try -ge 10 ]; then
+      [ -z "$SNAP_SOFT" ] || return 1
+      echo "claims on $id kept changing; run again" >&2; exit 7
+    fi
   done
 }
 
@@ -744,6 +756,19 @@ snapshot_valid() {
       esac
     done
   }
+}
+
+# spec_valid <ID>: the snapshot is valid for the spec, or was accepted as stable.
+spec_valid() {
+  case $ACCEPTED in *" $1 "*) return 0 ;; esac
+  snapshot_valid "$1"
+}
+
+# snapshot_view <ID>: the spec's generation and claim refs in the snapshot, to
+# tell whether two fetches saw the same thing.
+snapshot_view() {
+  git -C "$ROOT" for-each-ref --format='%(refname:lstrip=2) %(objectname)' \
+    "$SNAP_REF/gen-$1" "$SNAP_REF/$1" "$SNAP_REF/$1-*" 2>/dev/null
 }
 
 # snapshot_drop: remove this process's snapshot refs and directory.
@@ -1816,8 +1841,13 @@ prune_claims() {
       dir=$(spec_dir "$id" 2>/dev/null) || continue
       spec="$dir/spec.md"; tasks="$dir/tasks.md"
     fi
-    # A spec whose snapshot caught a push half-way is left for the next prune.
-    if remote_mode && ! snapshot_valid "$id"; then failed="$failed$id "; continue; fi
+    # A spec whose snapshot caught a push half-way: fetch again (a stable view
+    # is accepted); one that keeps changing is left for the next prune.
+    if remote_mode && ! spec_valid "$id"; then
+      SNAP_SOFT=1
+      if ! claims_snapshot "$id"; then SNAP_SOFT=""; failed="$failed$id "; continue; fi
+      SNAP_SOFT=""
+    fi
     status=$(fm "$spec" status)
     case $status in
       done|dropped)

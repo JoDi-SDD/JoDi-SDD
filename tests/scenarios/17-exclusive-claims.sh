@@ -247,3 +247,19 @@ mkdir -p "$claims/001-T2"
 [ "$(jsdd claims --json | jq -r '.data.claims[] | select(.task == "T2") | .owner | tostring')" = null ] \
   || fail "a claim directory without an owner is not listed with owner null: $(jsdd claims --json)"
 rm -rf "$claims/001-T2"
+
+step "a claim ref changed behind the generation's back does not wedge the spec"
+rreset
+at "$A" alice claim 001 T1 >/dev/null
+git --git-dir="$TMP/origin.git" update-ref -d refs/sdd-claims/001-T1   # as an older kit or a hand edit would
+out=$(at "$A" alice claim 001 T2 2>&1) || fail "a task claim after a ref changed behind the chain failed: $out"
+out=$(at "$A" alice done 001 T2 2>&1) || fail "done after a ref changed behind the chain failed: $out"
+out=$(at "$B" bob claim 001 2>&1) || fail "a spec claim in the other clone failed: $out"
+out=$(at "$B" bob release 001 2>&1) || fail "a release in the other clone failed: $out"
+git -C "$A" checkout -q -- specs   # the tick done made
+spec_b=$(cd "$B" && ls -d specs/001-*)/spec.md
+edit "$B/$spec_b" 's|^status:.*|status: done|'
+git -C "$B" commit -qam "[001] Close" && git -C "$B" push -q origin HEAD:main
+out=$(at "$B" bob claims --prune 2>&1) || fail "prune failed: $out"
+left=$(git --git-dir="$TMP/origin.git" for-each-ref --format='%(refname)' refs/sdd-claims/ | grep -E '/(gen-)?001' || true)
+[ -z "$left" ] || fail "prune left claims of the done spec on the remote: $left"

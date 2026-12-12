@@ -48,7 +48,7 @@
   - check: `bash tests/scenarios/run.sh 17 16`
   - Write the step first and watch it fail. Also show the owner steps can fail: put `mkdir`, then `test_pause`, then the owner write back in `claim_place` once, run the local owner step, see it fail, and restore.
 
-- [ ] **T8** Accept a snapshot that holds still across two fetches → AC-2 (A1/G2)
+- [x] **T8** Accept a snapshot that holds still across two fetches → AC-2 (A1/G2)
   - files: `bin/jsdd` (`claims_snapshot`: remember the generation and the spec's claim refs of a failed validation; when the next fetch shows the same and still fails, accept it; `prune_claims`: the same rule per spec, fetching once more for a spec that fails, instead of skipping it for good), `tests/scenarios/17-exclusive-claims.sh` (step "a claim ref changed behind the generation's back does not wedge the spec": claim T1, then delete `refs/sdd-claims/001-T1` on the bare remote directly; then claim, done, and release a task, and claim and release 001, in both clones; then mark 001 done on the remote's main, run `claims --prune`, and check its claims and `gen-001` are gone)
   - check: `bash tests/scenarios/run.sh 17 07`
   - Write the step first and watch it fail with exit 7.

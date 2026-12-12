@@ -1846,11 +1846,16 @@ prune_claims() {
 # output: spec, task (null for a spec claim), owner, user and host (remote
 # mode), since (UTC), stale, done, and the branch a done task claim was done on.
 # The owner file is read once, so a claim released while it is read is either
-# reported whole or not at all (nothing is printed when it is gone).
+# reported whole or not at all (nothing is printed when it is gone). A claim
+# directory that is still there without an owner file, read twice, is reported
+# with owner null: never hidden as no claim.
 claim_obj() {
   local name=$1 task="" done=false raw
   case $name in *-T*) task=${name#*-} ;; esac
-  raw=$(cat "$CLAIMS/$name/owner" 2>/dev/null) || return 0
+  if ! raw=$(cat "$CLAIMS/$name/owner" 2>/dev/null); then
+    [ -d "$CLAIMS/$name" ] || return 0
+    raw=$(cat "$CLAIMS/$name/owner" 2>/dev/null) || { [ -d "$CLAIMS/$name" ] || return 0; raw=""; }
+  fi
   [ ! -f "$CLAIMS/$name/done" ] || done=true
   jq -n -c --arg spec "${name%%-*}" --arg task "$task" --arg raw "$raw" \
     --argjson hours "$STALE_HOURS" --argjson done "$done" '

@@ -240,3 +240,10 @@ step "the new reason, fields, and refs are documented"
 for want in claim_in_progress 'locks[]' '`lock`' 'gen-<ID>'; do
   grep -qF "$want" "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not mention $want"
 done
+
+step "a claim directory without an owner is listed with owner null"
+claims=$(git rev-parse --git-common-dir)/sdd-claims
+mkdir -p "$claims/001-T2"
+[ "$(jsdd claims --json | jq -r '.data.claims[] | select(.task == "T2") | .owner | tostring')" = null ] \
+  || fail "a claim directory without an owner is not listed with owner null: $(jsdd claims --json)"
+rm -rf "$claims/001-T2"

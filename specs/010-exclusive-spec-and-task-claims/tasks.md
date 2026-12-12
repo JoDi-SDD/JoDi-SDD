@@ -43,7 +43,7 @@
 
 ### A1 · Follow-up from verify round 1
 
-- [ ] **T7** Report a claim directory without an owner as such → AC-5 (A1/G1)
+- [x] **T7** Report a claim directory without an owner as such → AC-5 (A1/G1)
   - files: `bin/jsdd` (`claim_obj`: when `owner` can't be read and the directory still exists, read once more; still missing: `owner: null` and the other keys null; directory gone: nothing), `tests/scenarios/17-exclusive-claims.sh` (new step "a claim directory without an owner is listed with owner null": make `001-T2/` with no `owner` in the local claims directory, check `claims --json` lists it with `owner: null`, remove it)
   - check: `bash tests/scenarios/run.sh 17 16`
   - Write the step first and watch it fail. Also show the owner steps can fail: put `mkdir`, then `test_pause`, then the owner write back in `claim_place` once, run the local owner step, see it fail, and restore.

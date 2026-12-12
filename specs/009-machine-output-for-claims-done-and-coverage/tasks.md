@@ -49,16 +49,16 @@
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |
 | --- | --- | --- |
-| AC-1 | | |
-| AC-2 | | |
-| AC-3 | | |
-| AC-4 | | |
-| AC-5 | | |
-| AC-6 | | |
-| AC-7 | | |
-| AC-8 | | |
-| AC-9 | | |
-| AC-10 | | |
-| AC-11 | | |
-| AC-12 | | |
-| AC-13 | | |
+| AC-1 | pass | `bash tests/scenarios/run.sh 16`, steps "coverage as JSON: an entry per row…" and "…nothing in scope is empty; no requirements file is an error": schema, four entries, per-priority summary; FR-NONE gives empty arrays, exit 0, warning; no requirements file gives ok false, exit 1, error naming the file |
+| AC-2 | pass | scenario 16, steps "coverage as text: unchanged, for every filter" (exact text recorded before T1 for `--phase 1`, `--priority M`, `--missing`, a group, an empty scope) and "coverage as JSON…": IDs and counts equal the text for five filters; full suite (`jsdd suite 009`, 16 ok) for the rest of the text |
+| AC-3 | pass | scenario 16, steps "claim as JSON in local mode…" and "…in remote mode…" (`claim_steps` run once per mode): claimed, claimed with T1, already_yours, owner, since, stale, mode, exit 0 |
+| AC-4 | pass | same steps: another session gets held_by_other with the holder and exit 6; a waiting task gets refused/waits_on ["T1"] and exit 1; plus tasks_held_by_others, no_task_free, no_such_task; in both modes |
+| AC-5 | pass | scenario 16, step "release as JSON…": released (exit 0, claim dropped), held_by_other naming session-b (exit 1, claim kept), no_claim (exit 0) |
+| AC-6 | pass | scenario 16, steps "claims as JSON: owner, since, stale, done, and branch…" (done claim with branch main, open claim, stale claim with since 1970-01-01T00:16:40Z; `--mine`/`--prune --json` exit 2) and "…in remote mode…" (remote name, fetched_at, user and host; offline after a failed fetch with SDD_CLAIMS_REUSE=0; fetched_at null when never fetched) |
+| AC-7 | pass | scenario 16, steps "done as JSON: a failing check's capped tail…" (300 lines: tail is lines 101–300, truncated, full bytes and lines, exit_code 3, one document on stdout, exit 1; one 100 KB line cut to ≤64 KB; quotes, backslash, ANSI escape, and tab intact) and "…a passing check ticks, and a baseline's criterion reports the same" |
+| AC-8 | pass | scenario 16, step "done as JSON: a manual check runs nothing; refusals carry no data": kind manual, ticked false, tasks.md untouched; with `--manual` ticked with the note; a task with no check gives kind none |
+| AC-9 | pass | same step: an unclaimed task gives data null, "claim 008 T3 first" in errors, exit 1, and its check did not run; a ticked task gives data null, "already ticked", exit 1 |
+| AC-10 | pass | scenario 16, step "status as JSON…": every pre-existing top-level and spec field with its type, schema jsdd.status/1; claim_detail (004, stale) and task_claims (003: T1 done, T2 open); coverage equals `coverage --json` summary, null without a requirements file; scenario 14 pins the key list (now with the two new keys) |
+| AC-11 | pass | scenario 16, step "next as JSON…": action for implement (001, 005), plan (009, verify-declined 011), specify (010), verify (014), baseline (007); null for claimed-by-another (004), no task free (003), parked (012), waiting (013); every existing field present; status's next equals next --json; text lines unchanged |
+| AC-12 | pass | scenario 16: under JSDD_OUTPUT=json without --json, `coverage --missing` prints the same text, `claims` prints the listing, `claim 005 next` prints T1, `release 005 T1` prints "released 005 T1", `done 006 T3` prints "check: bash t3.sh" and no envelope |
+| AC-13 | pass | scenario 16, step "every schema and new field a client reads here is documented" (grep of docs/machine-output.md for five schemas and the new fields and outcomes); the reviewer compared the fields with the output |

@@ -59,7 +59,7 @@
   - check: `bash tests/scenarios/run.sh 17 07 11`
   - G3 (renaming on Git Bash) has no portable test: it is shown by review and by CI's Git Bash job. The run-marker step passes with `rm -rf` too; it guards against leftovers, not the rename.
 
-- [ ] **T10** Prune the leftovers of killed claims in remote mode → AC-7 (A1/G4)
+- [x] **T10** Prune the leftovers of killed claims in remote mode → AC-7 (A1/G4)
   - files: `bin/jsdd` (`prune_claims`: delete `refs/sdd-claims-snap-<pid>/*` and `<cache>.snap.<pid>` whose PID is gone; in remote mode also `.new-*`/`.del-*` in the shared cache and `<cache>.new-*` beside it), `tests/scenarios/17-exclusive-claims.sh` (step "prune drops the leftovers of killed claims in remote mode": plant a snapshot ref, a snapshot directory, and hidden cache leftovers for a PID that is not running (the first of 999999, 999998, … that `kill -0` fails on), then prune)
   - check: `bash tests/scenarios/run.sh 17 07`
 

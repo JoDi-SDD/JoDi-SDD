@@ -1872,11 +1872,21 @@ prune_claims() {
     if [ "$(task_rows "$id" "$tasks" | awk -v t="$t" '$1 == t { print $2 }')" = 1 ]; then claim_drop "$name" "$id" || true; fi
   done
   rm -rf "$tmp"
-  # Hidden leftovers of a process killed mid-move: .new-<name>.<pid>, .del-<name>.<pid>.
-  for c in "$CLAIMS"/.new-* "$CLAIMS"/.del-*; do
+  # Hidden leftovers of a process killed mid-move: .new-<name>.<pid>, .del-<name>.<pid>;
+  # in remote mode also in the shared cache, beside it (<cache>.new-*), and the
+  # snapshot directories and refs of claims that were killed (<cache>.snap.<pid>,
+  # refs/sdd-claims-snap-<pid>/).
+  local base=${SHARED_CLAIMS:-$CLAIMS} pid ref
+  for c in "$CLAIMS"/.new-* "$CLAIMS"/.del-* "$base"/.new-* "$base"/.del-* "$base".new-* "$base".snap.*; do
     [ -e "$c" ] || continue
     kill -0 "${c##*.}" 2>/dev/null || rm -rf "$c"
   done
+  if remote_mode; then
+    git -C "$ROOT" for-each-ref --format='%(refname)' refs/ | grep '^refs/sdd-claims-snap-' | while read -r ref; do
+      pid=${ref#refs/sdd-claims-snap-}; pid=${pid%%/*}
+      kill -0 "$pid" 2>/dev/null || echo "delete $ref"
+    done | git -C "$ROOT" update-ref --stdin 2>/dev/null || true
+  fi
   return 0
 }
 

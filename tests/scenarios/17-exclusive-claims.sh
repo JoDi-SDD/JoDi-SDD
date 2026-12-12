@@ -285,3 +285,15 @@ SDD_MODE=autopilot jsdd run end 001 >/dev/null || fail "run end 001 failed"
 ! ls -d "$claims"/.del-run-* >/dev/null 2>&1 || fail "run end left a hidden copy of the marker: $(ls -a "$claims")"
 git checkout -q -- specs 2>/dev/null || true
 git clean -qfd specs >/dev/null 2>&1 || true
+
+step "prune drops the leftovers of killed claims in remote mode"
+dead=999999; while kill -0 "$dead" 2>/dev/null; do dead=$((dead - 1)); done
+cache=$(cd "$A" && cd "$(git rev-parse --git-common-dir)" && pwd)/sdd-claims-remote
+git -C "$A" update-ref "refs/sdd-claims-snap-$dead/001" "$(git -C "$A" rev-parse HEAD)"
+mkdir -p "$cache.snap.$dead/001" "$cache/.new-001.$dead" "$cache/.del-001.$dead" "$cache.new-001.$dead"
+at "$A" alice claims --prune >/dev/null || fail "prune failed in remote mode"
+[ -z "$(git -C "$A" for-each-ref --format='%(refname)' refs/ | grep '^refs/sdd-claims-snap-')" ] \
+  || fail "prune left snapshot refs: $(git -C "$A" for-each-ref --format='%(refname)' refs/ | grep '^refs/sdd-claims-snap-')"
+for leftover in "$cache.snap.$dead" "$cache/.new-001.$dead" "$cache/.del-001.$dead" "$cache.new-001.$dead"; do
+  [ ! -e "$leftover" ] || fail "prune left $leftover"
+done

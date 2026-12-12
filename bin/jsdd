@@ -584,8 +584,10 @@ records() {
 # claims are ever the same commit). Every write is a push leased on the ref's
 # current value, so the remote decides who wins: a claim succeeds only if the
 # ref does not exist, a release or done only if the ref is still the one this
-# session last saw. Reads fetch refs/sdd-claims/* into refs/sdd-claims-remote/
-# and rebuild the cache, reusing a fetch younger than $FETCH_REUSE seconds.
+# session last saw. Reads reuse a fetch younger than $FETCH_REUSE seconds; a
+# read that fetches does it as a claim's snapshot does (claims_read_fetch), and
+# lists from its own copy of the cache. A write's sync fetches refs/sdd-claims/*
+# into refs/sdd-claims-remote/ and rebuilds the cache.
 # A write to a spec or task claim also moves refs/sdd-claims/gen-<ID>, the
 # spec's generation, in the same atomic push, and decides from a snapshot of
 # its own (refs/sdd-claims-snap-<pid>/, $CLAIMS.snap.<pid>): see claims_snapshot.
@@ -671,6 +673,11 @@ claims_sync() {
   if ! git -C "$ROOT" remote get-url "$CLAIMS_REMOTE" >/dev/null 2>&1; then
     echo "remote claims: no git remote '$CLAIMS_REMOTE' (set it with: git config jsdd.claimsRemote <name>)" >&2; exit 2
   fi
+  if [ "${1:-}" != write ]; then
+    claims_read_fetch "$now" && return 0
+    [ -f "$CLAIMS_STAMP" ] && sed 's/ ok$/ offline/' "$CLAIMS_STAMP" > "$CLAIMS_STAMP.$$" && mv "$CLAIMS_STAMP.$$" "$CLAIMS_STAMP"
+    return 0
+  fi
   claims_spec="+refs/sdd-claims/*:refs/sdd-claims-remote/*"
   # One round trip; without a main branch on the remote, fetch only the claims.
   if remote_git fetch -q --prune --no-tags "$CLAIMS_REMOTE" "$claims_spec" \
@@ -687,6 +694,26 @@ claims_sync() {
   fi
   [ -f "$CLAIMS_STAMP" ] && sed 's/ ok$/ offline/' "$CLAIMS_STAMP" > "$CLAIMS_STAMP.$$" && mv "$CLAIMS_STAMP.$$" "$CLAIMS_STAMP"
   return 0
+}
+
+# claims_read_fetch <now>: a read's fetch. Like a claim's snapshot, it fetches the
+# claims into this process's own refs/sdd-claims-snap-<pid>/ (a fetch into the
+# shared refs fails while another worktree's fetch holds their locks, and a slow
+# one can land after a newer one), rebuilds the shared cache from them, and points
+# CLAIMS at a copy of its own, which no other process swaps while this one reads.
+# The main branch comes in the same fetch when it can (the board lists specs only
+# on main); when its ref is busy or missing, the read fetches the claims alone.
+claims_read_fetch() {
+  local snap="refs/sdd-claims-snap-$$"
+  remote_git fetch -q --prune --no-tags "$CLAIMS_REMOTE" "+refs/sdd-claims/*:$snap/*" \
+      "+refs/heads/$MAIN_BRANCH:refs/remotes/$CLAIMS_REMOTE/$MAIN_BRANCH" ||
+    remote_git fetch -q --prune --no-tags "$CLAIMS_REMOTE" "+refs/sdd-claims/*:$snap/*" || return 1
+  SNAP_REF=$snap; SHARED_CLAIMS=$CLAIMS
+  trap claim_cleanup EXIT
+  claims_rebuild "$SNAP_REF" "$SHARED_CLAIMS"
+  printf '%s %s ok\n' "$1" "$(date '+%H:%M')" > "$CLAIMS_STAMP"
+  claims_rebuild "$SNAP_REF" "$SHARED_CLAIMS.snap.$$"
+  CLAIMS="$SHARED_CLAIMS.snap.$$"
 }
 
 # --- a claim's own snapshot (remote mode) -------------------------------------

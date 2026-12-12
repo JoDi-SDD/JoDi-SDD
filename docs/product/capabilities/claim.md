@@ -122,6 +122,19 @@ Last changed: 002 (2026-12-03)
 
 **Proven by:** AC-15: manual check, recorded in spec 002 Evidence
 
+## FR-CLAIM-20 · `jsdd claim`, `jsdd release`, and `jsdd claims` accept `--json` and report the outcome, the owner, since when, whether the claim is stale, and the claim mode, with the text command's exit codes, in local and remote mode.
+
+Last changed: 009 (2026-12-12)
+
+- When `jsdd claim <ID> [<Tn> | next] --json` runs, the system shall report the outcome (claimed, or already held by this session), the claim (spec, task if any, owner, since when, stale or not), and the claim mode (local or remote), with the same exit code as the text command. (`bin/jsdd claim_spec, claim_task, claim_report, claim_obj`)
+- If the claim is refused, the system shall report why: held by another session (with that holder, since when, and stale or not), no task of the spec can start now, every task is ticked or done, or the task waits on others, with the same exit code as the text command. (`bin/jsdd claim_spec, claim_task, claim_report`)
+- When `jsdd release <ID> [<Tn>] --json` runs, the system shall report whether the claim was released, there was no claim to release, or the release was refused because another session holds it and `--force` was not given, with the same exit code as the text command. (`bin/jsdd cmd_release, release_report`)
+- When `jsdd claims --json` runs, the system shall list every claim the text listing shows (spec, task, owner, since when, stale or not, done or not, and the branch of a done task claim), the claim mode, and whether the list comes from the last fetch because the remote is unreachable. (`bin/jsdd cmd_claims, claims_json, claims_remote_json`)
+- The claim commands shall behave the same with `--json` in local and in remote mode: the same claims are taken, refused, or released, and only the output differs. (`bin/jsdd claim_take, claim_drop`)
+- `claim`, `release`, and `claims` shall print JSON only when `--json` is given; `JSDD_OUTPUT=json` shall leave their text unchanged (DEC-20). (`bin/jsdd json_schema`)
+
+**Proven by:** AC-3, AC-4, AC-5, AC-6, AC-12 (spec 009): `bash tests/scenarios/run.sh 16`
+
 ## History
 
 | Date | Spec | Row | Change |
@@ -141,3 +154,4 @@ Last changed: 002 (2026-12-03)
 | 2026-12-03 | 002 | FR-CLAIM-13 | adds |
 | 2026-12-03 | 002 | FR-CLAIM-14 | adds |
 | 2026-12-03 | 002 | FR-CLAIM-15 | adds |
+| 2026-12-12 | 009 | FR-CLAIM-20 | adds |

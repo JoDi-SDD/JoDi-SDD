@@ -2,13 +2,13 @@
 id: 009
 title: "Machine output for claims, done, and coverage"
 type: feature
-status: in-progress
+status: done
 phase: 2
 depends_on: []
 refs: ["FR-SPEC-16", "FR-SPEC-26", "FR-SPEC-27", "FR-CLAIM-20"]
 tickets: ["#44", "#45", "#46", "#47"]
 tickets_read: "2026-12-04T11:25:00Z"
-updated: 2026-12-04
+updated: 2026-12-12
 ---
 
 # 009 · Machine output for claims, done, and coverage
@@ -149,3 +149,4 @@ The server claims the next task of spec 012 for its client.
 - 2026-12-12 Verification round 1 found gaps; fixes approved, see verify-report.md.
 - 2026-12-12 Amendment A1 planned for verification round 1: G1 and G2 as Deviations, G3 and G4 in BACKLOG.md, G5 as T10; reviewed by sdd-reviewer.
 - 2026-12-12 Implementing amendment A1 (approved by JoDi27, by running /jsdd:implement).
+- 2026-12-12 Verification round 2 converged; capability changes merged into spec.md and claim.md. Done.

@@ -122,13 +122,17 @@ Last changed: 001 (2026-12-03)
 
 **Proven by:** AC-15: `bash tests/scenarios/run.sh 11`
 
-## FR-SPEC-16 · `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents, each spec entry with the issues it lists.
+## FR-SPEC-16 · `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents, each spec entry with the issues it lists, its claim and task claims as structured data, and, where next names a skill, an action with the skill and spec; status also carries the coverage summary.
 
-Last changed: 006 (2026-12-03)
+Last changed: 009 (2026-12-12)
 
 - When `jsdd status --json` or `jsdd next --json` runs, the system shall print a `jsdd.status/1` or `jsdd.next/1` document whose spec entries carry the issues each spec lists (an empty list when ticketing is off or it lists none), as documented in `docs/machine-output.md`. (`bin/jsdd status_json, next_rows, next_json`)
+- When `jsdd status --json` runs, each spec entry shall also carry its claim as structured data (owner, since when, stale or not; none when unclaimed) and its task claims (task, owner, since when, stale or not, done or not). (`bin/jsdd status_json, claims_json, claim_obj`)
+- When `jsdd status --json` runs in a project with a requirements file, the document shall also carry the coverage summary per priority (requirements, with a spec, done), the same counts as `jsdd coverage` with no filters; without a requirements file it shall carry none. (`bin/jsdd status_json, coverage_summary_json`)
+- When an entry of `jsdd next --json`, or of the next steps inside `jsdd status --json`, names a skill to run, it shall also carry an action with the skill's name and the spec's ID; an entry that names no skill shall carry no action. (`bin/jsdd next_rows, next_json`)
+- The `status --json` and `next --json` documents shall keep every existing field with its name, type, and meaning, and keep the schema numbers `jsdd.status/1` and `jsdd.next/1`. (`bin/jsdd status_json, next_json`)
 
-**Proven by:** AC-16 (spec 001): `bash tests/scenarios/run.sh 09`; AC-8 (spec 006): `bash tests/scenarios/run.sh 14`
+**Proven by:** AC-16 (spec 001): `bash tests/scenarios/run.sh 09`; AC-8 (spec 006): `bash tests/scenarios/run.sh 14`; AC-10, AC-11 (spec 009): `bash tests/scenarios/run.sh 16 14`
 
 ## FR-SPEC-17 · `/jsdd:implement` works through the tasks in one session: claim the next task, do it, run `jsdd done`, commit when asked, and take the next.
 
@@ -145,6 +149,29 @@ Last changed: 001 (2026-12-03)
 - When `/jsdd:verify` runs on a feature, it shall run the `sdd-reviewer` in a fresh context beside its own checks, fill the Evidence table, run `jsdd suite`, and write `verify-report.md` with an outcome and a decision. (`skills/verify/SKILL.md, agents/sdd-reviewer.md`)
 
 **Proven by:** AC-18: manual check, recorded in spec 001 Evidence
+
+## FR-SPEC-26 · `jsdd coverage --json` prints a `jsdd.coverage/1` document: one entry per requirement in scope (ID, priority, text, covering specs, done) and the per-priority counts, matching the text output for the same filters.
+
+Last changed: 009 (2026-12-12)
+
+- When `jsdd coverage --json` runs, the system shall print one `jsdd.coverage/1` document with one entry per requirement row in scope (its ID, priority, text, the specs that cover it with their status, and whether it is done) and the summary counts per priority, as the text output shows them. (`bin/jsdd cmd_coverage, coverage_json, coverage_summary_json`)
+- When `jsdd coverage --json` runs with `--phase`, `--priority`, `--missing`, or requirement IDs or groups, the system shall list the same requirements and the same counts as the text output for the same arguments. (`bin/jsdd coverage_json`)
+- If no requirement is in scope, then `jsdd coverage --json` shall print a document with no entries and exit 0; if the project has no requirements file, it shall report that as an error and exit 1. Both match the text command. (`bin/jsdd cmd_coverage`)
+- `coverage` shall print JSON only when `--json` is given; `JSDD_OUTPUT=json` shall leave its text unchanged, because skills and hooks read it (DEC-20). (`bin/jsdd json_schema`)
+
+**Proven by:** AC-1, AC-2, AC-12, AC-13 (spec 009): `bash tests/scenarios/run.sh 16`
+
+## FR-SPEC-27 · `jsdd done --json` reports whether it ticked, the check that ran, its exit code, a capped tail of its output, and the output's total size; a manual check is reported as manual and nothing runs.
+
+Last changed: 009 (2026-12-12)
+
+- When `jsdd done <ID> <Tn> --json` or `jsdd done <ID> AC-n --json` runs a check, the system shall report whether it ticked, the check that ran, its exit code, the end of its output, and the output's total size, with the same exit code as the text command, and shall print nothing else on stdout. (`bin/jsdd cmd_done, done_report, json_wrap`)
+- The end of a check's output in `done --json` shall be its last 200 lines, cut to their last 64 KB when those lines are longer, and the total size shall count all of the output. (`bin/jsdd done_report`)
+- If the task's check is `manual:`, then `done --json` without `--manual` shall report the check as manual, run nothing, and not tick; with `--manual "<note>"` it shall tick as today and report the check as manual with the note. (`bin/jsdd cmd_done`)
+- If `done --json` refuses before running a check (no claim, already ticked, more than one check, a frozen check that changed, an unknown task), then the system shall run nothing and report the refusal, with the same exit code as the text command. (`bin/jsdd cmd_done`)
+- `done` shall print JSON only when `--json` is given; `JSDD_OUTPUT=json` shall leave its text unchanged (DEC-20). (`bin/jsdd json_schema`)
+
+**Proven by:** AC-7, AC-8, AC-9, AC-12 (spec 009): `bash tests/scenarios/run.sh 16`
 
 ## History
 
@@ -170,3 +197,6 @@ Last changed: 001 (2026-12-03)
 | 2026-12-03 | 001 | FR-SPEC-18 | adds |
 | 2026-12-03 | 006 | FR-SPEC-10 | modifies |
 | 2026-12-03 | 006 | FR-SPEC-16 | modifies |
+| 2026-12-12 | 009 | FR-SPEC-16 | modifies |
+| 2026-12-12 | 009 | FR-SPEC-26 | adds |
+| 2026-12-12 | 009 | FR-SPEC-27 | adds |

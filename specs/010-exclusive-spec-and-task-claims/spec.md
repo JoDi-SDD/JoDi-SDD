@@ -102,3 +102,4 @@ Two clones in remote mode race a spec claim against a task claim on the same spe
 - 2026-12-12 Clarified: paraphrase approved, R6 and AC-7 for interrupted claims, race rounds set in AC-1 and AC-2, same-session claims stay allowed.
 - 2026-12-12 Approved (by JoDi27, by running /jsdd:plan).
 - 2026-12-12 Planned: plan.md and tasks.md (6 tasks), after three rounds of plan review.
+- 2026-12-12 Plan review round 4: no blocking findings; snapshots for done and prune, which chain is validated, and prune's generation deletion written into the plan and T4/T5.

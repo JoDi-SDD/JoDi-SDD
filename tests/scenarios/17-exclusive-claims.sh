@@ -5,7 +5,7 @@
 # widens the race windows so the steps would fail on code that has them.
 # shellcheck source=tests/scenarios/lib.sh
 . "$(dirname "$0")/lib.sh"
-command -v jq >/dev/null || { echo "  (skipped: needs jq)"; exit 0; }
+command -v jq >/dev/null || skip "needs jq"
 project
 jsdd init >/dev/null
 spec=$(jsdd new feature "Raced work")

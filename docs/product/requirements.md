@@ -29,7 +29,7 @@
 | FR-SPEC-13 | After a verification, `jsdd next` follows the report's Decision, and an amendment's new task takes away "ready to verify". | code: `bin/jsdd` `records`, `next_rows` | S |
 | FR-SPEC-14 | `jsdd coverage` counts a requirement row as covered when a spec's `refs` name it, and as done when every covering spec that is not dropped is done, with totals per priority. | code: `bin/jsdd` `spec_refs`, `coverage_rows` | M |
 | FR-SPEC-15 | `jsdd suite <ID>` runs the full test command and records the result; a feature is not ready for review without a clean, committed pass on unchanged code. | code: `bin/jsdd` `cmd_suite`, `pr_ready` | M |
-| FR-SPEC-16 | `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents, each spec entry with the issues it lists. | code: `bin/jsdd` `status_json`, `next_json` | S |
+| FR-SPEC-16 | `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents, each spec entry with the issues it lists, its claim and task claims as structured data, and, where next names a skill, an action with the skill and spec; status also carries the coverage summary. | code: `bin/jsdd` `status_json`, `next_json`; #47 | S |
 | FR-SPEC-17 | `/jsdd:implement` works through the tasks in one session: claim the next task, do it, run `jsdd done`, commit when asked, and take the next. | code: `skills/implement/SKILL.md` | M |
 | FR-SPEC-18 | `/jsdd:verify` on a feature runs the `sdd-reviewer` in a fresh context beside its own checks, fills the Evidence table, runs `jsdd suite`, and writes `verify-report.md` with an outcome and a decision. | code: `skills/verify/SKILL.md`, `agents/sdd-reviewer.md` | M |
 | FR-SPEC-20 | `jsdd new fix <title>` creates a short spec for a small change, with no separate `plan.md` (type name per ND-01). | ROADMAP idea 2 | M |
@@ -38,6 +38,8 @@
 | FR-SPEC-23 | A fix spec cites requirements, and counts in `jsdd coverage` and on the board like any other spec. | ROADMAP idea 2 | M |
 | FR-SPEC-24 | `/jsdd:implement` hands each task to a fresh context, given the spec, the task's plan excerpt, and its acceptance criteria (unit per ND-03, wording per ND-04). | ROADMAP idea 3 | M |
 | FR-SPEC-25 | During `/jsdd:implement`, the coordinating session claims tasks, hands them out, and runs `jsdd done`; it does not edit code itself. | ROADMAP idea 3 | M |
+| FR-SPEC-26 | `jsdd coverage --json` prints a `jsdd.coverage/1` document: one entry per requirement in scope (ID, priority, text, covering specs, done) and the per-priority counts, matching the text output for the same filters. | #44 | S |
+| FR-SPEC-27 | `jsdd done --json` reports whether it ticked, the check that ran, its exit code, a capped tail of its output, and the output's total size; a manual check is reported as manual and nothing runs. | #46 | S |
 
 ### 1.2 Parallel sessions and claims (FR-CLAIM)
 
@@ -60,6 +62,7 @@
 | FR-CLAIM-13 | While the remote is unreachable, the system shall refuse writes (claim, release, done, new, prune, `auto run`), serve reads from the last fetch and say so, and with `SDD_CLAIMS=local` claim offline and warn about those claims on later reads. | code: `bin/jsdd claims_sync, local_leftovers` | S |
 | FR-CLAIM-14 | When `jsdd claims --prune` runs, the system shall drop claims on done or dropped specs, done task claims whose task is ticked, and ID reservations whose spec is on main (in this checkout, or on the remote's main in remote mode), and keep open claims on open specs and claims whose spec it cannot see. | code: `bin/jsdd prune_claims` | S |
 | FR-CLAIM-15 | The system shall mark claims older than `SDD_STALE_HOURS` (default 8) as "(stale)" in listings and free none of them by itself. | code: `bin/jsdd stale, claim_desc` | C |
+| FR-CLAIM-20 | `jsdd claim`, `jsdd release`, and `jsdd claims` accept `--json` and report the outcome, the owner, since when, whether the claim is stale, and the claim mode, with the text command's exit codes, in local and remote mode. | #45 | S |
 
 ### 1.3 Modes and unattended work (FR-AUTO)
 

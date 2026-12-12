@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **JSON for claims, ticking, and coverage** ([#44](https://github.com/JoDi-SDD/JoDi-SDD/issues/44), [#45](https://github.com/JoDi-SDD/JoDi-SDD/issues/45), [#46](https://github.com/JoDi-SDD/JoDi-SDD/issues/46), [#47](https://github.com/JoDi-SDD/JoDi-SDD/issues/47)). For clients that drive the kit, such as an MCP server. Nothing changes in the text output.
+  - `jsdd coverage --json` (`jsdd.coverage/1`): one entry per requirement and the per-priority counts, with the same filters as the text.
+  - `jsdd claim`, `jsdd release`, and `jsdd claims` with `--json` (`jsdd.claim/1`, `jsdd.release/1`, `jsdd.claims/1`): the outcome, who holds the claim, since when, whether it is stale, and the claim mode, with the same exit codes.
+  - `jsdd done --json` (`jsdd.done/1`): whether it ticked, the check, its exit code, the last 200 lines of its output (at most 64 KB) and the size of all of it; a manual check is reported, not run.
+  - `status --json` and `next --json` gain fields, with the same schema numbers: each spec's `claim_detail` and `task_claims`, the `coverage` summary, and an `action` (`{ skill, spec }`) next to each step that names a skill.
+  - These five commands print JSON only with `--json`: skills and hooks read their text, so `JSDD_OUTPUT=json` leaves them alone (DEC-20).
+
 ## 0.12.0 (2026-12-04)
 
 - **Specs from several issues** (with ticketing on). `/jsdd:specify #51 #52 owner/repo#9` drafts one spec from several issues, in any mix of `#n`, `owner/repo#n`, and URLs: one paraphrase for them all, each part tagged with its issue, approved once at `ticket.paraphrase`, and one `tickets_read` time. Issues the spec delivers in full go in `tickets`; one it only partly covers goes in `refs` as its bare reference. A reference that can't be read or isn't an issue is asked about, never dropped. `jsdd pr` now ends the body with a non-closing `Refs <reference>` line for each issue reference in `refs`, after the `Closes` lines; a spec that already lists a bare `#n` in `refs` gets that line too.

@@ -878,37 +878,82 @@ note_unmerged() {
     done
 }
 
+# say <text>: a line on stdout in text mode only; JSON mode prints its data instead.
+say() { [ -n "$JSON" ] || printf '%s\n' "$*"; }
+
+# claim_report <outcome> <reason> <ID> <Tn> [<claim> [<others> [<waits>]]]: in
+# JSON mode, a claim's outcome as the data of jsdd.claim/1: claimed,
+# already_yours, held_by_other, or refused with a reason; the claim (this
+# session's, or the holder's), the blocking claims, and the tasks it waits on.
+claim_report() {
+  [ -n "$JSON" ] || return 0
+  local claim=null
+  [ -z "${5:-}" ] || claim=$(claim_obj "$5")
+  jq -n -c --arg outcome "$1" --arg reason "$2" --arg spec "$3" --arg task "$4" --arg mode "$(claims_mode)" \
+    --argjson claim "$claim" --argjson others "${6:-[]}" --arg waits "${7:-}" '
+    { outcome: $outcome, reason: (if $reason == "" then null else $reason end), spec: $spec,
+      task: (if $task == "" then null else $task end), mode: $mode, claim: $claim, others: $others,
+      waits_on: ($waits | split(",") | map(select(length > 0))) }'
+}
+
+# others_tasks_json <ID>: the unfinished task claims other sessions hold on a spec, as JSON.
+others_tasks_json() {
+  local c name
+  for c in "$CLAIMS/$1"-T*/; do
+    [ -d "$c" ] && [ ! -f "$c/done" ] || continue
+    name=$(basename "$c")
+    mine "$name" || claim_obj "$name"
+  done | jq -s -c .
+}
+
 claim_spec() {
   local id=$1 busy
-  if [ -d "$CLAIMS/$id" ] && mine "$id"; then echo "$id already claimed by you"; return; fi
+  if [ -d "$CLAIMS/$id" ] && mine "$id"; then
+    say "$id already claimed by you"; claim_report already_yours "" "$id" "" "$id"; return
+  fi
   busy=$(others_tasks "$id")
   if [ -n "$busy" ]; then
+    claim_report refused tasks_held_by_others "$id" "" "" "$(others_tasks_json "$id")"
     printf '%s has tasks claimed by other sessions:\n%s\n' "$id" "$busy" >&2; exit 1
   fi
   if ! claim_take "$id"; then
+    claim_report held_by_other "" "$id" "" "$id"
     echo "$id is claimed $(claim_desc "$id")" >&2; exit 6
   fi
   event claim "spec=$id"
-  echo "claimed $id"
+  say "claimed $id"
+  claim_report claimed "" "$id" "" "$id"
 }
 
 claim_task() {
-  local id=$1 f="$2/tasks.md" t row ticked state
-  [ -f "$f" ] || { echo "$id has no tasks.md" >&2; exit 1; }
+  local id=$1 f="$2/tasks.md" t row ticked state held
+  [ -f "$f" ] || { claim_report refused no_tasks_md "$id" ""; echo "$id has no tasks.md" >&2; exit 1; }
   if [ -d "$CLAIMS/$id" ] && ! mine "$id"; then
+    claim_report held_by_other "" "$id" "" "$id"
     echo "$id is claimed $(claim_desc "$id")" >&2; exit 6
   fi
   if [ "$3" = next ]; then
     # Resume a task this session already holds.
     t=$(task_rows "$id" "$f" | awk '!found && $2 == 0 && $4 == "mine" { print $1; found = 1 }')
-    if [ -n "$t" ]; then echo "$t"; echo "($id $t is already claimed by you)" >&2; return; fi
+    if [ -n "$t" ]; then
+      say "$t"; claim_report already_yours "" "$id" "$t" "$id-$t"
+      echo "($id $t is already claimed by you)" >&2; return
+    fi
     # If another session takes the pick first, mkdir fails and the next pick skips it.
     while t=$(pick_task "$id" "$f") && [ -n "$t" ]; do
-      if claim_take "$id-$t"; then event claim "spec=$id" "task=$t"; echo "$t"; note_unmerged "$id" "$f" "$t"; return; fi
+      if claim_take "$id-$t"; then
+        event claim "spec=$id" "task=$t"; say "$t"; claim_report claimed "" "$id" "$t" "$id-$t"
+        note_unmerged "$id" "$f" "$t"; return
+      fi
     done
     if [ "$(task_note "$id" "$f")" = "all tasks done" ]; then
+      claim_report refused all_tasks_done "$id" ""
       echo "every task of $id is ticked or done; next: /jsdd:verify $id" >&2; exit 1
     fi
+    held=$(task_rows "$id" "$f" | while read -r t ticked _ state; do
+      if [ "$ticked" = 0 ] && { [ "$state" = mine ] || [ "$state" = other ]; }; then claim_obj "$id-$t"; fi
+    done | jq -s -c .)
+    claim_report refused no_task_free "$id" "" "" "$held"
     echo "no task of $id can start now:" >&2
     task_gates "$id" "$f" | while read -r t ticked _ state gate; do
       [ "$ticked" = 1 ] && continue
@@ -921,22 +966,26 @@ claim_task() {
   fi
   t=$(norm_task "$3")
   row=$(task_gates "$id" "$f" | awk -v t="$t" '$1 == t')
-  [ -n "$row" ] || { echo "$id has no task $t" >&2; exit 1; }
+  [ -n "$row" ] || { claim_report refused no_such_task "$id" "$t"; echo "$id has no task $t" >&2; exit 1; }
   read -r _ ticked _ state gate <<EOF
 $row
 EOF
-  [ "$ticked" = 1 ] && { echo "$id $t is already ticked" >&2; exit 1; }
+  [ "$ticked" = 1 ] && { claim_report refused already_ticked "$id" "$t"; echo "$id $t is already ticked" >&2; exit 1; }
   case $state in
-    mine) echo "$t"; echo "($id $t is already claimed by you)" >&2; return ;;
-    done) echo "$id $t is already done (claim marked done)" >&2; exit 1 ;;
-    other) echo "$id $t is claimed $(claim_desc "$id-$t")" >&2; exit 6 ;;
+    mine) say "$t"; claim_report already_yours "" "$id" "$t" "$id-$t"; echo "($id $t is already claimed by you)" >&2; return ;;
+    done) claim_report refused already_done "$id" "$t" "$id-$t"; echo "$id $t is already done (claim marked done)" >&2; exit 1 ;;
+    other) claim_report held_by_other "" "$id" "$t" "$id-$t"; echo "$id $t is claimed $(claim_desc "$id-$t")" >&2; exit 6 ;;
   esac
   if [ "$gate" != - ]; then
+    claim_report refused waits_on "$id" "$t" "" "[]" "$gate"
     echo "$id $t waits on $(gate_list "$gate"); claim it with \`claim $id next\` once they are finished" >&2; exit 1
   fi
-  claim_take "$id-$t" || { echo "$id $t is claimed $(claim_desc "$id-$t")" >&2; exit 6; }
+  if ! claim_take "$id-$t"; then
+    claim_report held_by_other "" "$id" "$t" "$id-$t"; echo "$id $t is claimed $(claim_desc "$id-$t")" >&2; exit 6
+  fi
   event claim "spec=$id" "task=$t"
-  echo "$t"
+  say "$t"
+  claim_report claimed "" "$id" "$t" "$id-$t"
   note_unmerged "$id" "$f" "$t"
 }
 
@@ -980,20 +1029,22 @@ strs_json() { jq -n -c '$ARGS.positional' --args "$@"; }
 
 # json_wrap <schema> <command...>: run the command, which prints its data as
 # JSON, and print the envelope. Returns the command's exit code.
+# The data goes to jq in a file, never on its command line: a check's output
+# tail in "done" can be larger than Windows allows a command line to be.
 json_wrap() {
-  local schema=$1 out err rc=0 data
+  local schema=$1 out err dataf rc=0
   shift
-  err=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX")
-  out=$("$@" 2>"$err") || rc=$?
-  data=$(printf '%s' "$out" | jq -c -s 'if length == 1 then .[0] else null end' 2>/dev/null) || data=null
-  [ -n "$data" ] || data=null
-  jq -n --arg schema "$schema" --arg v "$(jsdd_version)" --argjson data "$data" --argjson rc "$rc" \
+  err=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX"); out=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX"); dataf=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX")
+  ("$@") >"$out" 2>"$err" || rc=$?
+  jq -c -s 'if length == 1 then .[0] else null end' "$out" >"$dataf" 2>/dev/null || echo null >"$dataf"
+  [ -s "$dataf" ] || echo null >"$dataf"
+  jq -n --arg schema "$schema" --arg v "$(jsdd_version)" --slurpfile data "$dataf" --argjson rc "$rc" \
     --arg code "$(exit_name "$rc")" --arg err "$(tr -d '\r' <"$err")" '
     ($err | split("\n") | map(select(length > 0))) as $lines
-    | { schema: $schema, jsdd: $v, ok: ($rc == 0), exit: $rc, data: $data,
+    | { schema: $schema, jsdd: $v, ok: ($rc == 0), exit: $rc, data: $data[0],
         warnings: (if $rc == 0 then $lines else [] end),
         errors: (if $rc == 0 then [] else [{ code: $code, message: (if ($lines | length) > 0 then $lines | join("\n") else "exit \($rc): \($code)" end) }] end) }'
-  rm -f "$err"
+  rm -f "$err" "$out" "$dataf"
   return "$rc"
 }
 
@@ -1073,11 +1124,12 @@ board() {
 # next_rows: what "next" shows, one tab-separated line each: kind, id, type,
 # status, title, then for "ready" the command to run, for "parked" the gate and
 # reason, for "waiting" the specs it waits on (comma-separated), for "blocked"
-# why, then the spec's tickets (comma-separated, or "-"). Kinds come in that order; within "ready", in the order to work on them.
+# why, then the spec's tickets (comma-separated, or "-"), then the skill the
+# line names, for a client that runs skills its own way ("-" when it names none). Kinds come in that order; within "ready", in the order to work on them.
 next_rows() {
   records | sort | awk -F '\t' '
     { id[NR] = $1; st[$1] = $3; deps[$1] = $5; title[$1] = $9; open[$1] = $8; type[$1] = $2; sclaim[$1] = $11; tnote[$1] = $12; parked[$1] = $13; tickets[$1] = ($14 == "" ? "-" : $14) }
-    function row(kind, k, more) { t = title[k]; gsub(/\t/, " ", t); printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", kind, k, type[k], st[k], t, more, tickets[k] }
+    function row(kind, k, more, sk) { t = title[k]; gsub(/\t/, " ", t); printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", kind, k, type[k], st[k], t, more, tickets[k], (sk == "" ? "-" : sk) }
     END {
       rank["in-progress"] = 1; rank["planned"] = 2; rank["approved"] = 3; rank["draft"] = 4
       for (r = 1; r <= 4; r++) for (i = 1; i <= NR; i++) {
@@ -1086,26 +1138,27 @@ next_rows() {
         if (deps[k] != "-") { m = split(deps[k], d, ","); for (j = 1; j <= m; j++) if (st[d[j]] != "done") waiting = waiting "," d[j] }
         if (waiting != "") { blockedby[k] = substr(waiting, 2); continue }
         if (parked[k] != "-") continue
+        sk = ""
         if (sclaim[k] != "-") {
           hint = "claimed " sclaim[k]
           if (type[k] == "spike") hint = hint "; add notes to its Inbox"
         }
-        else if (type[k] == "spike") hint = "/jsdd:spike " k
-        else if (type[k] == "baseline") hint = (st[k] == "draft" ? "/jsdd:baseline " : "/jsdd:verify ") k
-        else if (tnote[k] == "all tasks done") hint = "/jsdd:verify " k
+        else if (type[k] == "spike") { hint = "/jsdd:spike " k; sk = "spike" }
+        else if (type[k] == "baseline") { sk = (st[k] == "draft" ? "baseline" : "verify"); hint = "/jsdd:" sk " " k }
+        else if (tnote[k] == "all tasks done") { hint = "/jsdd:verify " k; sk = "verify" }
         else if (tnote[k] ~ /^no task free/) hint = tnote[k]
-        else if (st[k] == "in-progress" || st[k] == "planned") hint = "/jsdd:implement " k (tnote[k] != "-" ? "   (" tnote[k] ")" : "")
-        else if (tnote[k] == "verify spec change") hint = "/jsdd:specify " k ", then /jsdd:plan " k "   (spec change from verify)"
-        else if (open[k] > 0) hint = "/jsdd:specify " k "   (" open[k] " open questions)"
-        else if (st[k] == "approved") hint = "/jsdd:plan " k
-        else hint = "review spec, then /jsdd:plan " k
-        row("ready", k, hint)
+        else if (st[k] == "in-progress" || st[k] == "planned") { hint = "/jsdd:implement " k (tnote[k] != "-" ? "   (" tnote[k] ")" : ""); sk = "implement" }
+        else if (tnote[k] == "verify spec change") { hint = "/jsdd:specify " k ", then /jsdd:plan " k "   (spec change from verify)"; sk = "specify" }
+        else if (open[k] > 0) { hint = "/jsdd:specify " k "   (" open[k] " open questions)"; sk = "specify" }
+        else if (st[k] == "approved") { hint = "/jsdd:plan " k; sk = "plan" }
+        else { hint = "review spec, then /jsdd:plan " k; sk = "plan" }
+        row("ready", k, hint, sk)
       }
       for (i = 1; i <= NR; i++) if (parked[id[i]] != "-" && st[id[i]] != "done" && st[id[i]] != "dropped") row("parked", id[i], parked[id[i]])
       for (i = 1; i <= NR; i++) {
         k = id[i]
         if (k in blockedby) row("waiting", k, blockedby[k])
-        else if (st[k] == "blocked" && tnote[k] == "verify declined") row("blocked", k, "verification declined; resume with /jsdd:plan " k)
+        else if (st[k] == "blocked" && tnote[k] == "verify declined") row("blocked", k, "verification declined; resume with /jsdd:plan " k, "plan")
         else if (st[k] == "blocked") row("blocked", k, "see spec")
       }
     }'
@@ -1127,7 +1180,8 @@ next_json() {
   next_rows | jq -R -s -c '
     split("\n") | map(select(length > 0) | split("\t")) as $r
     | def base: { id: .[1], type: .[2], status: .[3], title: .[4],
-                  tickets: (if (.[6] // "-") == "-" then [] else (.[6] | split(",")) end) };
+                  tickets: (if (.[6] // "-") == "-" then [] else (.[6] | split(",")) end),
+                  action: (if (.[7] // "-") == "-" then null else { skill: .[7], spec: .[1] } end) };
       { ready:   [$r[] | select(.[0] == "ready")   | base + { next: .[5] }],
         parked:  [$r[] | select(.[0] == "parked")  | base + { gate: (.[5] | split(": ")[0]), reason: (.[5] | split(": ")[1:] | join(": ")) }],
         waiting: [$r[] | select(.[0] == "waiting") | base + { waiting_on: (.[5] | split(",")) }],
@@ -1147,7 +1201,7 @@ cmd_claim() {
 
 cmd_release() {
   [ $# -ge 1 ] || { usage >&2; exit 2; }
-  local id name a t="" force=0
+  local id name a t="" force=0 claim=null
   id=$(norm_id "$1"); shift
   for a in "$@"; do
     case $a in
@@ -1157,13 +1211,24 @@ cmd_release() {
     esac
   done
   name=$id; [ -n "$t" ] && name="$id-$t"
-  [ -d "$CLAIMS/$name" ] || { echo "no claim on $id $t"; return; }
+  [ -d "$CLAIMS/$name" ] || { say "no claim on $id $t"; release_report no_claim "$id" "$t"; return; }
   if [ $force = 0 ] && ! mine "$name"; then
+    release_report held_by_other "$id" "$t" "$(claim_obj "$name")"
     echo "$id $t is claimed $(claim_desc "$name"); use --force if that session is gone" >&2; exit 1
   fi
+  [ -z "$JSON" ] || claim=$(claim_obj "$name")
   claim_drop "$name" || exit 1
   event release "spec=$id" ${t:+"task=$t"}
-  echo "released $id $t"
+  say "released $id $t"
+  release_report released "$id" "$t" "$claim"
+}
+
+# release_report <outcome> <ID> <Tn> [<claim JSON>]: in JSON mode, the data of
+# jsdd.release/1: released, no_claim, or held_by_other, with the claim.
+release_report() {
+  [ -n "$JSON" ] || return 0
+  jq -n -c --arg outcome "$1" --arg spec "$2" --arg task "$3" --arg mode "$(claims_mode)" --argjson claim "${4:-null}" '
+    { outcome: $outcome, spec: $spec, task: (if $task == "" then null else $task end), mode: $mode, claim: $claim }'
 }
 
 # task_line <tasks.md> <Tn>: "<line number><TAB><line>" of the task, outside
@@ -1250,9 +1315,41 @@ task_check() {
 # done: the only way a task gets ticked. Runs the task's check from the
 # repository root and ticks the task only when the check exits 0. A baseline
 # spec has no tasks: its acceptance criteria in spec.md are ticked the same way.
+# done_check_kind <task_check result>: "manual" for a check: manual:, "none"
+# for a task with no check at all.
+done_check_kind() { case $1 in manual*) echo manual ;; *) echo none ;; esac; }
+
+# done_report <ID> <Tn|AC-n> <ticked> <kind> <command> <note> <exit code> <output file> [already]:
+# in JSON mode, the data of jsdd.done/1. The output is the check's last 200
+# lines, cut to their last 64 KB, with the size of all of it; jq reads the tail
+# from a file, so its size never hits a command-line limit.
+done_report() {
+  [ -n "$JSON" ] || return 0
+  local of=${8:-} tf bytes=0 lines=0 tbytes=0 last
+  tf=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX")
+  if [ -n "$of" ]; then
+    tail -n 200 "$of" | tail -c 65536 >"$tf"
+    bytes=$(($(wc -c <"$of"))); lines=$(($(wc -l <"$of"))); tbytes=$(($(wc -c <"$tf")))
+    if [ "$bytes" -gt 0 ]; then
+      last=$(tail -c 1 "$of" | od -An -c | tr -d ' ')
+      [ "$last" = '\n' ] || lines=$((lines + 1))
+    fi
+  fi
+  jq -n -c --arg spec "$1" --arg item "$2" --argjson ticked "$3" --arg kind "${4:-}" --arg cmd "${5:-}" --arg note "${6:-}" \
+    --arg rc "${7:-}" --arg has "$of" --rawfile tail "$tf" --argjson bytes "$bytes" --argjson lines "$lines" \
+    --argjson tbytes "$tbytes" --arg already "${9:-}" '
+    def n: if . == "" then null else . end;
+    { spec: $spec, item: $item, ticked: $ticked, already_ticked: ($already != ""),
+      check: (if $kind == "" then null else { kind: $kind, command: ($cmd | n), note: ($note | n) } end),
+      exit_code: (if $rc == "" then null else ($rc | tonumber) end),
+      output: (if $has == "" then null
+               else { tail: $tail, bytes: $bytes, lines: $lines, truncated: ($tbytes < $bytes) } end) }'
+  rm -f "$tf"
+}
+
 cmd_done() {
   [ $# -ge 2 ] || { usage >&2; exit 2; }
-  local id dir f t ac="" row tab n line cmd kind body last sub note="" rc tmp crlf frozen
+  local id dir f t ac="" row tab n line cmd kind body last sub note="" rc tmp crlf frozen outf=""
   id=$(norm_id "$1")
   case $2 in [Aa][Cc]*) ac=1; t=$(norm_ac "$2") ;; *) t=$(norm_task "$2") ;; esac
   shift 2
@@ -1281,8 +1378,11 @@ cmd_done() {
   case $line in *"- [x]"*|*"- [X]"*)
     # A tick whose claim could not be marked done (remote unreachable): mark it now.
     if [ -z "$ac" ] && [ ! -f "$CLAIMS/$id-$t/done" ]; then
+      done_report "$id" "$t" true "" "" "" "" "" already
       claim_mark_done "$id-$t" || exit 1
-      echo "$id $t is already ticked; marked its claim done"; return
+      say "$id $t is already ticked; marked its claim done"
+      [ -z "$JSON" ] || echo "$id $t is already ticked; marked its claim done" >&2
+      return
     fi
     echo "$id $t is already ticked" >&2; exit 1 ;;
   esac
@@ -1305,12 +1405,23 @@ cmd_done() {
 
   if [ -n "$cmd" ]; then
     [ -z "$note" ] || { echo "$id $t has a check command; --manual is only for manual checks" >&2; exit 1; }
-    echo "check: $cmd"
-    rc=0; (cd "$ROOT" && bash -c "$cmd") || rc=$?
+    say "check: $cmd"
+    rc=0
+    if [ -n "$JSON" ]; then
+      # A client gets the check's output as a capped tail, never as a stream.
+      outf=$(mktemp "${TMPDIR:-/tmp}/jsdd.XXXXXX")
+      (cd "$ROOT" && bash -c "$cmd") >"$outf" 2>&1 </dev/null || rc=$?
+    else
+      (cd "$ROOT" && bash -c "$cmd") || rc=$?
+    fi
     if [ $rc -ne 0 ]; then
+      done_report "$id" "$t" false command "$cmd" "" "$rc" "$outf"
+      rm -f "$outf"
       echo "check failed (exit $rc); $id $t not ticked" >&2; exit 1
     fi
   elif [ -z "$note" ]; then
+    # A client tells "a person has to check this" apart from the other refusals.
+    done_report "$id" "$t" false "$(done_check_kind "$kind")" "" ""
     echo "$id $t has no check command in backticks after 'check:'." >&2
     echo "For a manual check, run: jsdd done $id $t --manual \"<who checked what>\"" >&2
     exit 1
@@ -1337,10 +1448,16 @@ cmd_done() {
       printf "%s- checked: %s (%s)%s\n", ENVIRON["SUB"], ENVIRON["NOTE"], ENVIRON["DATE"], (crlf ? "\r" : "")
     }' "$f" > "$tmp" && mv "$tmp" "$f"
   event "$([ -n "$ac" ] && echo ac.done || echo task.done)" "spec=$id" "$([ -n "$ac" ] && echo "ac=$t" || echo "task=$t")" "check=$([ -n "$cmd" ] && echo passed || echo manual)"
-  if [ -n "$cmd" ]; then echo "check passed; ticked $id $t"; else echo "ticked $id $t (manual check recorded)"; fi
+  if [ -n "$cmd" ]; then say "check passed; ticked $id $t"; else say "ticked $id $t (manual check recorded)"; fi
+  if [ -n "$cmd" ]; then done_report "$id" "$t" true command "$cmd" "" 0 "$outf"
+  else done_report "$id" "$t" true "$(done_check_kind "$kind")" "" "$note"
+  fi
+  rm -f "$outf"
   [ -n "$ac" ] || claim_mark_done "$id-$t" || exit 1
   if [ -z "$ac" ] && [ "$(task_note "$id" "$f")" = "all tasks done" ]; then
-    echo "every task of $id is ticked; next: /jsdd:verify $id"
+    if [ -n "$JSON" ]; then echo "every task of $id is ticked; next: /jsdd:verify $id" >&2
+    else echo "every task of $id is ticked; next: /jsdd:verify $id"
+    fi
   fi
 }
 
@@ -1411,6 +1528,48 @@ prune_claims() {
   return 0
 }
 
+# claim_obj <claim>: a claim as JSON, the shape every claim takes in JSON
+# output: spec, task (null for a spec claim), owner, user and host (remote
+# mode), since (UTC), stale, done, and the branch a done task claim was done on.
+claim_obj() {
+  local name=$1 task="" done=false st=false
+  case $name in *-T*) task=${name#*-} ;; esac
+  [ ! -f "$CLAIMS/$name/done" ] || done=true
+  if stale "$name"; then st=true; fi
+  jq -n -c --arg spec "${name%%-*}" --arg task "$task" --arg owner "$(claim_get "$name" owner)" \
+    --arg user "$(claim_get "$name" user)" --arg host "$(claim_get "$name" host)" \
+    --arg since "$(claim_get "$name" since)" --arg branch "$(claim_get "$name" branch)" \
+    --argjson stale "$st" --argjson done "$done" '
+    def n: if . == "" then null else . end;
+    { spec: $spec, task: ($task | n), owner: ($owner | n), user: ($user | n), host: ($host | n),
+      since: (if $since == "" then null else ($since | tonumber | todate) end),
+      stale: $stale, done: $done, branch: ($branch | n) }'
+}
+
+# claims_json [<ID>]: every spec and task claim, done ones included, as a JSON
+# array (the claims "jsdd claims" lists); with an ID, only that spec's.
+claims_json() {
+  local c
+  for c in "$CLAIMS"/${1:-[0-9]}*/; do
+    [ -d "$c" ] || continue
+    claim_obj "$(basename "$c")"
+  done | jq -s -c .
+}
+
+# claims_remote_json: where remote claims come from, as JSON (null in local
+# mode): the remote's name, when it was last fetched, and whether the last
+# fetch failed, so the list comes from the cache.
+claims_remote_json() {
+  remote_mode || { echo null; return 0; }
+  local at="" state=""
+  [ ! -f "$CLAIMS_STAMP" ] || read -r at _ state < "$CLAIMS_STAMP"
+  jq -n -c --arg name "$CLAIMS_REMOTE" --arg at "$at" --arg state "$state" '
+    { name: $name, fetched_at: (if $at == "" then null else ($at | tonumber | todate) end),
+      offline: ($state == "offline") }'
+}
+
+claims_mode() { if remote_mode; then echo remote; else echo local; fi; }
+
 cmd_claims() {
   local out c held=""
   case ${1:-} in
@@ -1426,6 +1585,12 @@ cmd_claims() {
     "") ;;
     *) echo "usage: jsdd claims [--prune | --mine]" >&2; exit 2 ;;
   esac
+  if [ -n "$JSON" ]; then
+    local_leftovers >&2
+    jq -n -c --arg mode "$(claims_mode)" --argjson remote "$(claims_remote_json)" --argjson claims "$(claims_json)" \
+      '{ mode: $mode, remote: $remote, claims: $claims }'
+    return
+  fi
   claims_banner
   local_leftovers
   out=$(list_claims all)
@@ -1506,6 +1671,37 @@ coverage_summary() {
     }'
 }
 
+# coverage_summary_json: coverage_rows on stdin as the per-priority counts the
+# text summary shows, in its order: [{ priority, total, with_spec, done }].
+coverage_summary_json() {
+  tsv_json id priority specs state text | jq -c '
+    . as $r | ["M", "S", "C", "W", null]
+    | map(. as $p | [$r[] | select(.priority == $p)]
+          | select(length > 0)
+          | { priority: $p, total: length, with_spec: (map(select(.state != "none")) | length),
+              done: (map(select(.state == "done")) | length) })'
+}
+
+# coverage_json <scope> <priority> <missing>: coverage_rows on stdin as the
+# data of jsdd.coverage/1. The summary counts every row in scope; the
+# requirements list gets --priority and --missing, as the text table does.
+coverage_json() {
+  local rows summary
+  rows=$(cat)
+  summary=$(printf '%s' "$rows" | coverage_summary_json)
+  printf '%s' "$rows" | tsv_json id priority specs state text | jq -c \
+    --arg scope "$1" --arg pri "$2" --arg missing "$3" --argjson summary "$summary" '
+    { scope: ($scope | split(" ") | map(select(length > 0))),
+      filters: { priority: (if $pri == "" then null else $pri end), missing: ($missing != "") },
+      requirements: [ .[]
+        | select($pri == "" or .priority == $pri)
+        | select($missing == "" or .state == "none")
+        | { id, priority, text,
+            specs: (if .specs == null then [] else (.specs | split(",") | map(split(":") | { id: .[0], status: .[1] })) end),
+            covered: (.state != "none"), done: (.state == "done") } ],
+      summary: $summary }'
+}
+
 cmd_coverage() {
   local scope="" pri="" missing="" rows
   while [ $# -gt 0 ]; do
@@ -1517,7 +1713,12 @@ cmd_coverage() {
       *) scope="$scope $1"; shift ;;
     esac
   done
-  rows=$(coverage_rows "${scope# }")
+  rows=$(coverage_rows "${scope# }") || exit $?
+  if [ -n "$JSON" ]; then
+    [ -n "$rows" ] || echo "no requirements in scope" >&2
+    printf '%s\n' "$rows" | coverage_json "${scope# }" "$pri" "$missing"
+    return
+  fi
   [ -n "$rows" ] || { echo "no requirements in scope"; return; }
   printf '%s\n' "$rows" | coverage_summary
   echo
@@ -3299,17 +3500,25 @@ cmd_pr() {
 
 # status_json: the board as data: the mode, every spec, and next's rows.
 status_json() {
-  local specs nxt
+  local specs nxt cov
   specs=$(records | sort | tsv_json id type status phase depends_on done total open_questions title dir claim task_note parked tickets | jq -c '
     map(.done |= tonumber | .total |= tonumber | .open_questions |= tonumber
         | .tickets |= (if . == null then [] else split(",") end)
         | .depends_on |= (if . == null then [] else split(",") end)
         | .parked |= (if . == null then null else { gate: split(": ")[0], reason: (split(": ")[1:] | join(": ")) } end))')
   nxt=$(RECORDS_WARN="" next_json)
+  # Each spec's claims as claim objects, and the coverage summary (null without
+  # a requirements file), so a client needs no second command.
+  cov=null
+  [ ! -f "$REQUIREMENTS" ] || cov=$(coverage_rows | coverage_summary_json)
   jq -n -c --arg mode "$MODE" --arg src "$MODE_SOURCE" --arg warn "$MODE_WARN" --arg profile "$PROFILE" \
-    --argjson specs "$specs" --argjson next "$nxt" --argjson assumed "$(assumed_count)" '
+    --argjson specs "$specs" --argjson next "$nxt" --argjson assumed "$(assumed_count)" \
+    --argjson claims "$(claims_json)" --argjson coverage "$cov" '
     { mode: $mode, mode_source: $src, mode_warning: (if $warn == "" then null else $warn end), profile: $profile,
-      specs: $specs, next: $next, assumed_decisions: $assumed,
+      specs: ($specs | map(.id as $id
+        | .claim_detail = ([$claims[] | select(.spec == $id and .task == null)] | first // null)
+        | .task_claims = [$claims[] | select(.spec == $id and .task != null)])),
+      next: $next, assumed_decisions: $assumed, coverage: $coverage,
       counts: ($specs | group_by(.status) | map({ (.[0].status // "unknown"): length }) | add // {}) }'
 }
 
@@ -3908,12 +4117,19 @@ cmd_starter() {
 }
 
 # json_schema <command> <sub> <arg>: the schema of a command's JSON output, or
-# nothing when it has none, into SCHEMA. Only these follow $JSDD_OUTPUT=json; the commands
-# skills, hooks, and GitHub read as text (pr, gate, budget, run next,
-# stop-check, charter get) never print JSON.
+# nothing when it has none, into SCHEMA. The commands skills, hooks, and GitHub
+# read as text (pr, gate, budget, run next, stop-check, charter get) never
+# print JSON. Those whose text skills or hooks read but that also have JSON
+# (coverage, claims, claim, release, done) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
+# $JSDD_OUTPUT=json (DEC-20).
 json_schema() {
-  SCHEMA=""
+  SCHEMA=""; SCHEMA_FLAG_ONLY=""
   case $1 in
+    coverage) SCHEMA="jsdd.coverage/1"; SCHEMA_FLAG_ONLY=1 ;;
+    claims) [ -n "$2" ] || { SCHEMA="jsdd.claims/1"; SCHEMA_FLAG_ONLY=1; } ;;
+    claim) SCHEMA="jsdd.claim/1"; SCHEMA_FLAG_ONLY=1 ;;
+    release) SCHEMA="jsdd.release/1"; SCHEMA_FLAG_ONLY=1 ;;
+    done) SCHEMA="jsdd.done/1"; SCHEMA_FLAG_ONLY=1 ;;
     next|status|mode|profile|paths|version) SCHEMA="jsdd.$1/1" ;;
     charter) [ -n "$2" ] || SCHEMA="jsdd.charter/1" ;;
     auto) case $2 in queue|dry-run|doctor) SCHEMA="jsdd.$2/1" ;; run) SCHEMA="jsdd.auto-run/1" ;; esac ;;
@@ -3984,7 +4200,7 @@ json_schema "${1:-}" "${2:-}" "${3:-}"
 if [ -n "$JSON_FLAG" ] && [ -z "$SCHEMA" ]; then
   echo "jsdd ${1:-}${2:+ $2} has no JSON output (the commands that do: docs/machine-output.md)" >&2; exit 2
 fi
-if [ -n "$SCHEMA" ] && { [ -n "$JSON_FLAG" ] || [ "${JSDD_OUTPUT:-text}" = json ]; }; then
+if [ -n "$SCHEMA" ] && { [ -n "$JSON_FLAG" ] || { [ -z "$SCHEMA_FLAG_ONLY" ] && [ "${JSDD_OUTPUT:-text}" = json ]; }; }; then
   need_jq
   JSON=1
   json_wrap "$SCHEMA" main "$@" || exit $?

@@ -31,7 +31,7 @@
   - check: `bash tests/scenarios/run.sh 17 07 08 09 16`
   - Write the race step first, and watch it fail with the pause. If this task runs past half a day, split the done and prune paths, with the "claim, done, claim next" step, into a task of their own.
 
-- [ ] **T6** Document the lock, the generation ref, and the new fields → AC-7, AC-8
+- [x] **T6** Document the lock, the generation ref, and the new fields → AC-7, AC-8
   - files:
     - `docs/machine-output.md`: the `jsdd.claim/1` reason `claim_in_progress` (exit 6), `jsdd.claims/1` `locks[]`, `jsdd.release/1` `lock`, and `refs/sdd-claims/gen-<ID>` with the atomic push, next to the remote claims description;
     - `bin/jsdd`: the layout comment above `remote_mode`, covering `lock-<ID>`, `gen-<ID>`, `.new-*`, `.del-*`, and the snapshot;

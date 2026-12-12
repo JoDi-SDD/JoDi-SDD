@@ -130,9 +130,9 @@ reset "$PROJ"
 # interrupt: start a spec claim as s1 that pauses while holding the lock, and
 # kill it there (text mode: --json would run it in a subshell the kill misses).
 interrupt() {
-  local claims=$1 pid i
+  local claims=$1 pid
   JSDD_TEST_CLAIM_PAUSE=5 CLAUDE_CODE_SESSION_ID=s1 "$KIT/bin/jsdd" claim 001 >/dev/null 2>&1 & pid=$!
-  for i in $(seq 1 100); do [ ! -d "$claims/lock-001" ] || break; sleep 0.05; done
+  for _ in $(seq 1 100); do [ ! -d "$claims/lock-001" ] || break; sleep 0.05; done
   kill -9 "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true
   [ -f "$claims/lock-001/owner" ] || fail "the interrupted claim left no lock with an owner"
 }
@@ -235,3 +235,8 @@ git --git-dir="$TMP/origin.git" log -1 --format=%b refs/sdd-claims/gen-001 | gre
 at "$B" bob claim 001 >/dev/null || fail "bob could not claim the spec after alice's task claim was done"
 rreset
 git -C "$A" checkout -q -- specs   # the tick done made
+
+step "the new reason, fields, and refs are documented"
+for want in claim_in_progress 'locks[]' '`lock`' 'gen-<ID>'; do
+  grep -qF "$want" "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not mention $want"
+done

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Spec claims and task claims exclude each other under races** ([#48](https://github.com/JoDi-SDD/JoDi-SDD/issues/48)). A claim on a whole spec and another session's claim on one of its tasks can no longer both win when they arrive at the same moment, in local or remote mode. The loser gets the refusal it would get one at a time, with the same exit code and JSON. A claim is also never visible without its owner.
+  - Local mode holds a short per-spec lock, `lock-<ID>`, while a claim checks and takes. A lock left by a killed claim refuses claims on that spec after 10 s with the new reason `claim_in_progress` (exit 6); `jsdd claims` lists it (in JSON, the new `locks[]`), and `jsdd release <ID> --force` clears it (in JSON, the new `lock` field).
+  - Remote mode adds a ref per spec, `refs/sdd-claims/gen-<ID>`, which every claim, release, and done on the spec moves in the same atomic push. Upgrade every clone that shares remote claims together: a clone on an older kit doesn't move it, so a race against it isn't covered.
+  - Many sessions claiming tasks of one spec at once now retry more; after 10 tries a claim exits 7 ("claims on <ID> kept changing; run again") where it used to succeed.
+
 ## 0.12.1 (2026-12-12)
 
 - **JSON for claims, ticking, and coverage** ([#44](https://github.com/JoDi-SDD/JoDi-SDD/issues/44), [#45](https://github.com/JoDi-SDD/JoDi-SDD/issues/45), [#46](https://github.com/JoDi-SDD/JoDi-SDD/issues/46), [#47](https://github.com/JoDi-SDD/JoDi-SDD/issues/47)). For clients that drive the kit, such as an MCP server. Nothing changes in the text output.

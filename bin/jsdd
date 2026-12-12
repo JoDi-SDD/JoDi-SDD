@@ -565,13 +565,18 @@ records() {
 
 # --- claims ----------------------------------------------------------------
 # Parallel sessions claim work before starting it, so two never pick the same
-# spec or task. A claim is a directory made with mkdir, which is atomic:
+# spec or task. A claim is a directory, built hidden and moved into place in
+# one rename (claim_place), and removed by renaming it aside first (claim_rm),
+# so no reader ever sees one without its owner:
 #   $CLAIMS/003/        the whole spec (specify, plan, spike, verify)
 #   $CLAIMS/003-T4/     one task (implement); a "done" file marks it finished,
 #                       for worktrees that do not see the tick in tasks.md yet
 #   $CLAIMS/id-004/     a spec ID reserved by "new"
+#   $CLAIMS/lock-003/   local mode: held only while a spec or task claim on 003
+#                       checks for the other kind and takes its own
+#   $CLAIMS/.new-*.<pid>, .del-*.<pid>   a move or removal in progress
 # Each claim holds an "owner" file with owner=, since= (epoch), at= (local
-# time), and once a task is done, branch= (where its code is).
+# time), nonce=, and once a task is done, branch= (where its code is).
 #
 # In remote mode the same layout is a cache of refs on $CLAIMS_REMOTE:
 # refs/sdd-claims/<name> points at an empty-tree commit whose message holds
@@ -581,6 +586,9 @@ records() {
 # ref does not exist, a release or done only if the ref is still the one this
 # session last saw. Reads fetch refs/sdd-claims/* into refs/sdd-claims-remote/
 # and rebuild the cache, reusing a fetch younger than $FETCH_REUSE seconds.
+# A write to a spec or task claim also moves refs/sdd-claims/gen-<ID>, the
+# spec's generation, in the same atomic push, and decides from a snapshot of
+# its own (refs/sdd-claims-snap-<pid>/, $CLAIMS.snap.<pid>): see claims_snapshot.
 # The storage functions below are the only code that writes $CLAIMS.
 
 remote_mode() { [ "$CLAIMS_MODE" = remote ]; }

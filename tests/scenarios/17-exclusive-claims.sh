@@ -32,7 +32,7 @@ at() { local d=$1 s=$2; shift 2; (cd "$d" && CLAUDE_CODE_SESSION_ID=$s "$KIT/bin
 # the stop file exists; fail on any claim without an owner.
 no_ownerless() {
   local d=$1 stop=$2 out n=0; shift 2
-  while [ ! -f "$stop" ]; do
+  while [ ! -f "$stop" ] && [ -d "$TMP" ]; do
     out=$(cd "$d" && env "$@" CLAUDE_CODE_SESSION_ID=reader "$KIT/bin/jsdd" claims --json 2>/dev/null) || continue
     if [ "$(printf '%s' "$out" | jq '[.data.claims[] | select(.owner == null)] | length')" != 0 ]; then
       echo "a claim without its owner: $out" > "$stop.bad"; return 1
@@ -54,7 +54,7 @@ touch "$stop"; wait "$reader" || fail "$(cat "$stop.bad")"
 step "no claim is ever read without its owner (remote cache, rebuilt while read)"
 stop=$TMP/stop-remote; rm -f "$stop" "$stop.bad"
 at "$A" alice claims >/dev/null   # a first fetch, so the reader has a cache
-( while [ ! -f "$stop" ]; do (cd "$AW" && SDD_CLAIMS_REUSE=0 CLAUDE_CODE_SESSION_ID=fetcher "$KIT/bin/jsdd" claims >/dev/null 2>&1) || true; done ) & fetcher=$!
+( while [ ! -f "$stop" ] && [ -d "$TMP" ]; do (cd "$AW" && SDD_CLAIMS_REUSE=0 CLAUDE_CODE_SESSION_ID=fetcher "$KIT/bin/jsdd" claims >/dev/null 2>&1) || true; done ) & fetcher=$!
 no_ownerless "$A" "$stop" SDD_CLAIMS_REUSE=100000 & reader=$!
 for _ in $(seq 1 15); do
   at "$B" bob claim 001 T2 >/dev/null
@@ -66,7 +66,7 @@ touch "$stop"; wait "$fetcher" || true; wait "$reader" || fail "$(cat "$stop.bad
 # that waits for $go, so two racers start together; its exit code goes to <out>.rc.
 racer() {
   local out=$1 d=$2 s=$3; shift 3
-  ( cd "$d"; while [ ! -f "$go" ]; do :; done
+  ( cd "$d"; while [ ! -f "$go" ] && [ -d "$TMP" ]; do :; done
     rc=0; CLAUDE_CODE_SESSION_ID=$s "$KIT/bin/jsdd" "$@" >"$out" 2>&1 || rc=$?
     echo "$rc" >"$out.rc" ) &
 }
@@ -173,7 +173,7 @@ reset "$PROJ"
 
 step "remote: a claim decides from its own snapshot while another worktree re-fetches"
 stop=$TMP/stop-snap; rm -f "$stop"
-( while [ ! -f "$stop" ]; do (cd "$AW" && SDD_CLAIMS_REUSE=0 CLAUDE_CODE_SESSION_ID=fetcher "$KIT/bin/jsdd" claims >/dev/null 2>&1) || true; done ) & fetcher=$!
+( while [ ! -f "$stop" ] && [ -d "$TMP" ]; do (cd "$AW" && SDD_CLAIMS_REUSE=0 CLAUDE_CODE_SESSION_ID=fetcher "$KIT/bin/jsdd" claims >/dev/null 2>&1) || true; done ) & fetcher=$!
 for _ in $(seq 1 10); do
   out=$(at "$A" alice claim 001 --json) || { touch "$stop"; fail "alice could not claim 001 while another worktree re-fetched: $out"; }
   [ "$(printf '%s' "$out" | jq -r '.data.claim.owner + " " + (.data.claim.since != null | tostring)')" = "alice true" ] \
@@ -183,3 +183,55 @@ done
 touch "$stop"; wait "$fetcher" || true
 [ -z "$(git -C "$A" for-each-ref 'refs/sdd-claims-snap-*')" ] || fail "snapshot refs left behind: $(git -C "$A" for-each-ref 'refs/sdd-claims-snap-*')"
 ! ls -d "$(git -C "$A" rev-parse --git-common-dir)"/sdd-claims-remote.snap.* >/dev/null 2>&1 || fail "snapshot directories left behind"
+
+# rreset: no claims left on 001, on the remote.
+rreset() {
+  local t
+  for t in "" T1 T2; do at "$A" cleaner release 001 $t --force >/dev/null 2>&1 || true; done
+}
+# rlisted <dir>: how many claims a fresh read in <dir> lists.
+rlisted() { (cd "$1" && SDD_CLAIMS_REUSE=0 "$KIT/bin/jsdd" claims | grep -c claimed) || true; }
+
+step "remote: a spec claim and a task claim race, one winner in each of 20 rounds"
+step "the loser claims again once the winner releases (remote)"
+stop=$TMP/stop-race; rm -f "$stop" "$TMP/ra.rc" "$TMP/rb.rc"
+for round in $(seq 1 20); do
+  go=$TMP/rgo-$round; json=""
+  [ $((round % 2)) = 1 ] || json=json
+  if [ "$round" -le 10 ]; then da=$A db=$B; else da=$AW db=$A; fi
+  if [ "$round" = 11 ]; then
+    ( while [ ! -f "$stop" ] && [ -d "$TMP" ]; do (cd "$A" && SDD_CLAIMS_REUSE=0 CLAUDE_CODE_SESSION_ID=fetcher "$KIT/bin/jsdd" claims >/dev/null 2>&1) || true; done ) & fetcher=$!
+  fi
+  JSDD_TEST_CLAIM_PAUSE=0.2 racer "$TMP/ra" "$da" s1 claim 001 ${json:+--json}
+  JSDD_TEST_CLAIM_PAUSE=0.2 racer "$TMP/rb" "$db" s2 claim 001 T1 ${json:+--json}
+  touch "$go"
+  while [ ! -f "$TMP/ra.rc" ] || [ ! -f "$TMP/rb.rc" ]; do sleep 0.05; done
+  loser=$(one_winner "$round" "$json") || { touch "$stop"; exit 1; }
+  rm -f "$TMP/ra.rc" "$TMP/rb.rc"
+  for d in "$A" "$B"; do
+    [ "$(rlisted "$d")" = 1 ] || { touch "$stop"; fail "round $round: $(rlisted "$d") claims listed in $d after the race"; }
+  done
+  if [ "$loser" = a ]; then
+    at "$db" s2 release 001 T1 >/dev/null || { touch "$stop"; fail "round $round: s2 could not release T1"; }
+    at "$da" s1 claim 001 >/dev/null || { touch "$stop"; fail "round $round: the spec claim failed after the task was released"; }
+  else
+    at "$da" s1 release 001 >/dev/null || { touch "$stop"; fail "round $round: s1 could not release 001"; }
+    at "$db" s2 claim 001 T1 >/dev/null || { touch "$stop"; fail "round $round: the task claim failed after the spec was released"; }
+  fi
+  rreset
+done
+touch "$stop"; wait "$fetcher" || true
+[ "$(at "$A" alice claims --json | jq '[.data.claims[] | select(.spec | startswith("gen"))] | length')" = 0 ] || fail "gen-001 is listed as a claim"
+
+step "remote: claim, done, claim next, and claim the spec work after a done"
+at "$A" alice claim 001 T1 >/dev/null
+at "$A" alice done 001 T1 >/dev/null || fail "done 001 T1 failed in remote mode"
+git --git-dir="$TMP/origin.git" log -1 --format=%b refs/sdd-claims/gen-001 | grep -q '^change=done 001-T1 ' \
+  || fail "done did not move gen-001: $(git --git-dir="$TMP/origin.git" log -1 --format=%b refs/sdd-claims/gen-001)"
+[ "$(at "$A" alice claim 001 next)" = T2 ] || fail "claim next after a done did not give T2"
+at "$A" alice release 001 T2 >/dev/null || fail "release after a done failed"
+git --git-dir="$TMP/origin.git" log -1 --format=%b refs/sdd-claims/gen-001 | grep -q '^change=release 001-T2$' \
+  || fail "release did not move gen-001: $(git --git-dir="$TMP/origin.git" log -1 --format=%b refs/sdd-claims/gen-001)"
+at "$B" bob claim 001 >/dev/null || fail "bob could not claim the spec after alice's task claim was done"
+rreset
+git -C "$A" checkout -q -- specs   # the tick done made

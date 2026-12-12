@@ -182,5 +182,7 @@ New scenario `tests/scenarios/17-exclusive-claims.sh`.
 | Task | Change | Why |
 | --- | --- | --- |
 | T1 | `claim_obj` reads a claim's owner file once and prints nothing when the claim is gone; `claim_report` falls back to null. | A reader could list a claim's directory, then read its owner after a release renamed it away, and report `owner: null` for a claim that no longer existed. Build-then-move and rename-aside alone did not cover that read (scenario 17 caught it). |
+| T5 | `claims_snapshot` fetches the claims only into this process's `refs/sdd-claims-snap-<pid>/`, then rebuilds the shared cache directory and its own copy from them. It no longer fetches into `refs/sdd-claims-remote/*` or the main branch; `claims --prune` runs today's `claims_sync write` (for the main branch) before its snapshot. Updates of the shared refs after a push are best effort. | Design said one fetch fills both namespaces. Two processes in one clone fetching into the shared refs at once fail with "cannot lock ref", which a claim reported as an unreachable remote (exit 7; scenario 17, round 14 of the remote race). |
+| T5 | `cache_put` builds a remote cache entry beside the cache directory, not inside it. | A rebuild that swapped the whole cache away took the half-built entry with it. |
 
 ## Amendments

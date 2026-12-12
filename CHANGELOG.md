@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.12.1 (2026-12-12)
+
 - **JSON for claims, ticking, and coverage** ([#44](https://github.com/JoDi-SDD/JoDi-SDD/issues/44), [#45](https://github.com/JoDi-SDD/JoDi-SDD/issues/45), [#46](https://github.com/JoDi-SDD/JoDi-SDD/issues/46), [#47](https://github.com/JoDi-SDD/JoDi-SDD/issues/47)). For clients that drive the kit, such as an MCP server. Nothing changes in the text output.
   - `jsdd coverage --json` (`jsdd.coverage/1`): one entry per requirement and the per-priority counts, with the same filters as the text.
   - `jsdd claim`, `jsdd release`, and `jsdd claims` with `--json` (`jsdd.claim/1`, `jsdd.release/1`, `jsdd.claims/1`): the outcome, who holds the claim, since when, whether it is stale, and the claim mode, with the same exit codes.

@@ -2,7 +2,7 @@
 id: 010
 title: "Exclusive spec and task claims"
 type: feature
-status: draft
+status: planned
 phase: 2
 depends_on: []
 refs: ["FR-CLAIM-03", "FR-CLAIM-12", "FR-CLAIM-21"]
@@ -70,7 +70,7 @@ Two clones in remote mode race a spec claim against a task claim on the same spe
 - **R4** (FR-CLAIM-21) The system shall make a claim's owner readable from the moment the claim is visible to any reader, in local mode and in remote mode's local cache.
 - **R5** (FR-CLAIM-03) While one session holds both a claim on a spec and task claims on it, the system shall keep accepting that session's claims as it does today.
 - **R6** (FR-CLAIM-03) If a claim attempt is interrupted part way (its process is killed), then anything it leaves that blocks other claims on the spec shall be listed by `jsdd claims` with its owner, like any other claim, and `jsdd release --force` shall clear it.
-- **R7** (FR-CLAIM-12) In remote mode, the system shall push every take, release, and done of a spec or task claim together with the spec's generation ref `refs/sdd-claims/gen-<ID>` in one atomic push, leased on the claim ref and on the generation it last read; when the generation keeps moving and the write has not landed after 10 tries, it shall stop with exit 7 and say to run again.
+- **R7** (FR-CLAIM-12) In remote mode, the system shall push every take, release, and done of a spec or task claim together with the spec's generation ref `refs/sdd-claims/gen-<ID>` in one atomic push, leased on the claim ref and on the generation it last read; when the generation keeps moving and a take has not landed after 10 tries, it shall stop with exit 7 and say to run again, while a release or done that has not landed after 10 tries keeps today's refusal (exit 1, "run again").
 
 ## Acceptance criteria
 
@@ -113,3 +113,5 @@ Two clones in remote mode race a spec claim against a task claim on the same spe
 - 2026-12-12 Amendment A1 planned (T7 to T11) after plan review; status planned.
 - 2026-12-12 Implementing amendment A1 (approved by JoDi27, by running /jsdd:implement).
 - 2026-12-12 Verification round 2 found gaps; spec changes approved (G10), see verify-report.md.
+- 2026-12-12 Verify round 2/G10: R7 reworded: only a take exits 7 after 10 tries; a release or done keeps its exit 1, as `jsdd.release/1` documents. FR-CLAIM-12 row reworded to match.
+- 2026-12-12 Revised spec approved (by JoDi27, by running /jsdd:plan); round 2's gaps planned as amendment A2 (T12).

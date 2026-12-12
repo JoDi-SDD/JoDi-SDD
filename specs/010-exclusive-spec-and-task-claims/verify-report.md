@@ -3,7 +3,7 @@
 **Round:** 2 · **Date:** 2026-12-12 · **Git range:** 3d5314f..HEAD (the `[010]` commits; round 1's fixes are 7449f4c..HEAD; local `main` is behind `origin/main`; e60fbc1 and c227de0 are separate `[meta]` fixes to the scenario runner)
 **Outcome:** gaps found
 **Decision:** approved (JoDi27, 2026-12-12)
-**Planned as:** round 1's gaps: A1 in plan.md (T7 to T11)
+**Planned as:** round 1's gaps: A1 in plan.md (T7 to T11); round 2's: A2 in plan.md (T12)
 
 **What passed:**
 - Full suite: `jsdd suite 010` passed, 18 of 18 scenarios on 979d789, which is HEAD (`suite-result.txt`). Lint is clean.

@@ -83,7 +83,7 @@ In remote mode `$CLAIMS` is a cache that every worktree of the clone shares and 
   - a take: `<name>` now exists, return 1 (held), as today; else if the generation moved, return 3, "the spec changed; check again"; otherwise today's push-failed message, exit 7;
   - a release (or done, or a prune drop): if the generation moved and the claim is unchanged, push again, up to 10 times; otherwise, or after the tenth, today's message ("it changed since it was read; run again" for a release, exit 1, as `jsdd.release/1` documents; "could not mark … done" for done).
 - **Retries.** `claim_spec` and `claim_task` loop on return 3: they re-run their checks against the new snapshot and push again, up to 10 times, then exit 7. The `next` loop re-picks a task each time, as it does today.
-- **`done` and prune.** `main`'s dispatcher runs `claims_snapshot` for `done` and `claims --prune` as well, instead of `claims_sync write`. Prune takes one snapshot, and fetches again only after a failed push. `claim_mark_done <name> <ID>` and prune's `claim_drop <name> <ID>` push with a new generation like a take or release (`change=done …`, `change=release …`). Without that, the generation would name a state that no longer exists after any `done`, and every later claim on the spec would fail validation (plan review round 3, finding 1).
+- **`done` and prune.** `main`'s dispatcher runs `claims_snapshot` for `done` and `claims --prune` as well, instead of `claims_sync write`. Prune takes one snapshot, and fetches again for a spec that fails validation (changed in A2). `claim_mark_done <name> <ID>` and prune's `claim_drop <name> <ID>` push with a new generation like a take or release (`change=done …`, `change=release …`). Without that, the generation would name a state that no longer exists after any `done`, and every later claim on the spec would fail validation (plan review round 3, finding 1).
 - **Other writes.** `claim_take` and `claim_drop` without an `<ID>` (reservations, run markers) push as today, without a generation: they are not spec or task claims.
 - **Interrupted claims (R6).** An atomic push lands every ref or none, so an interrupted remote claim leaves nothing on the remote. A killed process may leave its snapshot namespace and directory, which no reader looks at. Prune deletes `refs/sdd-claims-snap-*` refs and `$CLAIMS.snap.*` directories whose PID is gone.
 - **Readers.** `list_claims`, `claims_json`, `--mine`, `others_tasks`, and `task_rows` read only `[0-9]*` names or name claims directly, so `gen-*` never shows as a claim. `prune_claims` drops `gen-<ID>` and `lock-<ID>` when the spec is done or dropped: a new case before `id=${name%%-*}` takes the ID from after the prefix. It deletes `gen-<ID>` after the spec's claims (name order puts it last), leased on the generation sha its snapshot holds at that point, and skips it when an earlier drop on that spec failed, so the chain stays while the spec still has claims. A push that loses to the deletion re-fetches, finds no generation, and starts a new chain.
@@ -184,7 +184,8 @@ New scenario `tests/scenarios/17-exclusive-claims.sh`.
 | T1 | `claim_obj` reads a claim's owner file once and prints nothing when the claim is gone; `claim_report` falls back to null. | A reader could list a claim's directory, then read its owner after a release renamed it away, and report `owner: null` for a claim that no longer existed. Build-then-move and rename-aside alone did not cover that read (scenario 17 caught it). |
 | T5 | `claims_snapshot` fetches the claims only into this process's `refs/sdd-claims-snap-<pid>/`, then rebuilds the shared cache directory and its own copy from them. It no longer fetches into `refs/sdd-claims-remote/*` or the main branch; `claims --prune` runs today's `claims_sync write` (for the main branch) before its snapshot. Updates of the shared refs after a push are best effort. | Design said one fetch fills both namespaces. Two processes in one clone fetching into the shared refs at once fail with "cannot lock ref", which a claim reported as an unreachable remote (exit 7; scenario 17, round 14 of the remote race). |
 | T5 | `cache_put` builds a remote cache entry beside the cache directory, not inside it. | A rebuild that swapped the whole cache away took the half-built entry with it. |
-| A1/G6 | `claims --prune` skips a spec whose snapshot fails validation, and the next prune tries again, instead of fetching again up to 10 times. | Prune drops only claims of done or dropped specs and ticked done tasks, so waiting one prune costs nothing, and it keeps prune to one fetch. |
+| A1/G6, A2/G12 | `claims --prune` re-fetches a spec whose snapshot fails validation, up to 10 times, accepts a view two fetches show unchanged, and otherwise leaves the spec for the next prune. (Changed in A2: A1 first recorded that prune skipped such a spec after one fetch; T8 made it fetch again.) | A spec whose chain names a change made outside it would otherwise never be pruned (verify round 1, G2; round 2, G12). |
+| A2/G12 | If `spec_unlock` can't rename the lock aside within 2 s, it warns "could not remove the claim lock on <ID>; jsdd release <ID> --force clears it" and goes on. | Follows from the Git Bash retry (G3); the lock is then a leftover R6 already covers. |
 | A1/G6 | `JSDD_TEST_CLAIM_PAUSE` does not pause in `claims_snapshot`. | The race windows the scenarios widen are between check and take, and between building and moving; a pause after the fetch added nothing the races needed. |
 | A1/G6 | The lock line reads "(being claimed, or an interrupted claim: jsdd release <ID> --force clears it)". | A lock is also listed while a live claim holds it for a moment; "interrupted" alone would be wrong then. |
 | A1/G6 | `claim_report` and `release_report` read the snapshot, not the shared cache. | `claim_store` writes the new entry into both, so the result is the same, and the snapshot can't be swapped by another worktree's rebuild. |
@@ -244,3 +245,32 @@ Source: verify-report.md round 1, approved by JoDi27 (2026-12-12), with the reco
 
 - After G2 accepts a view, the chain's last 10 links still name the change the remote no longer shows, so each later snapshot of that spec fails its first validation and pays a second fetch, until 10 newer links push the stale one out. Under contention the two fetches may disagree, so that spec retries more. Accepted: it only happens after a write outside the chain (an older kit, a hand edit).
 - G2's acceptance could, in theory, accept a torn view that stays torn across two fetches; it would need a server that keeps one ref of an atomic push hidden for a whole round trip. Every push is still leased on the generation, so the worst case is a refusal or a retry, not two winners from that alone.
+
+### A2 · Verify round 2 (2026-12-12)
+
+Source: verify-report.md round 2, approved by JoDi27 (2026-12-12), with the recommended option for every gap.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G10 | Change the spec: R7's exit-7 clause covers a take only; a release or done keeps exit 1 (option a) | spec.md R7 and the FR-CLAIM-12 row reworded by /jsdd:specify; no code change, the code already does this |
+| G11 | Record in the plan: acceptance holds for the rest of the command (option a) | A2 Risks |
+| G12 | Record a Deviation | Deviations rows A1/G6, A2/G12 (prune), A2/G12 (unlock warning); Design's prune sentence changed in A2 |
+| G13 | Fix the docs: a claim's `owner` can be null | T12 |
+
+#### Constitution check
+
+| Article | How the amendment complies |
+| --- | --- |
+| P4 | G13 documents what the code already emits (`owner: null` for a claim with no readable owner); nothing in the contract changes. G10 keeps `jsdd.release/1`'s exit 1. |
+| 2 | T12's check greps the clause in `docs/machine-output.md` from scenario 17, as T6's doc step does. |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-9 | Unchanged (scenario 17). R7's reworded exit clause matches the code: a take's retries end in exit 7 (`claim_retry`), a release's or done's in exit 1 (`cmd_release`, `cmd_done`). |
+| AC-5 | Scenario 17, step "the new reason, fields, and refs are documented" also checks the `owner` null clause (T12). |
+
+#### Risks
+
+- Once a remote spec's view is accepted as stable (only after a write outside the chain), later snapshots of that spec in the same command skip validation (`ACCEPTED`). Every push is still leased on the generation, so this can cost a retry or a refusal, not a second winner (verify round 2, G11).

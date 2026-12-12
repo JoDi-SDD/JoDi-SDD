@@ -45,11 +45,11 @@
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |
 | --- | --- | --- |
-| AC-1 | | |
-| AC-2 | | |
-| AC-3 | | |
-| AC-4 | | |
-| AC-5 | | |
-| AC-6 | | |
-| AC-7 | | |
-| AC-8 | | |
+| AC-1 | pass | `bash tests/scenarios/run.sh 17`, step "local: a spec claim and a task claim race, one winner in each of 50 rounds" (two worktrees, `claim 001` against `claim 001 next`, 25 rounds with `JSDD_TEST_CLAIM_PAUSE=0.2` and 25 without): exactly one exit 0 each round, the loser exit 6 (task) or 1 (spec), `jsdd claims` lists one claim. The same step failed on round 1 before T2 (both won). |
+| AC-2 | pass | scenario 17, step "remote: a spec claim and a task claim race, one winner in each of 20 rounds": 10 rounds across two clones, 10 between two worktrees of one clone while a third process re-fetches; one winner each round, a fresh `claims` in both clones lists one claim, `gen-001` never listed. Failed on round 1 before T5 (both won). |
+| AC-3 | pass | scenario 17, both race steps: in even rounds the loser ran with `--json` and reported `held_by_other` (exit 6) or `refused`/`tasks_held_by_others` (exit 1), checked by `one_winner`. |
+| AC-4 | pass | scenario 17, steps "the loser claims again once the winner releases" (local and remote), every round: after the winner's release the loser's claim succeeds. |
+| AC-5 | unproven | The steps pass, but since T1's Deviation `claim_obj` leaves a claim directory without an owner out of `claims --json`, so the reader can no longer catch a claim visible without its owner (verify round 1, G1). |
+| AC-6 | pass | scenario 17, step "one session holds its spec claim and its task claims together": spec then task, and task then spec, both succeed for one session. |
+| AC-7 | pass | scenario 17, step "an interrupted claim leaves a lock with an owner that release --force clears": SIGKILL while holding the lock; `claims` lists `001 locked by s1`, `claims --json` has it in `locks[]`; spec and task claims refused with `claim_in_progress`, exit 6, naming `jsdd release 001 --force`; `release 001 --force --json` reports `released` with the lock and `claim` null; both kinds then succeed; `release 001 T1 --force` clears it too; prune drops a done spec's lock. |
+| AC-8 | pass | `bash tests/scenarios/run.sh 04 07 16` inside T5's and T6's checks, and the full suite: `jsdd suite 010`, 18 of 18 scenarios, commit e60fbc1 (`suite-result.txt`). |

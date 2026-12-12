@@ -2,7 +2,7 @@
 id: 010
 title: "Exclusive spec and task claims"
 type: feature
-status: draft
+status: planned
 phase: 2
 depends_on: []
 refs: ["FR-CLAIM-03", "FR-CLAIM-21"]
@@ -100,3 +100,5 @@ Two clones in remote mode race a spec claim against a task claim on the same spe
 
 - 2026-12-12 Created from #48.
 - 2026-12-12 Clarified: paraphrase approved, R6 and AC-7 for interrupted claims, race rounds set in AC-1 and AC-2, same-session claims stay allowed.
+- 2026-12-12 Approved (by JoDi27, by running /jsdd:plan).
+- 2026-12-12 Planned: plan.md and tasks.md (6 tasks), after three rounds of plan review.

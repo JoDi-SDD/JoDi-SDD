@@ -239,7 +239,7 @@ rreset
 git -C "$A" checkout -q -- specs   # the tick done made
 
 step "the new reason, fields, and refs are documented"
-for want in claim_in_progress 'locks[]' '`lock`' 'gen-<ID>'; do
+for want in claim_in_progress 'locks[]' '`lock`' 'gen-<ID>' 'null when the claim has no readable owner'; do
   grep -qF "$want" "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not mention $want"
 done
 

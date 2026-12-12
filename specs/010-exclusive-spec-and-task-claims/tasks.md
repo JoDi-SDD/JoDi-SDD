@@ -69,7 +69,7 @@
 
 ### A2 · Follow-up from verify round 2
 
-- [ ] **T12** Say in the contract that a claim's owner can be null → AC-5 (A2/G13)
+- [x] **T12** Say in the contract that a claim's owner can be null → AC-5 (A2/G13)
   - files: `docs/machine-output.md` (the claim shape: `owner` is null when the claim has no readable owner), `tests/scenarios/17-exclusive-claims.sh` (step "the new reason, fields, and refs are documented" also greps that clause)
   - check: `bash tests/scenarios/run.sh 17`
   - Add the grep first and watch it fail.

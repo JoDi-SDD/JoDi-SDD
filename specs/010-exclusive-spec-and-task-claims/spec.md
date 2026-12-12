@@ -2,7 +2,7 @@
 id: 010
 title: "Exclusive spec and task claims"
 type: feature
-status: planned
+status: in-progress
 phase: 2
 depends_on: []
 refs: ["FR-CLAIM-03", "FR-CLAIM-12", "FR-CLAIM-21"]
@@ -115,3 +115,4 @@ Two clones in remote mode race a spec claim against a task claim on the same spe
 - 2026-12-12 Verification round 2 found gaps; spec changes approved (G10), see verify-report.md.
 - 2026-12-12 Verify round 2/G10: R7 reworded: only a take exits 7 after 10 tries; a release or done keeps its exit 1, as `jsdd.release/1` documents. FR-CLAIM-12 row reworded to match.
 - 2026-12-12 Revised spec approved (by JoDi27, by running /jsdd:plan); round 2's gaps planned as amendment A2 (T12).
+- 2026-12-12 Implementing amendment A2 (approved by JoDi27, by running /jsdd:implement).

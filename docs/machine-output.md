@@ -98,7 +98,7 @@ On failure, `ok` is false, `exit` is the exit code, `errors` is `[{ "code": "<ex
 | `jsdd.run-result/1` | the latest run (see below), plus `spec` and `pr` (looked up with `gh` when it works) |
 | `jsdd.auto-run/1` | `spec`, `outcome`, `exit`, `branch`, `pushed`, `pr`, `result` (the run), `logs` (`session`, `events`); for `--loop`: `loop` (the loop's result) and `claude` |
 
-**A claim** takes one shape everywhere: `spec`, `task` (null for a spec claim), `owner` (the session ID), `user` and `host` (remote mode, else null), `since` (UTC, as `2026-12-04T11:25:00Z`), `stale` (older than `SDD_STALE_HOURS`), `done` (a finished task claim), and `branch` (the branch a done task claim was done on, else null).
+**A claim** takes one shape everywhere: `spec`, `task` (null for a spec claim), `owner` (the session ID; null when the claim has no readable owner), `user` and `host` (remote mode, else null), `since` (UTC, as `2026-12-04T11:25:00Z`), `stale` (older than `SDD_STALE_HOURS`), `done` (a finished task claim), and `branch` (the branch a done task claim was done on, else null).
 
 **Skip reasons** (`jsdd.queue/1` and `jsdd.dry-run/1`):
 

@@ -7,7 +7,7 @@
   - check: `bash tests/scenarios/run.sh 17 04 07`
   - Write the step first, and watch it fail against today's code with the pause put between `mkdir` and the owner write. Add the seam there first, then move it with the fix.
 
-- [ ] **T2** Lock a spec's check and take in local mode → AC-1, AC-3, AC-4, AC-6
+- [x] **T2** Lock a spec's check and take in local mode → AC-1, AC-3, AC-4, AC-6
   - files: `bin/jsdd` (new `spec_lock` and `spec_unlock` with the rename-aside nonce check, and `claim_cleanup` as the single EXIT trap; `claim_spec` and `claim_task`, the `next` loop included, take and drop the lock on every path; the pause between check and take), `tests/scenarios/17-exclusive-claims.sh` (steps "local: a spec claim and a task claim race, one winner in each of 50 rounds", "the loser claims again once the winner releases", "one session holds its spec claim and its task claims together")
   - check: `bash tests/scenarios/run.sh 17 04 10 16`
   - Write the race step first, and watch it fail with the pause. In half the rounds the loser runs with `--json`; compare its outcome and reason with a sequential refusal.

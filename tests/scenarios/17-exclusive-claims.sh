@@ -61,3 +61,68 @@ for _ in $(seq 1 15); do
   at "$B" bob release 001 T2 >/dev/null
 done
 touch "$stop"; wait "$fetcher" || true; wait "$reader" || fail "$(cat "$stop.bad")"
+
+# racer <out> <dir> <session> <jsdd args...>: start a claim in the background
+# that waits for $go, so two racers start together; its exit code goes to <out>.rc.
+racer() {
+  local out=$1 d=$2 s=$3; shift 3
+  ( cd "$d"; while [ ! -f "$go" ]; do :; done
+    rc=0; CLAUDE_CODE_SESSION_ID=$s "$KIT/bin/jsdd" "$@" >"$out" 2>&1 || rc=$?
+    echo "$rc" >"$out.rc" ) &
+}
+# reset <dir>: no claims left on 001.
+reset() {
+  local t
+  for t in "" T1 T2; do (cd "$1" && "$KIT/bin/jsdd" release 001 $t --force >/dev/null 2>&1) || true; done
+}
+# one_winner <round> <json?> <a-cmd> <b-cmd>: after a race of a spec claim (a)
+# against a task claim (b), exactly one won; the loser refused as it would one
+# at a time, with its JSON outcome when json is "json". Prints the loser: a or b.
+one_winner() {
+  local r=$1 json=$2 ra rb
+  ra=$(cat "$TMP/ra.rc") rb=$(cat "$TMP/rb.rc")
+  if [ "$ra" = 0 ] && [ "$rb" != 0 ]; then
+    [ "$rb" = 6 ] || fail "round $r: the task claim lost with exit $rb, not 6: $(cat "$TMP/rb")"
+    [ "$json" != json ] || [ "$(jq -r .data.outcome "$TMP/rb")" = held_by_other ] \
+      || fail "round $r: the task claim's JSON is not held_by_other: $(cat "$TMP/rb")"
+    echo b
+  elif [ "$rb" = 0 ] && [ "$ra" != 0 ]; then
+    [ "$ra" = 1 ] || fail "round $r: the spec claim lost with exit $ra, not 1: $(cat "$TMP/ra")"
+    [ "$json" != json ] || [ "$(jq -r '.data.outcome + "/" + .data.reason' "$TMP/ra")" = refused/tasks_held_by_others ] \
+      || fail "round $r: the spec claim's JSON is not refused/tasks_held_by_others: $(cat "$TMP/ra")"
+    echo a
+  else
+    fail "round $r: spec claim exit $ra ($(cat "$TMP/ra")), task claim exit $rb ($(cat "$TMP/rb")): not exactly one winner"
+  fi
+}
+
+step "local: a spec claim and a task claim race, one winner in each of 50 rounds"
+step "the loser claims again once the winner releases"
+for round in $(seq 1 50); do
+  go=$TMP/go-$round; pause=""; json=""
+  [ "$round" -gt 25 ] || pause=0.2
+  [ $((round % 2)) = 1 ] || json=json
+  JSDD_TEST_CLAIM_PAUSE=$pause racer "$TMP/ra" "$PROJ" s1 claim 001 ${json:+--json}
+  JSDD_TEST_CLAIM_PAUSE=$pause racer "$TMP/rb" "$wt" s2 claim 001 next ${json:+--json}
+  touch "$go"; wait
+  loser=$(one_winner "$round" "$json")
+  n=$(jsdd claims | grep -c claimed || true)
+  [ "$n" = 1 ] || fail "round $round: $n claims listed after the race: $(jsdd claims)"
+  if [ "$loser" = a ]; then
+    if [ "$json" = json ]; then t=$(jq -r .data.task "$TMP/rb"); else t=$(head -1 "$TMP/rb"); fi
+    (cd "$wt" && as s2 jsdd release 001 "$t" >/dev/null) || fail "round $round: s2 could not release $t"
+    as s1 jsdd claim 001 >/dev/null || fail "round $round: the spec claim failed after the task was released"
+  else
+    as s1 jsdd release 001 >/dev/null
+    (cd "$wt" && as s2 jsdd claim 001 next >/dev/null) || fail "round $round: the task claim failed after the spec was released"
+  fi
+  reset "$PROJ"
+done
+
+step "one session holds its spec claim and its task claims together"
+as s1 jsdd claim 001 >/dev/null
+as s1 jsdd claim 001 T1 >/dev/null || fail "s1 could not claim a task of the spec it holds"
+reset "$PROJ"
+as s1 jsdd claim 001 T1 >/dev/null
+as s1 jsdd claim 001 >/dev/null || fail "s1 could not claim the spec it holds a task of"
+reset "$PROJ"

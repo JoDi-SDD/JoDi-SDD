@@ -750,7 +750,7 @@ claim_place() {
     try=$((try + 1))
     rm -rf "$tmp"; mkdir "$tmp"
     printf '%s\n' "$@" "nonce=$nonce" > "$tmp/owner"
-    test_pause
+    case $name in lock-*) ;; *) test_pause ;; esac
     mv "$tmp" "$CLAIMS/$name" 2>/dev/null || true
     [ "$(claim_get "$name" nonce)" != "$nonce" ] || return 0
     rm -rf "${CLAIMS:?}/$name/.new-$name.$$" "$tmp"
@@ -958,7 +958,58 @@ others_tasks_json() {
   done | jq -s -c .
 }
 
-claim_spec() {
+# --- the per-spec claim lock (local mode) ------------------------------------
+# A spec claim and a task claim on one spec each check for the other kind and
+# then take their own claim. In local mode both steps run under lock-<ID>, a
+# claim directory placed whole (claim_place) and held only for that check and
+# take, so of two racing claims exactly one wins. Remote mode lets the remote
+# decide instead. A lock left by a killed process refuses claims on the spec
+# after a wait; jsdd release <ID> --force clears it.
+LOCKED="" LOCK_NONCE=""
+
+# spec_lock <ID>: take the spec's claim lock, waiting up to 10 s
+# ($JSDD_TEST_LOCK_WAIT, for the scenarios only, shortens it).
+spec_lock() {
+  remote_mode && return 0
+  local id=$1 tries=0 limit
+  limit=$(( ${JSDD_TEST_LOCK_WAIT:-10} * 10 ))
+  until claim_place "lock-$id" "owner=$ME" "since=$(date +%s)" "at=$(date '+%Y-%m-%d %H:%M')" \
+      "pid=$$" "host=$(hostname -s 2>/dev/null || hostname)"; do
+    tries=$((tries + 1))
+    [ "$tries" -lt "$limit" ] || lock_refuse "$id"
+    sleep 0.1
+  done
+  LOCKED=$id; LOCK_NONCE=$(claim_get "lock-$id" nonce)
+  trap claim_cleanup EXIT
+}
+
+# lock_refuse <ID>: the lock is still held after the wait: its holder is gone,
+# or very slow.
+lock_refuse() {
+  claim_report refused claim_in_progress "$1" ""
+  echo "$1 is being claimed $(claim_desc "lock-$1"); if that session is gone, run: jsdd release $1 --force" >&2
+  exit 6
+}
+
+# spec_unlock: drop this process's lock: rename it aside, then delete it.
+spec_unlock() {
+  [ -n "$LOCKED" ] || return 0
+  local del="$CLAIMS/.del-lock-$LOCKED.$$"
+  rm -rf "$del"
+  if mv "$CLAIMS/lock-$LOCKED" "$del" 2>/dev/null; then
+    [ "$(sed -n 's/^nonce=//p' "$del/owner" 2>/dev/null | head -1)" = "$LOCK_NONCE" ] ||
+      echo "warning: the claim lock on $LOCKED changed while this session held it (a forced release?)" >&2
+    rm -rf "$del"
+  fi
+  LOCKED=""
+}
+
+# claim_cleanup: the one EXIT trap of a claim: whatever this process still holds.
+claim_cleanup() { spec_unlock; }
+
+claim_spec() { spec_lock "$1"; claim_spec_locked "$@"; spec_unlock; }
+
+claim_spec_locked() {
   local id=$1 busy
   if [ -d "$CLAIMS/$id" ] && mine "$id"; then
     say "$id already claimed by you"; claim_report already_yours "" "$id" "" "$id"; return
@@ -968,6 +1019,7 @@ claim_spec() {
     claim_report refused tasks_held_by_others "$id" "" "" "$(others_tasks_json "$id")"
     printf '%s has tasks claimed by other sessions:\n%s\n' "$id" "$busy" >&2; exit 1
   fi
+  test_pause
   if ! claim_take "$id"; then
     claim_report held_by_other "" "$id" "" "$id"
     echo "$id is claimed $(claim_desc "$id")" >&2; exit 6
@@ -977,7 +1029,9 @@ claim_spec() {
   claim_report claimed "" "$id" "" "$id"
 }
 
-claim_task() {
+claim_task() { spec_lock "$1"; claim_task_locked "$@"; spec_unlock; }
+
+claim_task_locked() {
   local id=$1 f="$2/tasks.md" t row ticked state held
   [ -f "$f" ] || { claim_report refused no_tasks_md "$id" ""; echo "$id has no tasks.md" >&2; exit 1; }
   if [ -d "$CLAIMS/$id" ] && ! mine "$id"; then
@@ -993,6 +1047,7 @@ claim_task() {
     fi
     # If another session takes the pick first, mkdir fails and the next pick skips it.
     while t=$(pick_task "$id" "$f") && [ -n "$t" ]; do
+      test_pause
       if claim_take "$id-$t"; then
         event claim "spec=$id" "task=$t"; say "$t"; claim_report claimed "" "$id" "$t" "$id-$t"
         note_unmerged "$id" "$f" "$t"; return
@@ -1032,6 +1087,7 @@ EOF
     claim_report refused waits_on "$id" "$t" "" "[]" "$gate"
     echo "$id $t waits on $(gate_list "$gate"); claim it with \`claim $id next\` once they are finished" >&2; exit 1
   fi
+  test_pause
   if ! claim_take "$id-$t"; then
     claim_report held_by_other "" "$id" "$t" "$id-$t"; echo "$id $t is claimed $(claim_desc "$id-$t")" >&2; exit 6
   fi

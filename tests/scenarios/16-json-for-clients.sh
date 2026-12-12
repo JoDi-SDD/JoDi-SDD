@@ -307,3 +307,6 @@ for word in jsdd.coverage/1 jsdd.claims/1 jsdd.claim/1 jsdd.release/1 jsdd.done/
   already_ticked truncated with_spec fetched_at offline; do
   grep -qF -- "$word" "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not mention $word"
 done
+for phrase in 'no such task' 'has a check command' 'exit 0 (`released`, `no_claim`) or 1'; do
+  grep -qF -- "$phrase" "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not say: $phrase"
+done

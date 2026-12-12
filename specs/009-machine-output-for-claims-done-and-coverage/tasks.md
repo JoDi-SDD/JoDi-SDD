@@ -47,7 +47,7 @@
 
 ### A1 · Follow-up from verify round 1
 
-- [ ] **T10** Document done's other refusals and release's exit codes → AC-13 (A1/G5)
+- [x] **T10** Document done's other refusals and release's exit codes → AC-13 (A1/G5)
   - files: `docs/machine-output.md` (the `jsdd.done/1` and `jsdd.release/1` rows), `tests/scenarios/16-json-for-clients.sh` (step "every schema and new field a client reads here is documented")
   - check: `bash tests/scenarios/run.sh 16`
   - Add these exact strings to the scenario's doc step first, and watch it fail: `no such task`, `has a check command`, and ``exit 0 (`released`, `no_claim`) or 1``. The release row also says a failed remote push exits 1 with the message in `errors`, as the plan's Design does.

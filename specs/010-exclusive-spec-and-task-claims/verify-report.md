@@ -3,7 +3,7 @@
 **Round:** 1 · **Date:** 2026-12-12 · **Git range:** 3d5314f..HEAD (the `[010]` commits; local `main` is behind `origin/main`; e60fbc1 is a separate `[meta]` fix to the scenario runner)
 **Outcome:** gaps found
 **Decision:** approved (JoDi27, 2026-12-12)
-**Planned as:**
+**Planned as:** A1 in plan.md (T7 to T11)
 
 **What passed:**
 - Full suite: `jsdd suite 010` passed, 18 of 18 scenarios on e60fbc1 (`suite-result.txt`).

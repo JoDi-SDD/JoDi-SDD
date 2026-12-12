@@ -184,5 +184,63 @@ New scenario `tests/scenarios/17-exclusive-claims.sh`.
 | T1 | `claim_obj` reads a claim's owner file once and prints nothing when the claim is gone; `claim_report` falls back to null. | A reader could list a claim's directory, then read its owner after a release renamed it away, and report `owner: null` for a claim that no longer existed. Build-then-move and rename-aside alone did not cover that read (scenario 17 caught it). |
 | T5 | `claims_snapshot` fetches the claims only into this process's `refs/sdd-claims-snap-<pid>/`, then rebuilds the shared cache directory and its own copy from them. It no longer fetches into `refs/sdd-claims-remote/*` or the main branch; `claims --prune` runs today's `claims_sync write` (for the main branch) before its snapshot. Updates of the shared refs after a push are best effort. | Design said one fetch fills both namespaces. Two processes in one clone fetching into the shared refs at once fail with "cannot lock ref", which a claim reported as an unreachable remote (exit 7; scenario 17, round 14 of the remote race). |
 | T5 | `cache_put` builds a remote cache entry beside the cache directory, not inside it. | A rebuild that swapped the whole cache away took the half-built entry with it. |
+| A1/G6 | `claims --prune` skips a spec whose snapshot fails validation, and the next prune tries again, instead of fetching again up to 10 times. | Prune drops only claims of done or dropped specs and ticked done tasks, so waiting one prune costs nothing, and it keeps prune to one fetch. |
+| A1/G6 | `JSDD_TEST_CLAIM_PAUSE` does not pause in `claims_snapshot`. | The race windows the scenarios widen are between check and take, and between building and moving; a pause after the fetch added nothing the races needed. |
+| A1/G6 | The lock line reads "(being claimed, or an interrupted claim: jsdd release <ID> --force clears it)". | A lock is also listed while a live claim holds it for a moment; "interrupted" alone would be wrong then. |
+| A1/G6 | `claim_report` and `release_report` read the snapshot, not the shared cache. | `claim_store` writes the new entry into both, so the result is the same, and the snapshot can't be swapped by another worktree's rebuild. |
+| A1/G6 | A local release exits 1 with "could not remove the claim … run again" when renaming the claim aside keeps failing for 2 s. | Follows from the Git Bash retry in `claim_rm`; the claim is left as it was, so running again is safe. |
 
 ## Amendments
+
+### A1 · Verify round 1 (2026-12-12)
+
+Source: verify-report.md round 1, approved by JoDi27 (2026-12-12), with the recommended option for every gap.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Fix the code: `claim_obj` reads the owner once more when the directory still exists, and reports `owner: null` if it is still missing (option a) | T7 |
+| G2 | Fix the code: accept a snapshot that two fetches in a row show unchanged, though it fails validation, in claims and in prune (option a) | T8 |
+| G3 | Fix the code: `spec_unlock` retries renaming the lock aside, as `claim_rm` does | T9 |
+| G4 | Fix the code: prune removes snapshot refs and directories of dead processes, and the shared cache's hidden leftovers | T10 |
+| G5 | Fix the code: `run end` removes run markers with `claim_rm` (option a); BACKLOG.md item for remote run-marker refs | T9; BACKLOG.md "Next": "`run end` in remote mode leaves `refs/sdd-claims/run-*`" |
+| G6 | Record Deviations | Deviations rows A1/G6 |
+| G7 | Change the spec: FR-CLAIM-12 | spec.md R7 and AC-9 added by /jsdd:specify; Capability changes and the row updated; AC-9 tested in T11 |
+| G8 | Fix the test: 20 rounds across clones, plus the 10 worktree rounds (option a) | T11 |
+| G9 | Fix the code: keep the push's error for the last failure message of done and release | T9 |
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A1-1 | G1: a, re-read in `claim_obj` (JoDi27) | b: the test scans directories itself | Keeps JSON honest for clients too: a claim without an owner shows as one, a gone claim shows as nothing. |
+| A1-2 | G2: a, accept a view that holds still across two fetches (JoDi27) | b: document the manual recovery, fix later | A half-visible push lasts microseconds; one that holds across a round trip is not one, and every push stays leased on the generation, so a wrong acceptance can't land a conflicting claim. |
+| A1-3 | G5: a, `claim_rm` for run markers (JoDi27) | b: Deviation, run markers outside R4 | One-line change the Design already called for. |
+| A1-4 | G8: a, 20 rounds across clones (JoDi27) | b: reword AC-2 | The owner set 20 explicitly when clarifying. |
+
+#### Constitution check
+
+| Article | How the amendment complies |
+| --- | --- |
+| P2 | All in `bin/jsdd` and the scenario; no new tool. |
+| P4 | No contract change: `owner` was already nullable in the claim object; exit codes unchanged. |
+| 2 | Each gap's fix has a scenario step or keeps an existing one able to fail (T7 proves the step fails on the old ordering). |
+| Architecture: bash 3.2 | Same constructs as the rest of the claim code. |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-2 | Scenario 17, remote race: 20 rounds across clones, then 10 between worktrees of one clone with a fetcher (T11). |
+| AC-5 | Scenario 17, owner steps, now able to see a directory without an owner: proven by running the step once against mkdir-then-pause-then-write (T7). |
+| AC-7 | Scenario 17, a prune line that plants a snapshot ref, a snapshot directory, and hidden cache leftovers of a dead PID (T10). |
+| AC-9 | Scenario 17: after a take, a done, and a release, the remote's `gen-001` names each change; `claims` never lists it (T11). |
+| AC-1 | Scenario 17 local race and lock steps still pass with the unlock retry (T9). |
+| AC-2 (G2) | Scenario 17, step "a claim ref changed behind the generation's back does not wedge the spec": claims, done, release, and prune all work after a ref is deleted on the remote (T8). |
+| AC-5 (G1) | Scenario 17, step "a claim directory without an owner is listed with owner null" (T7). |
+| R2 (G9) | Scenario 17, step "a release that keeps failing reports the push's error": a `pre-receive` hook rejects claim refs; the message carries its text (T9). |
+| R3 (G3) | Review, and CI's Git Bash job running scenario 17 (no portable test for a rename failing while a file is open). |
+
+#### Risks
+
+- After G2 accepts a view, the chain's last 10 links still name the change the remote no longer shows, so each later snapshot of that spec fails its first validation and pays a second fetch, until 10 newer links push the stale one out. Under contention the two fetches may disagree, so that spec retries more. Accepted: it only happens after a write outside the chain (an older kit, a hand edit).
+- G2's acceptance could, in theory, accept a torn view that stays torn across two fetches; it would need a server that keeps one ref of an atomic push hidden for a whole round trip. Every push is still leased on the generation, so the worst case is a refusal or a retry, not two winners from that alone.

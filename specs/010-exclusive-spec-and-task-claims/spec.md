@@ -2,10 +2,10 @@
 id: 010
 title: "Exclusive spec and task claims"
 type: feature
-status: draft
+status: planned
 phase: 2
 depends_on: []
-refs: ["FR-CLAIM-03", "FR-CLAIM-21"]
+refs: ["FR-CLAIM-03", "FR-CLAIM-12", "FR-CLAIM-21"]
 tickets: ["#48"]
 tickets_read: "2026-12-12T15:05:18Z"
 updated: 2026-12-12
@@ -20,7 +20,7 @@ The kit's MCP server (jsdd-mcp) lets several clients, or several sessions of one
 - **Spec and task claims can both win.** A claim on a whole spec first looks for other sessions' task claims on it, and a task claim first looks for another session's claim on the whole spec; each then takes its own claim in a separate step. When the two run at the same moment, both checks can pass before either claim exists, so one session holds the spec while another holds a task of it. That is the state FR-CLAIM-03 says never happens.
 - **A claim can be seen without its owner.** In local mode the claim appears first and its owner is written just after, so a reader in between (`jsdd claims`, another session's claim, the Stop hook) sees a claim nobody owns: it cannot say who holds it, and may count it as someone else's.
 
-The request asks that a spec claim and a task claim on the same spec never both succeed, in local and remote mode, and that a claim's owner be readable as soon as the claim is. It modifies FR-CLAIM-03 and adds FR-CLAIM-21.
+The request asks that a spec claim and a task claim on the same spec never both succeed, in local and remote mode, and that a claim's owner be readable as soon as the claim is. It modifies FR-CLAIM-03 and FR-CLAIM-12, and adds FR-CLAIM-21.
 
 ## Scope
 
@@ -35,7 +35,7 @@ The request asks that a spec claim and a task claim on the same spec never both 
 
 - One session holding its own spec claim and task claims together. That stays allowed, as FR-CLAIM-03 allows it today: the exclusion is between different sessions.
 - Claims taken offline with `SDD_CLAIMS=local` while the remote is unreachable (FR-CLAIM-13). They are local by design and cannot exclude claims on the remote; their warning stays as it is.
-- Races between two task claims or between two spec claims. Those already go through one atomic take per claim (FR-CLAIM-05, FR-CLAIM-12) and do not change.
+- Races between two task claims or between two spec claims. Those already go through one atomic take per claim (FR-CLAIM-05, FR-CLAIM-12). Their outcome does not change; in remote mode they now also contend on the spec's generation (R7), so they may retry.
 - The inconsistent exit codes for "held by another" (BACKLOG "Consistent claim exit codes"). This spec keeps today's codes; aligning them is its own item.
 
 ## User scenarios
@@ -70,6 +70,7 @@ Two clones in remote mode race a spec claim against a task claim on the same spe
 - **R4** (FR-CLAIM-21) The system shall make a claim's owner readable from the moment the claim is visible to any reader, in local mode and in remote mode's local cache.
 - **R5** (FR-CLAIM-03) While one session holds both a claim on a spec and task claims on it, the system shall keep accepting that session's claims as it does today.
 - **R6** (FR-CLAIM-03) If a claim attempt is interrupted part way (its process is killed), then anything it leaves that blocks other claims on the spec shall be listed by `jsdd claims` with its owner, like any other claim, and `jsdd release --force` shall clear it.
+- **R7** (FR-CLAIM-12) In remote mode, the system shall push every take, release, and done of a spec or task claim together with the spec's generation ref `refs/sdd-claims/gen-<ID>` in one atomic push, leased on the claim ref and on the generation it last read; when the generation keeps moving and the write has not landed after 10 tries, it shall stop with exit 7 and say to run again.
 
 ## Acceptance criteria
 
@@ -80,6 +81,7 @@ Two clones in remote mode race a spec claim against a task claim on the same spe
 - **AC-5** (R4, S2) Given a claim being taken repeatedly in local mode, when another process reads the claims in a loop at the same time, then no read ever shows a claim without an owner; the same holds for remote mode's cache while it is rebuilt from a fetch.
 - **AC-6** (R5) Given a session that holds a spec claim, when the same session claims a task of that spec, then the claim succeeds as today; and given a session that holds task claims on a spec, when it claims the whole spec, then that succeeds as today.
 - **AC-7** (R6) Given a claim attempt killed part way in local mode, when `jsdd claims` runs, then anything it left that blocks claims on the spec is listed with its owner, and after `jsdd release <ID> --force` (with the task, when the leftover is a task claim) both kinds of claim on the spec succeed again.
+- **AC-9** (R7) Given remote mode, when a session takes, marks done, and releases task claims on a spec, then after each write the remote's `refs/sdd-claims/gen-<ID>` has moved and its commit names that change, and `jsdd claims` never lists `gen-<ID>` as a claim.
 - **AC-8** (R1) The existing claim scenarios (`bash tests/scenarios/run.sh 04 07 16`) still pass.
 
 ## Capability changes
@@ -87,6 +89,7 @@ Two clones in remote mode race a spec claim against a task claim on the same spe
 | Row | Change | Requirements |
 | --- | --- | --- |
 | FR-CLAIM-03 | modifies | R1, R2, R3, R5, R6 |
+| FR-CLAIM-12 | modifies | R7 |
 | FR-CLAIM-21 | adds | R4 |
 
 ## Open questions
@@ -105,3 +108,6 @@ Two clones in remote mode race a spec claim against a task claim on the same spe
 - 2026-12-12 Plan review round 4: no blocking findings; snapshots for done and prune, which chain is validated, and prune's generation deletion written into the plan and T4/T5.
 - 2026-12-12 Implementing (plan approved by JoDi27, by running /jsdd:implement).
 - 2026-12-12 Verification round 1 found gaps; spec changes approved (G7), see verify-report.md.
+- 2026-12-12 Verify round 1/G7: R7 and AC-9 added for FR-CLAIM-12 (every spec or task claim write moves the spec's generation; exit 7 after 10 tries); FR-CLAIM-12 added to refs and Capability changes, and its row reworded.
+- 2026-12-12 Revised spec approved (by JoDi27, by running /jsdd:plan); gaps planned as amendment A1.
+- 2026-12-12 Amendment A1 planned (T7 to T11) after plan review; status planned.

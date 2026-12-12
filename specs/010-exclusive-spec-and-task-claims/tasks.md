@@ -41,6 +41,32 @@
   - check: `bash tests/scenarios/run.sh 17 04 07 16`
   - Before `/jsdd:verify`, run the lint CI runs: `shellcheck -S warning bin/jsdd hooks/*.sh .github/scripts/*.sh tests/scenarios/*.sh`.
 
+### A1 · Follow-up from verify round 1
+
+- [ ] **T7** Report a claim directory without an owner as such → AC-5 (A1/G1)
+  - files: `bin/jsdd` (`claim_obj`: when `owner` can't be read and the directory still exists, read once more; still missing: `owner: null` and the other keys null; directory gone: nothing), `tests/scenarios/17-exclusive-claims.sh` (new step "a claim directory without an owner is listed with owner null": make `001-T2/` with no `owner` in the local claims directory, check `claims --json` lists it with `owner: null`, remove it)
+  - check: `bash tests/scenarios/run.sh 17 16`
+  - Write the step first and watch it fail. Also show the owner steps can fail: put `mkdir`, then `test_pause`, then the owner write back in `claim_place` once, run the local owner step, see it fail, and restore.
+
+- [ ] **T8** Accept a snapshot that holds still across two fetches → AC-2 (A1/G2)
+  - files: `bin/jsdd` (`claims_snapshot`: remember the generation and the spec's claim refs of a failed validation; when the next fetch shows the same and still fails, accept it; `prune_claims`: the same rule per spec, fetching once more for a spec that fails, instead of skipping it for good), `tests/scenarios/17-exclusive-claims.sh` (step "a claim ref changed behind the generation's back does not wedge the spec": claim T1, then delete `refs/sdd-claims/001-T1` on the bare remote directly; then claim, done, and release a task, and claim and release 001, in both clones; then mark 001 done on the remote's main, run `claims --prune`, and check its claims and `gen-001` are gone)
+  - check: `bash tests/scenarios/run.sh 17 07`
+  - Write the step first and watch it fail with exit 7.
+
+- [ ] **T9** Retry the unlock, remove run markers whole, and report the push's error → AC-1, AC-5 (A1/G3, A1/G5, A1/G9)
+  - files: `bin/jsdd` (`spec_unlock`: retry the rename every 0.1 s for up to 2 s; `run end`: `claim_rm "$r"` instead of `rm -rf` in both places; `claim_mark_done` and `claim_drop`: keep `$REMOTE_ERR` of the last push before `claims_snapshot`, and print it), `BACKLOG.md` ("Next": "`run end` in remote mode leaves `refs/sdd-claims/run-*`", found by spec 010 verify round 1)
+  - files: `tests/scenarios/17-exclusive-claims.sh` (step "a release that keeps failing reports the push's error": a `pre-receive` hook on the bare remote rejects `refs/sdd-claims/*` with a known message; release and done print it; remove the hook; step "run end removes its marker whole": `run start` then `run end` leave no `run-*` or `.del-run-*` entry)
+  - check: `bash tests/scenarios/run.sh 17 07 11`
+  - G3 (renaming on Git Bash) has no portable test: it is shown by review and by CI's Git Bash job. The run-marker step passes with `rm -rf` too; it guards against leftovers, not the rename.
+
+- [ ] **T10** Prune the leftovers of killed claims in remote mode → AC-7 (A1/G4)
+  - files: `bin/jsdd` (`prune_claims`: delete `refs/sdd-claims-snap-<pid>/*` and `<cache>.snap.<pid>` whose PID is gone; in remote mode also `.new-*`/`.del-*` in the shared cache and `<cache>.new-*` beside it), `tests/scenarios/17-exclusive-claims.sh` (step "prune drops the leftovers of killed claims in remote mode": plant a snapshot ref, a snapshot directory, and hidden cache leftovers for a PID that is not running (the first of 999999, 999998, … that `kill -0` fails on), then prune)
+  - check: `bash tests/scenarios/run.sh 17 07`
+
+- [ ] **T11** Race 20 rounds across clones, and check the generation names every change → AC-2, AC-9 (A1/G8, A1/G7)
+  - files: `tests/scenarios/17-exclusive-claims.sh` (remote race: rounds 1 to 20 across clones, 21 to 30 between worktrees with the fetcher; the done step also checks `change=take 001-T1` after the claim)
+  - check: `bash tests/scenarios/run.sh 17`
+
 ## Evidence
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |
@@ -53,3 +79,4 @@
 | AC-6 | pass | scenario 17, step "one session holds its spec claim and its task claims together": spec then task, and task then spec, both succeed for one session. |
 | AC-7 | pass | scenario 17, step "an interrupted claim leaves a lock with an owner that release --force clears": SIGKILL while holding the lock; `claims` lists `001 locked by s1`, `claims --json` has it in `locks[]`; spec and task claims refused with `claim_in_progress`, exit 6, naming `jsdd release 001 --force`; `release 001 --force --json` reports `released` with the lock and `claim` null; both kinds then succeed; `release 001 T1 --force` clears it too; prune drops a done spec's lock. |
 | AC-8 | pass | `bash tests/scenarios/run.sh 04 07 16` inside T5's and T6's checks, and the full suite: `jsdd suite 010`, 18 of 18 scenarios, commit e60fbc1 (`suite-result.txt`). |
+| AC-9 | | |

@@ -29,7 +29,9 @@ step "a scenario that runs to its end passes, and one that fails fails"
 step "a syntax error or an unset variable fails the scenario"
 [ "$(runs 02)" = failed ] || fail "a scenario with a syntax error passed"
 [ "$(runs 03)" = failed ] || fail "a scenario with an unset variable passed"
-expect "stopped before its last line" "$BASH" "$h/run.sh" 02
+expect "exited 0 before its last line" "$BASH" "$h/run.sh" 02
+out=$("$BASH" "$h/run.sh" 04 2>&1) || true
+! has "$out" "before its last line" || fail "a scenario that failed on purpose was reported as stopping early: $out"
 
 step "skip stops a scenario as passed; a bare exit 0 before the end fails it"
 [ "$(runs 05)" = ok ] || fail "a skipped scenario failed"

@@ -44,11 +44,12 @@ for f in "$dir"/[0-9][0-9]-*.sh; do
   # under set -e with an EXIT trap (lib.sh), exits 0 after a syntax error or an
   # unset variable. The marker is written after the scenario's last line;
   # skip (lib.sh) writes it for a scenario that stops early on purpose.
-  end=$(mktemp); rm -f "$end"
-  if SCENARIO_END=$end "$BASH" -c '. "$0"; : > "$SCENARIO_END"' "$f" && [ -f "$end" ]; then
+  end=$(mktemp); rm -f "$end"; rc=0
+  SCENARIO_END=$end "$BASH" -c '. "$0"; : > "$SCENARIO_END"' "$f" || rc=$?
+  if [ "$rc" = 0 ] && [ -f "$end" ]; then
     echo "   ok ($((SECONDS - start))s)"
   else
-    [ -f "$end" ] || echo "   (it stopped before its last line: a syntax error, an unset variable, or an exit without skip)" >&2
+    [ "$rc" != 0 ] || echo "   (it exited 0 before its last line: a syntax error, an unset variable, or an exit without skip)" >&2
     failed="$failed $name"
   fi
   rm -f "$end"

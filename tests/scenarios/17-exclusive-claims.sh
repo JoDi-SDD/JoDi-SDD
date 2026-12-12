@@ -263,3 +263,25 @@ git -C "$B" commit -qam "[001] Close" && git -C "$B" push -q origin HEAD:main
 out=$(at "$B" bob claims --prune 2>&1) || fail "prune failed: $out"
 left=$(git --git-dir="$TMP/origin.git" for-each-ref --format='%(refname)' refs/sdd-claims/ | grep -E '/(gen-)?001' || true)
 [ -z "$left" ] || fail "prune left claims of the done spec on the remote: $left"
+
+step "a release that keeps failing reports the push's error"
+at "$A" alice claim 001 T1 >/dev/null
+printf '%s\n' '#!/bin/sh' 'echo "claims are frozen for this test" >&2' 'exit 1' >"$TMP/origin.git/hooks/pre-receive"
+chmod +x "$TMP/origin.git/hooks/pre-receive"
+out=$(at "$A" alice release 001 T1 2>&1) && fail "a release passed a remote that rejects every push: $out"
+has "$out" "claims are frozen for this test" || fail "the failed release did not report the push's error: $out"
+out=$(at "$A" alice done 001 T1 2>&1) && fail "done passed a remote that rejects every push: $out"
+has "$out" "claims are frozen for this test" || fail "the failed done did not report the push's error: $out"
+rm -f "$TMP/origin.git/hooks/pre-receive"
+git -C "$A" checkout -q -- specs   # the tick done made before its push failed
+at "$A" alice release 001 T1 >/dev/null || fail "the release failed once the remote took pushes again"
+
+step "run end removes its marker whole"
+printf 'version: 1\nmodes: [manual, autopilot]\n' >specs/jsdd.yml
+SDD_MODE=autopilot jsdd run start 001 >/dev/null || fail "run start 001 failed"
+[ -d "$claims/run-001" ] || fail "run start left no marker in $claims"
+SDD_MODE=autopilot jsdd run end 001 >/dev/null || fail "run end 001 failed"
+[ ! -e "$claims/run-001" ] || fail "run end left the marker"
+! ls -d "$claims"/.del-run-* >/dev/null 2>&1 || fail "run end left a hidden copy of the marker: $(ls -a "$claims")"
+git checkout -q -- specs 2>/dev/null || true
+git clean -qfd specs >/dev/null 2>&1 || true

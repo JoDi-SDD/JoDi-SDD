@@ -943,7 +943,7 @@ claim_take() {
 # claim_mark_done <claim> [<ID>]: a finished task; records the branch its code
 # is on. With the spec's ID, a remote one moves the spec's generation too.
 claim_mark_done() {
-  local branch sha old n=0 gold
+  local branch sha old n=0 gold err=""
   branch=$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
   if ! remote_mode; then
     [ -z "$branch" ] || printf 'branch=%s\n' "$branch" >> "$CLAIMS/$1/owner"
@@ -958,13 +958,14 @@ claim_mark_done() {
       if gen_push "$1" "$old" "$sha:refs/sdd-claims/$1" "$2" "done $1 $sha"; then
         claim_store "$1" "$sha"; claim_store "gen-$2" "$GEN_SHA"; return 0
       fi
+      err=$REMOTE_ERR   # the push's error, before the fetch replaces it
       claims_snapshot "$2"; n=$((n + 1))
       # Only the generation moved (another claim on the spec): push again.
       [ "$(claim_get "$1" sha)" = "$old" ] && [ "$(snap_gen "$2")" != "$gold" ] && [ $n -lt 10 ] || break
     done
   elif remote_push "$1" "$old" "$sha:refs/sdd-claims/$1"; then claim_store "$1" "$sha"; return 0
   fi
-  printf 'remote claims: could not mark %s done on %s (did another session release it?):\n%s\n' "${1/-/ }" "$CLAIMS_REMOTE" "$REMOTE_ERR" >&2
+  printf 'remote claims: could not mark %s done on %s (did another session release it?):\n%s\n' "${1/-/ }" "$CLAIMS_REMOTE" "${err:-$REMOTE_ERR}" >&2
   echo "The tick is in tasks.md; run the same jsdd done again to retry marking the claim." >&2
   return 1
 }
@@ -980,7 +981,7 @@ drop_cached() {
 # claim_drop <claim> [<ID>]: delete it, if it is still the one this session last
 # saw. With the spec's ID, a remote one moves the spec's generation too.
 claim_drop() {
-  local cur gold n=0
+  local cur gold n=0 err=""
   if ! remote_mode; then
     claim_rm "$1" && return 0
     printf 'could not remove the claim %s in %s; run again\n' "${1/-/ }" "$CLAIMS" >&2; return 1
@@ -991,6 +992,7 @@ claim_drop() {
       if gen_push "$1" "$cur" ":refs/sdd-claims/$1" "$2" "release $1"; then
         drop_cached "$1"; claim_store "gen-$2" "$GEN_SHA"; return 0
       fi
+      err=$REMOTE_ERR   # the push's error, before the fetch replaces it
       claims_snapshot "$2"; n=$((n + 1))
       # Only the generation moved (another claim on the spec): push again.
       [ -n "$cur" ] && [ "$(claim_get "$1" sha)" = "$cur" ] && [ "$(snap_gen "$2")" != "$gold" ] && [ $n -lt 10 ] || break
@@ -998,7 +1000,7 @@ claim_drop() {
   elif remote_push "$1" "$(claim_get "$1" sha)" ":refs/sdd-claims/$1"; then
     drop_cached "$1"; return 0
   fi
-  printf 'remote claims: could not release %s on %s (it changed since it was read; run again):\n%s\n' "${1/-/ }" "$CLAIMS_REMOTE" "$REMOTE_ERR" >&2
+  printf 'remote claims: could not release %s on %s (it changed since it was read; run again):\n%s\n' "${1/-/ }" "$CLAIMS_REMOTE" "${err:-$REMOTE_ERR}" >&2
   return 1
 }
 
@@ -1174,13 +1176,19 @@ lock_refuse() {
 # spec_unlock: drop this process's lock: rename it aside, then delete it.
 spec_unlock() {
   [ -n "$LOCKED" ] || return 0
-  local del="$CLAIMS/.del-lock-$LOCKED.$$"
+  local del="$CLAIMS/.del-lock-$LOCKED.$$" i=0
   rm -rf "$del"
-  if mv "$CLAIMS/lock-$LOCKED" "$del" 2>/dev/null; then
-    [ "$(sed -n 's/^nonce=//p' "$del/owner" 2>/dev/null | head -1)" = "$LOCK_NONCE" ] ||
-      echo "warning: the claim lock on $LOCKED changed while this session held it (a forced release?)" >&2
-    rm -rf "$del"
-  fi
+  # On Git Bash the rename fails while a waiting claim reads the lock's owner: retry for 2 s.
+  while [ -e "$CLAIMS/lock-$LOCKED" ]; do
+    if mv "$CLAIMS/lock-$LOCKED" "$del" 2>/dev/null; then
+      [ "$(sed -n 's/^nonce=//p' "$del/owner" 2>/dev/null | head -1)" = "$LOCK_NONCE" ] ||
+        echo "warning: the claim lock on $LOCKED changed while this session held it (a forced release?)" >&2
+      rm -rf "$del"; break
+    fi
+    i=$((i + 1))
+    [ $i -lt 20 ] || { echo "warning: could not remove the claim lock on $LOCKED; jsdd release $LOCKED --force clears it" >&2; break; }
+    sleep 0.1
+  done
   LOCKED=""
 }
 
@@ -2941,7 +2949,7 @@ cmd_run() {
         if command -v jq >/dev/null 2>&1 && [ ! -f "$(loop_result_file)" ]; then loop_result_write >/dev/null; fi
         echo "loop ended after $(loop_taken | grep -c . || true) specs: $(loop_taken | paste -sd ' ' -)"
         event loop.end "taken=$(loop_taken | paste -sd ' ' -)"
-        rm -rf "${CLAIMS:?}/$r"
+        claim_rm "$r" || true
       else
         # The run's result, unless the skill already wrote it (or --outcome says how it ended).
         if command -v jq >/dev/null 2>&1 && { [ -n "$outcome" ] || [ -z "$(result_entry "$id")" ]; }; then
@@ -2950,7 +2958,7 @@ cmd_run() {
         a=$( ! command -v jq >/dev/null 2>&1 || result_entry "$id" | jq -r '.outcome // empty')
         if my_loop; then printf 'result=%s:%s:%s\n' "$id" "${a:-unknown}" "$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo -)" >> "$CLAIMS/run-loop/owner"; fi
         event run.end "spec=$id" "outcome=${a:-unknown}"
-        rm -rf "${CLAIMS:?}/$r"; echo "run $id ended${a:+: $a}"
+        claim_rm "$r" || true; echo "run $id ended${a:+: $a}"
       fi ;;
     result)
       [ $# -ge 2 ] || { echo "usage: jsdd run result <ID> [--write [--outcome <outcome>] [--claude <file>] [--session-failed]] | --loop --write" >&2; exit 2; }

@@ -53,7 +53,7 @@
   - check: `bash tests/scenarios/run.sh 17 07`
   - Write the step first and watch it fail with exit 7.
 
-- [ ] **T9** Retry the unlock, remove run markers whole, and report the push's error → AC-1, AC-5 (A1/G3, A1/G5, A1/G9)
+- [x] **T9** Retry the unlock, remove run markers whole, and report the push's error → AC-1, AC-5 (A1/G3, A1/G5, A1/G9)
   - files: `bin/jsdd` (`spec_unlock`: retry the rename every 0.1 s for up to 2 s; `run end`: `claim_rm "$r"` instead of `rm -rf` in both places; `claim_mark_done` and `claim_drop`: keep `$REMOTE_ERR` of the last push before `claims_snapshot`, and print it), `BACKLOG.md` ("Next": "`run end` in remote mode leaves `refs/sdd-claims/run-*`", found by spec 010 verify round 1)
   - files: `tests/scenarios/17-exclusive-claims.sh` (step "a release that keeps failing reports the push's error": a `pre-receive` hook on the bare remote rejects `refs/sdd-claims/*` with a known message; release and done print it; remove the hook; step "run end removes its marker whole": `run start` then `run end` leave no `run-*` or `.del-run-*` entry)
   - check: `bash tests/scenarios/run.sh 17 07 11`

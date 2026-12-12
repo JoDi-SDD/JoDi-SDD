@@ -170,3 +170,16 @@ frontmatter "$spec" status planned
 [ ! -d "$claims/lock-001" ] || fail "prune kept the lock of a done spec"
 [ ! -d "$claims/.new-001-T1.999999" ] && [ ! -d "$claims/.del-001.999999" ] || fail "prune kept hidden leftovers: $(ls -a "$claims")"
 reset "$PROJ"
+
+step "remote: a claim decides from its own snapshot while another worktree re-fetches"
+stop=$TMP/stop-snap; rm -f "$stop"
+( while [ ! -f "$stop" ]; do (cd "$AW" && SDD_CLAIMS_REUSE=0 CLAUDE_CODE_SESSION_ID=fetcher "$KIT/bin/jsdd" claims >/dev/null 2>&1) || true; done ) & fetcher=$!
+for _ in $(seq 1 10); do
+  out=$(at "$A" alice claim 001 --json) || { touch "$stop"; fail "alice could not claim 001 while another worktree re-fetched: $out"; }
+  [ "$(printf '%s' "$out" | jq -r '.data.claim.owner + " " + (.data.claim.since != null | tostring)')" = "alice true" ] \
+    || { touch "$stop"; fail "the JSON claim of a remote win has no owner or since: $out"; }
+  at "$A" alice release 001 >/dev/null || { touch "$stop"; fail "alice could not release 001"; }
+done
+touch "$stop"; wait "$fetcher" || true
+[ -z "$(git -C "$A" for-each-ref 'refs/sdd-claims-snap-*')" ] || fail "snapshot refs left behind: $(git -C "$A" for-each-ref 'refs/sdd-claims-snap-*')"
+! ls -d "$(git -C "$A" rev-parse --git-common-dir)"/sdd-claims-remote.snap.* >/dev/null 2>&1 || fail "snapshot directories left behind"

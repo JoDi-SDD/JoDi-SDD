@@ -21,7 +21,7 @@
   - files: `tests/scenarios/17-exclusive-claims.sh` (step "an interrupted claim leaves a lock with an owner that release --force clears", with the kill in text mode and a prune line)
   - check: `bash tests/scenarios/run.sh 17 04 07 16`
 
-- [ ] **T4** Claim and release in remote mode from a validated private snapshot → AC-8
+- [x] **T4** Claim and release in remote mode from a validated private snapshot → AC-8
   - files: `bin/jsdd` (new `claims_snapshot`: one fetch into `refs/sdd-claims-remote/*`, `refs/sdd-claims-snap-$$/*`, and the main branch; rebuilds of the shared cache and `$CLAIMS.snap.$$`; the stamp; validation against the generation chain over its last 10 links, re-fetching up to 10 times, and accepting a spec with no generation yet; cleaned up by `claim_cleanup`, and by `prune_claims` for snapshot refs and directories whose PID is gone; `claims_rebuild` takes the ref prefix and target directory as arguments; `main`'s dispatcher runs `claims_snapshot` instead of `claims_sync write` for `claim` and `release`, keeping today's unreachable-remote message; `SHARED_CLAIMS` for the shared cache, which `claim_store`, `claim_report`, and `release_report` use), `tests/scenarios/17-exclusive-claims.sh` (step "remote: a claim decides from its own snapshot while another worktree re-fetches"; the JSON `claim` of a remote win has its owner and `since`)
   - check: `bash tests/scenarios/run.sh 17 07 09 16`
   - No behavior changes yet: no generation is pushed, so validation always passes. Scenario 07 and 16 pin that.

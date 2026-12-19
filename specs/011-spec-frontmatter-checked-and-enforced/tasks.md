@@ -2,7 +2,7 @@
 
 ## Tasks
 
-- [ ] **T1** Add `spec_problems` and `jsdd validate` text output → AC-1, AC-2, AC-3, AC-4, AC-5, AC-6
+- [x] **T1** Add `spec_problems` and `jsdd validate` text output → AC-1, AC-2, AC-3, AC-4, AC-5, AC-6
   - files: `bin/jsdd` (`SPEC_TYPES`, `spec_problems`, `cmd_validate`, `usage`, `main`), `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19`
   - Test first: write the scenario's steps for AC-1 to AC-6 (one CRLF spec, and a block-list item with a colon, among them), then the code. Specs are keyed by folder number (plan D8).

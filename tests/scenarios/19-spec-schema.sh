@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# The spec schema: jsdd validate checks the frontmatter of every spec (required
+# keys, allowed values, the ID against the folder, dates, lists, dependencies,
+# tickets), the board and status --json mark the specs that fail, and the plan
+# and implement skills, jsdd claim, jsdd pr, and jsdd auto run refuse them.
+# shellcheck source=tests/scenarios/lib.sh
+. "$(dirname "$0")/lib.sh"
+project
+jsdd init >/dev/null
+[ -f specs/jsdd.yml ] || echo "version: 1" >specs/jsdd.yml
+tickets_section() { printf 'tickets:\n  system: %s\n' "$1" >>specs/jsdd.yml; }
+no_tickets_section() { edit specs/jsdd.yml '/^tickets:/,$d'; }
+# mkspec <ID> <slug>: a spec with valid frontmatter, written by hand.
+mkspec() {
+  mkdir -p "specs/$1-$2"
+  printf '%s\n' '---' "id: $1" "title: \"Spec $2\"" 'type: feature' 'status: draft' 'phase:' 'depends_on: []' \
+    'refs: []' 'updated: 2026-12-19' '---' '' "# $1 · Spec $2" '' '## Changelog' '' >"specs/$1-$2/spec.md"
+}
+# run <command...>: its output (stdout and stderr) into $out, its exit code into $rc.
+run() { rc=0; out=$("$@" 2>&1) || rc=$?; }
+# lines <text> <substring>: how many lines of the text have the substring.
+lines() { printf '%s\n' "$1" | grep -cF -- "$2" || true; }
+mkspec 001 notes; mkspec 002 tags; mkspec 003 search
+s1=specs/001-notes/spec.md; s2=specs/002-tags/spec.md; s3=specs/003-search/spec.md
+git add -A && git commit -qm "[meta] Specs"
+
+step "valid specs pass, and a key the kit does not know is accepted"
+edit "$s3" 's|^refs:|owner: sam\
+refs:|'
+run jsdd validate
+[ $rc = 0 ] || fail "jsdd validate failed on valid specs ($rc): $out"
+[ "$out" = "3 specs valid" ] || fail "expected only '3 specs valid': $out"
+run jsdd validate 003
+[ $rc = 0 ] && [ "$out" = "1 spec valid" ] || fail "jsdd validate 003 ($rc): $out"
+
+step "a type and a status the kit does not know are reported with their allowed values, exit 1"
+frontmatter "$s2" type widget; frontmatter "$s2" status banana
+run jsdd validate
+[ $rc = 1 ] || fail "expected exit 1, got $rc: $out"
+has "$out" "$s2: type 'widget' is not allowed (feature, spike, baseline)" || fail "no line for type: $out"
+has "$out" "$s2: status 'banana' is not allowed (draft, approved, planned, in-progress, done, blocked, dropped)" || fail "no line for status: $out"
+has "$out" "1 of 3 specs invalid" || fail "no summary: $out"
+[ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 3 ] || fail "expected two problems and a summary: $out"
+
+step "a missing key and an empty key are reported in every spec, when no ID is given"
+edit "$s1" '/^title:/d'; frontmatter "$s3" status ''
+run jsdd validate
+[ $rc = 1 ] || fail "expected exit 1, got $rc: $out"
+has "$out" "$s1: title is missing" || fail "no line for the missing title: $out"
+has "$out" "$s3: status is empty" || fail "no line for the empty status: $out"
+has "$out" "3 of 3 specs invalid" || fail "no summary: $out"
+mkspec 001 notes; mkspec 002 tags; mkspec 003 search
+
+step "an ID that differs from the folder's is reported; with an ID, only that spec is checked"
+mkspec 011 x; s11=specs/011-x/spec.md
+frontmatter "$s11" id 012; frontmatter "$s2" status banana
+run jsdd validate 011
+[ $rc = 1 ] || fail "expected exit 1, got $rc: $out"
+has "$out" "$s11: id '012' is not allowed (011, the number its folder name starts with)" || fail "no line for the id: $out"
+! has "$out" "$s2" || fail "validate 011 reported another spec: $out"
+has "$out" "1 of 1 specs invalid" || fail "no summary for one spec: $out"
+run jsdd validate 1
+[ $rc = 0 ] || fail "validate 1 did not check spec 001: $out"
+run jsdd validate 099
+[ $rc = 2 ] || fail "an unknown ID exits $rc, not 2: $out"
+run jsdd validate 001 002
+[ $rc = 2 ] || fail "two IDs exit $rc, not 2: $out"
+mkspec 002 tags; frontmatter "$s11" id 011
+
+# problem <text>: jsdd validate 011 fails with exactly one problem, which has the text.
+problem() {
+  run jsdd validate 011
+  [ $rc = 1 ] || fail "expected exit 1 for '$1', got $rc: $out"
+  has "$out" "$s11: $1" || fail "no line '$1': $out"
+  [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 2 ] || fail "expected one problem and a summary for '$1': $out"
+}
+valid() { run jsdd validate 011; [ $rc = 0 ] || fail "$1 is refused: $out"; }
+
+step "updated must be a calendar date"
+frontmatter "$s11" updated soon; problem "updated 'soon' is not allowed (a date, YYYY-MM-DD)"
+frontmatter "$s11" updated 2026-02-30; problem "updated '2026-02-30' is not allowed"
+frontmatter "$s11" updated 2026-13-01; problem "updated '2026-13-01' is not allowed"
+frontmatter "$s11" updated 2025-02-29; problem "updated '2025-02-29' is not allowed"
+frontmatter "$s11" updated 2024-02-29; valid "a leap day"
+frontmatter "$s11" updated '"2026-12-19"'; valid "a quoted date"
+
+step "phase must be a whole number, or empty"
+frontmatter "$s11" phase one; problem "phase 'one' is not allowed (a whole number, or empty)"
+frontmatter "$s11" phase 2; valid "phase: 2"
+frontmatter "$s11" phase ''; valid "an empty phase"
+
+step "a block list is reported once, even when an item has a colon; a value that is no list is reported"
+edit "$s11" 's|^refs:.*|refs:\
+  - "PLAN.md: Baseline: Notes"\
+  - status: banana\
+  - FR-SPEC-01|'
+problem 'refs is a block list; write it on one line: refs: ["a", "b"]'
+frontmatter "$s11" refs FR-SPEC-01
+edit "$s11" '/^  - /d'
+problem "refs 'FR-SPEC-01' is not allowed (a one-line list: refs: [\"a\", \"b\"])"
+frontmatter "$s11" refs '["PLAN.md: Baseline: Notes", "FR-SPEC-01"]'; valid "a one-line list"
+frontmatter "$s11" refs ''; valid "an empty refs"
+frontmatter "$s11" refs '[]'
+
+step "depends_on must be a one-line list of specs that exist"
+frontmatter "$s11" depends_on '["099"]'; problem "depends_on '099' is not allowed (the ID of a spec in specs/, as \"001\")"
+frontmatter "$s11" depends_on '["001", "notes"]'; problem "depends_on 'notes' is not allowed"
+frontmatter "$s11" depends_on 001; problem "depends_on '001' is not allowed (a one-line list: depends_on: [\"a\", \"b\"])"
+frontmatter "$s11" depends_on '["001", 002]'; valid "depends_on on two specs"
+frontmatter "$s11" depends_on '[]'
+
+step "with ticketing on, a tickets entry must be an issue reference; with it off, tickets are not checked"
+edit "$s11" 's|^refs:|tickets: ["issue 4", "#7", "o/r#9"]\
+refs:|'
+valid "a tickets entry while ticketing is off"
+tickets_section github
+problem "tickets 'issue 4' is not allowed (#n or owner/repo#n)"
+frontmatter "$s11" tickets '#7'; problem "tickets '#7' is not allowed (a one-line list: tickets: [\"a\", \"b\"])"
+frontmatter "$s11" tickets '["#7", "o/r#9"]'; valid "two issue references"
+
+step "tickets_read must be a UTC time, quoted or not"
+edit "$s11" 's|^refs:|tickets_read: "yesterday"\
+refs:|'
+problem "tickets_read 'yesterday' is not allowed (a UTC time, YYYY-MM-DDTHH:MM:SSZ)"
+frontmatter "$s11" tickets_read '"2026-12-19T25:00:00Z"'; problem "tickets_read '2026-12-19T25:00:00Z' is not allowed"
+frontmatter "$s11" tickets_read 2026-12-19T10:00:00Z; valid "an unquoted UTC time"
+frontmatter "$s11" tickets_read '"2026-12-19T10:00:00Z"'; valid "a quoted UTC time"
+no_tickets_section
+
+step "a spec with CRLF line endings is read the same, and one without frontmatter is reported"
+awk '{ printf "%s\r\n", $0 }' "$s11" >"$s11.tmp" && mv "$s11.tmp" "$s11"
+valid "a spec with CRLF line endings"
+awk '{ sub(/^status: draft\r$/, "status: banana\r"); print }' "$s11" >"$s11.tmp" && mv "$s11.tmp" "$s11"
+problem "status 'banana' is not allowed (draft, approved"
+printf '# 011 · X\n\nNo frontmatter.\n' >"$s11"; problem "frontmatter is missing (the file must start with a --- line)"
+printf '%s\n' '---' 'id: 011' 'title: "X"' >"$s11"; problem "frontmatter is not closed (no second --- line)"
+: >"$s11"; problem "frontmatter is missing"
+mkspec 011 x
+
+step "every spec of this repository is valid"
+mkdir "$TMP/kit" && cp -R "$KIT/specs" "$TMP/kit/specs"
+rc=0; out=$(SDD_ROOT="$TMP/kit" jsdd validate 2>&1) || rc=$?
+[ $rc = 0 ] || fail "the kit's own specs are invalid: $out"

@@ -68,9 +68,13 @@ body=$(jsdd pr 001)
 [ "$(printf '%s\n' "$body" | tail -2)" = "Closes #42
 Closes JoDi-SDD/jsdd-mcp#7" ] || fail "the body does not end with the Closes lines: $body"
 
-step "an invalid entry gets no Closes line"
+step "an invalid entry makes the spec invalid: jsdd pr refuses it and names the entry"
 frontmatter "$spec" tickets '["42", "#7"]'
-body=$(jsdd pr 001 2>/dev/null)
+body=$(jsdd pr 001 2>&1) && fail "jsdd pr wrote a body for a spec with an invalid tickets entry: $body"
+has "$body" "001 is invalid: tickets '42' is not allowed (#n or owner/repo#n); fix its frontmatter (jsdd validate 001)" || fail "the refusal does not name the entry: $body"
+! has "$body" "Closes" || fail "a refused jsdd pr still printed Closes lines: $body"
+frontmatter "$spec" tickets '["#7"]'
+body=$(jsdd pr 001)
 [ "$(printf '%s\n' "$body" | grep -c '^Closes ')" = 1 ] && has "$body" "Closes #7" || fail "expected only Closes #7: $body"
 
 step "no Closes line for a spec without tickets, or while ticketing is off"

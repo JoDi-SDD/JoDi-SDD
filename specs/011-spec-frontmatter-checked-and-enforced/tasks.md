@@ -20,7 +20,7 @@
   - files: `bin/jsdd` (`cmd_claim`, `claim_report`), `docs/machine-output.md`, `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19 02 17`
 
-- [ ] **T5** Refuse `jsdd pr` and `jsdd auto run`, and skip invalid specs in the queue → AC-9
+- [x] **T5** Refuse `jsdd pr` and `jsdd auto run`, and skip invalid specs in the queue → AC-9
   - files: `bin/jsdd` (`cmd_pr`, `auto_run`, `queue_rows`), `docs/machine-output.md` (skip reason), `tests/scenarios/19-spec-schema.sh`, `tests/scenarios/14-tickets.sh` (its `pr` step on a malformed `tickets` entry expects the refusal)
   - check: `bash tests/scenarios/run.sh 19 06 14`
 

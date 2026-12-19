@@ -230,3 +230,40 @@ step "once the frontmatter is fixed, the claim works"
 frontmatter "$s1" type feature
 expect "T1" jsdd claim 001 next
 jsdd release 001 T1 >/dev/null
+
+step "jsdd pr refuses an invalid spec: the body, --title, and --ready"
+jsdd pr 001 >/dev/null || fail "jsdd pr refused a valid spec"
+frontmatter "$s1" type widget
+for opt in "" --title --ready; do
+  # shellcheck disable=SC2086  # no option is no argument
+  run jsdd pr 001 $opt
+  [ $rc = 1 ] || fail "jsdd pr 001 $opt exits $rc, not 1: $out"
+  has "$out" "001 is invalid: type 'widget' is not allowed (feature, spike, baseline); fix its frontmatter (jsdd validate 001)" || fail "jsdd pr 001 $opt does not name the problem: $out"
+  ! has "$out" "Spec [001]" || fail "jsdd pr 001 $opt still printed a body: $out"
+done
+
+step "jsdd auto run refuses an invalid spec before it starts anything, in text and in JSON"
+printf 'version: 1\nmodes: [manual, autopilot]\n' >specs/jsdd.yml
+run env SDD_MODE=autopilot JSDD_CLAUDE=false "$KIT/bin/jsdd" auto run 001
+[ $rc = 1 ] || fail "auto run 001 exits $rc, not 1: $out"
+has "$out" "001 is invalid: type 'widget' is not allowed" && has "$out" "jsdd validate 001" || fail "auto run does not name the problem: $out"
+rc=0; json=$(SDD_MODE=autopilot JSDD_CLAUDE=false jsdd auto run 001 --json 2>/dev/null) || rc=$?
+[ $rc = 1 ] || fail "auto run --json exits $rc, not 1: $json"
+[ "$(printf '%s' "$json" | jq -r '.schema, .ok, .errors[0].code')" = "jsdd.auto-run/1
+false
+failed" ] || fail "unexpected envelope: $json"
+has "$(printf '%s' "$json" | jq -r '.errors[0].message')" "type 'widget' is not allowed (feature, spike, baseline); fix its frontmatter (jsdd validate 001)" || fail "auto run --json does not carry the problems: $json"
+[ ! -d .git/jsdd-runs ] || fail "a refused auto run started a run folder"
+
+step "the queue skips an invalid spec, so a loop never takes it"
+frontmatter "$s2" status approved
+json=$(SDD_MODE=autopilot jsdd auto queue --json)
+[ "$(printf '%s' "$json" | jq -c '.data.skip | map(select(.id == "001")) | map([.reason, .detail])')" = '[["invalid_spec","invalid frontmatter: run jsdd validate 001"]]' ] || fail "the queue does not skip 001 as invalid_spec: $json"
+[ "$(printf '%s' "$json" | jq -c '[.data.take[].id] | index("001")')" = null ] || fail "the queue takes an invalid spec: $json"
+[ "$(printf '%s' "$json" | jq -c '[.data.take[].id] | index("002") != null')" = true ] || fail "the queue lost a valid spec: $json"
+! has "$(SDD_MODE=autopilot jsdd auto queue | cut -f1)" 001 || fail "the text queue lists 001"
+grep -q '`invalid_spec` | ' "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not list the invalid_spec skip"
+frontmatter "$s1" type feature
+[ "$(SDD_MODE=autopilot jsdd auto queue --json | jq -c '[.data.take[].id] | index("001") != null')" = true ] || fail "the queue does not take 001 once it is valid"
+frontmatter "$s2" status draft
+printf 'version: 1\n' >specs/jsdd.yml

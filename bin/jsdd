@@ -3312,7 +3312,8 @@ open_run_branch() {
 # queue is what /jsdd:auto <ID> accepts: feature specs a person wrote, with no
 # open questions; the charter's scope applies only in the other modes.
 queue_rows() {
-  local phases types groups r id type st phase deps open tnote parked dir refs ref g why code num run_branch
+  local phases types groups r id type st phase deps open tnote parked dir refs ref g why code num run_branch inv
+  inv=$(invalid_specs)
   phases=$(config_get autonomous phases); types=$(scope_value types); groups=$(config_get autonomous exclude_groups)
   if [ "${MODE:-}" = autopilot ]; then phases=""; types="[feature]"; groups=""; fi
   records | sort | awk -F '\t' '
@@ -3330,6 +3331,7 @@ queue_rows() {
     refs=$(fm "$SPECS_DIR/$dir/spec.md" refs); refs=${refs//[][\"\']/}; refs=${refs//,/ }
     if [ "$st" = blocked ]; then why="blocked: a person resumes it (/jsdd:plan $id)"; code=blocked
     elif [ "$parked" != - ]; then why="parked at $parked"; code=parked
+    elif [ "${inv#*" $num "}" != "$inv" ]; then why="invalid frontmatter: run jsdd validate $num"; code=invalid_spec
     elif [ "$tnote" = "verify spec change" ]; then why="a spec change from verify waits for a person (/jsdd:specify $id)"; code=spec_change_waiting
     elif ! in_list "$type" "$types"; then
       code=type_out_of_scope
@@ -3739,6 +3741,9 @@ auto_run() {
     shift
   done
   [ -z "$id" ] || [ -z "$loop" ] || { echo "usage: jsdd auto run [<ID> | --loop] [--worktree] [--json] [-- <claude flags>]" >&2; exit 2; }
+  # A run never starts on a spec whose frontmatter is invalid. (With no ID, and
+  # in a loop, the queue leaves such specs out.)
+  if [ -n "$id" ] && spec_invalid "$id"; then invalid_line "$id" >&2; exit 1; fi
   need_jq
   [ -n "$GIT_COMMON" ] || { echo "jsdd auto run needs a git repository" >&2; exit 2; }
   for a in "$@"; do
@@ -4067,6 +4072,8 @@ cmd_pr() {
   [ $# -ge 1 ] || { echo "usage: jsdd pr <ID> [--title | --ready]" >&2; exit 2; }
   local id dir spec rel out refs parked suite rc=0
   id=$(norm_id "$1"); dir=$(spec_dir "$id"); spec="$dir/spec.md"; rel=${dir#"$ROOT"/}
+  # No pull request for a spec whose frontmatter is invalid: its body is built from it.
+  if spec_invalid "$id"; then invalid_line "$id" >&2; exit 1; fi
   case ${2:-} in
     --title) echo "[$id] $(fm "$spec" title)"; return ;;
     --ready) pr_ready "$id"; return ;;

@@ -108,6 +108,7 @@ On failure, `ok` is false, `exit` is the exit code, `errors` is `[{ "code": "<ex
 | --- | --- |
 | `blocked` | blocked, so a person resumes it |
 | `parked` | parked at a gate |
+| `invalid_spec` | its frontmatter has a problem (`jsdd validate <ID>` lists them) |
 | `spec_change_waiting` | a spec change from verify waits for a person |
 | `type_out_of_scope` | its type isn't in the charter's `types`; in autopilot, anything but a feature |
 | `phase_out_of_scope` | its phase isn't in the charter's `phases` |
@@ -123,6 +124,7 @@ On failure, `ok` is false, `exit` is the exit code, `errors` is `[{ "code": "<ex
 - feature specs from `draft` to `in-progress`
 - no open questions
 - not parked or blocked
+- valid frontmatter (`jsdd validate`)
 - every `depends_on` spec done
 - no open run branch, and not claimed
 
@@ -205,7 +207,7 @@ jsdd auto run [<ID> | --loop] [--worktree] [--json] [-- <claude flags>]
    - `origin` is set and `gh` works, unless `pr.open` parks
    - the permission mode passed after `--` won't prompt
    - a test command is set (`test_command` in `specs/jsdd.yml`, or the constitution's Test command), which this check needs in every session, not only unattended ones
-2. **Pick.** Take the given ID, or the first spec in `jsdd auto queue`. With none, exit 3 within seconds.
+2. **Pick.** Take the given ID, or the first spec in `jsdd auto queue`. With none, exit 3 within seconds. A given ID whose frontmatter is invalid exits 1 before step 1, with its problems in the message (`errors[].message` with `--json`).
 3. **Run.** `claude -p "/jsdd:auto <ID>" --session-id <uuid> --output-format stream-json --verbose <your flags>`, with `SDD_MODE`, `SDD_CLAIMS`, `JSDD_SESSION_ID`, `JSDD_EVENTS`, and `JSDD_OUTPUT=text` exported. `JSDD_CLAUDE` names another command to run instead of `claude`; the scenario tests use a stub.
 4. **Reconcile.** If the run is still open when the session exits, write its result (`failed` when the session failed and nothing better is on disk), and end it. Then commit the spec folder as `[<ID>] Run result` and push the branch, never with `--force` and never the main branch. If the branch has a pull request ready for review and `jsdd pr <ID> --ready` fails (the spec is not done, is parked, or has no fresh pass of the full suite), turn it back into a draft with `gh pr ready --undo`.
 5. **Exit** with the outcome's code: `done`, `merged`, and `noop` 0; `parked` 4; `budget` 5; `failed` 1.

@@ -4075,7 +4075,8 @@ cmd_pr() {
 }
 
 # cmd_validate [<ID>]: check the frontmatter of one spec, or of every spec.
-# One line per problem, then a summary; exit 1 when there is a problem.
+# One line per problem, then a summary; exit 1 when there is a problem. In JSON
+# mode, the data of jsdd.validate/1: every spec checked, valid or not.
 cmd_validate() {
   local id="" a probs checked invalid
   for a do
@@ -4091,6 +4092,16 @@ cmd_validate() {
   probs=$(spec_problems "$id")
   checked=$(spec_mds "$id" | awk 'END { print NR }')
   invalid=$(printf '%s' "$probs" | awk -F '\t' '!($1 in seen) { seen[$1]; n++ } END { print n + 0 }')
+  if [ -n "$JSON" ]; then
+    jq -n -c --arg files "$(spec_mds "$id")" --arg probs "$probs" '
+      ($probs | split("\n") | map(select(length > 0) | split("\t"))) as $p
+      | [ $files | split("\n")[] | select(length > 0) | . as $f
+          | [ $p[] | select(.[1] == $f) | { key: .[2], value: (if .[6] == "1" then .[3] else null end), allowed: .[4], message: .[5] } ] as $pr
+          | { id: ($f | split("/")[1][0:3]), file: $f, valid: ($pr | length == 0), problems: $pr } ] as $specs
+      | { valid: all($specs[]; .valid), checked: ($specs | length), invalid: ([$specs[] | select(.valid | not)] | length), specs: $specs }'
+    [ "$invalid" -eq 0 ] || { echo "$invalid of $checked specs invalid" >&2; return 1; }
+    return 0
+  fi
   [ -z "$probs" ] || printf '%s\n' "$probs" | awk -F '\t' '{ print $2 ": " $6 }'
   if [ "$invalid" -gt 0 ]; then echo "$invalid of $checked specs invalid"; return 1; fi
   echo "$checked spec$([ "$checked" -eq 1 ] || echo s) valid"
@@ -4718,7 +4729,7 @@ cmd_starter() {
 # nothing when it has none, into SCHEMA. The commands skills, hooks, and GitHub
 # read as text (pr, gate, budget, run next, stop-check, charter get) never
 # print JSON. Those whose text skills or hooks read but that also have JSON
-# (coverage, claims, claim, release, done) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
+# (coverage, claims, claim, release, done, validate) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
 # $JSDD_OUTPUT=json (DEC-20).
 json_schema() {
   SCHEMA=""; SCHEMA_FLAG_ONLY=""
@@ -4728,6 +4739,7 @@ json_schema() {
     claim) SCHEMA="jsdd.claim/1"; SCHEMA_FLAG_ONLY=1 ;;
     release) SCHEMA="jsdd.release/1"; SCHEMA_FLAG_ONLY=1 ;;
     done) SCHEMA="jsdd.done/1"; SCHEMA_FLAG_ONLY=1 ;;
+    validate) SCHEMA="jsdd.validate/1"; SCHEMA_FLAG_ONLY=1 ;;
     next|status|mode|profile|paths|version) SCHEMA="jsdd.$1/1" ;;
     charter) [ -n "$2" ] || SCHEMA="jsdd.charter/1" ;;
     auto) case $2 in queue|dry-run|doctor) SCHEMA="jsdd.$2/1" ;; run) SCHEMA="jsdd.auto-run/1" ;; esac ;;

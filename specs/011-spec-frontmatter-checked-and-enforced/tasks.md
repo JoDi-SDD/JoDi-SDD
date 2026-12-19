@@ -7,7 +7,7 @@
   - check: `bash tests/scenarios/run.sh 19`
   - Test first: write the scenario's steps for AC-1 to AC-6 (one CRLF spec, and a block-list item with a colon, among them), then the code. Specs are keyed by folder number (plan D8).
 
-- [ ] **T2** Add `jsdd validate --json` and document `jsdd.validate/1` → AC-7
+- [x] **T2** Add `jsdd validate --json` and document `jsdd.validate/1` → AC-7
   - files: `bin/jsdd` (`json_schema`: flag-only, `cmd_validate`), `docs/machine-output.md` (schema row, flag-only list), `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19`
 

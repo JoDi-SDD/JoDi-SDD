@@ -141,3 +141,31 @@ step "every spec of this repository is valid"
 mkdir "$TMP/kit" && cp -R "$KIT/specs" "$TMP/kit/specs"
 rc=0; out=$(SDD_ROOT="$TMP/kit" jsdd validate 2>&1) || rc=$?
 [ $rc = 0 ] || fail "the kit's own specs are invalid: $out"
+
+step "validate --json prints a jsdd.validate/1 document with the same problems and exit code as the text"
+frontmatter "$s2" type widget; frontmatter "$s2" status banana; edit "$s1" '/^title:/d'
+run jsdd validate; text=$out; text_rc=$rc
+rc=0; json=$(jsdd validate --json 2>/dev/null) || rc=$?
+[ $rc = "$text_rc" ] && [ $rc = 1 ] || fail "validate --json exits $rc, the text $text_rc"
+[ "$(printf '%s' "$json" | jq -r '.schema, .ok, .exit')" = "jsdd.validate/1
+false
+1" ] || fail "unexpected envelope: $json"
+[ "$(printf '%s' "$json" | jq -c '.data | [.valid, .checked, .invalid]')" = '[false,4,2]' ] || fail "unexpected totals: $json"
+[ "$(printf '%s' "$json" | jq -c '[.data.specs[] | [.id, .valid]]')" = '[["001",false],["002",false],["003",true],["011",true]]' ] || fail "unexpected specs: $json"
+[ "$(printf '%s' "$json" | jq -c '.data.specs[1] | keys, (.problems[0] | keys)')" = '["file","id","problems","valid"]
+["allowed","key","message","value"]' ] || fail "unexpected keys: $json"
+[ "$(printf '%s' "$json" | jq -c '.data.specs[1].problems | map([.key, .value])')" = '[["type","widget"],["status","banana"]]' ] || fail "unexpected problems of 002: $json"
+[ "$(printf '%s' "$json" | jq -r '.data.specs[1].problems[1].allowed')" = "draft, approved, planned, in-progress, done, blocked, dropped" ] || fail "no allowed values: $json"
+[ "$(printf '%s' "$json" | jq -c '.data.specs[0].problems | map([.key, .value])')" = '[["title",null]]' ] || fail "a missing key has a value: $json"
+[ "$(printf '%s' "$json" | jq -c '.data.specs[2] | [.file, .problems]')" = '["specs/003-search/spec.md",[]]' ] || fail "unexpected valid spec: $json"
+[ "$(printf '%s' "$json" | jq -r '.data.specs[] | .file as $f | .problems[] | "\($f): \(.message)"')" = "$(printf '%s\n' "$text" | sed '$d')" ] || fail "the JSON problems differ from the text: $json
+$text"
+has "$(printf '%s' "$json" | jq -r '.errors[0].message')" "2 of 4 specs invalid" || fail "the error does not say how many are invalid: $json"
+[ "$(jsdd validate 002 --json 2>/dev/null | jq -c '.data | [.checked, .invalid, .specs[0].id]')" = '[1,1,"002"]' ] || fail "validate 002 --json did not check only 002"
+mkspec 001 notes; mkspec 002 tags
+rc=0; json=$(jsdd validate --json) || rc=$?
+[ $rc = 0 ] && [ "$(printf '%s' "$json" | jq -c '[.ok, .data.valid, .data.checked, .data.invalid]')" = '[true,true,4,0]' ] || fail "valid specs ($rc): $json"
+
+step "validate prints JSON only with --json, and docs/machine-output.md lists the schema"
+[ "$(JSDD_OUTPUT=json jsdd validate)" = "4 specs valid" ] || fail "JSDD_OUTPUT=json changed validate's text"
+grep -q 'jsdd.validate/1' "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not list jsdd.validate/1"

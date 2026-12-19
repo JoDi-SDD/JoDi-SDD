@@ -267,3 +267,27 @@ frontmatter "$s1" type feature
 [ "$(SDD_MODE=autopilot jsdd auto queue --json | jq -c '[.data.take[].id] | index("001") != null')" = true ] || fail "the queue does not take 001 once it is valid"
 frontmatter "$s2" status draft
 printf 'version: 1\n' >specs/jsdd.yml
+
+step "the plan and implement skills run jsdd validate at their gate, before they claim anything"
+for sk in plan implement; do
+  f="$KIT/skills/$sk/SKILL.md"
+  g=$(grep -n '^## 1\. Gate' "$f" | head -1 | cut -d: -f1)
+  v=$(grep -n '^- Run `jsdd validate <ID>`\. If it fails, list its problems, change nothing, and stop' "$f" | head -1 | cut -d: -f1)
+  c=$(grep -n 'jsdd claim <ID>' "$f" | head -1 | cut -d: -f1)
+  n=$(grep -n '^## 2\. ' "$f" | head -1 | cut -d: -f1)
+  [ -n "$g" ] && [ -n "$v" ] && [ -n "$c" ] && [ -n "$n" ] || fail "the $sk skill has no gate that runs jsdd validate"
+  [ "$v" -gt "$g" ] && [ "$v" -lt "$n" ] || fail "the $sk skill does not run jsdd validate in its Gate step"
+  [ "$v" -lt "$c" ] || fail "the $sk skill claims the spec before it runs jsdd validate"
+  # Nothing before it in the gate changes a file: only opening the spec comes first.
+  [ "$v" -le $((g + 3)) ] || fail "the $sk skill does not run jsdd validate first in its gate"
+  sed -n "${v}p" "$f" | grep -q 'for a `draft` spec, suggest the specify skill' || fail "the $sk skill's gate does not point a draft spec to the specify skill"
+done
+grep -q 'If `jsdd pr <ID>` refuses the spec because its frontmatter is invalid' "$KIT/skills/auto/SKILL.md" || fail "the auto skill does not stop when jsdd pr refuses an invalid spec"
+
+step "what the gate runs stops on an invalid spec and changes no file"
+frontmatter "$s1" type widget
+git add -A && git commit -qm "[meta] An invalid spec"
+run jsdd validate 001
+[ $rc = 1 ] && has "$out" "$s1: type 'widget' is not allowed" || fail "the gate's command did not fail with the problem ($rc): $out"
+[ -z "$(git status --porcelain)" ] || fail "jsdd validate changed a file: $(git status --porcelain)"
+frontmatter "$s1" type feature

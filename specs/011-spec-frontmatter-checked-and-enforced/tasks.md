@@ -24,7 +24,7 @@
   - files: `bin/jsdd` (`cmd_pr`, `auto_run`, `queue_rows`), `docs/machine-output.md` (skip reason), `tests/scenarios/19-spec-schema.sh`, `tests/scenarios/14-tickets.sh` (its `pr` step on a malformed `tickets` entry expects the refusal)
   - check: `bash tests/scenarios/run.sh 19 06 14`
 
-- [ ] **T6** Run `jsdd validate` at the plan and implement skills' gate → AC-8
+- [x] **T6** Run `jsdd validate` at the plan and implement skills' gate → AC-8
   - files: `skills/plan/SKILL.md`, `skills/implement/SKILL.md`, `skills/auto/SKILL.md` (pull-request step: stop with the problems when `jsdd pr` refuses), `tests/scenarios/19-spec-schema.sh`
   - The gate's advice points to the specify skill only for a draft spec (plan, Skills).
   - check: `bash tests/scenarios/run.sh 19 15`

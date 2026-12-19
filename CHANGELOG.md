@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Spec frontmatter is checked, and an invalid spec is blocked.** Until now `jsdd` read each spec's frontmatter and never rejected it. This is a breaking change for a project with a malformed spec: see Upgrading.
+  - `jsdd validate [<ID>]` checks one spec, or every spec, and lists each problem with its file, key, bad value, and what is allowed. It exits 1 when it finds one. `--json` prints the same as `jsdd.validate/1`.
+  - What it checks: `id`, `title`, `type`, `status`, and `updated` are there and not empty; `type` and `status` are ones the kit knows; `id` matches the folder's number; `updated` is a calendar date; `phase` is a whole number or empty; `depends_on`, `refs`, and `tickets` are one-line lists; every `depends_on` entry is a spec that exists; with ticketing on, every `tickets` entry is `#n` or `owner/repo#n`; `tickets_read` is a UTC time. Keys the kit does not know pass.
+  - The plan and implement skills run it first and stop on a failure. `jsdd claim`, `jsdd pr`, and `jsdd auto run` refuse an invalid spec with exit 1 and its problems, and the queue skips it (the new skip reason `invalid_spec`). A claim still works while the spec is a `draft`, or its status is not one the kit knows, so the specify skill can fix it.
+  - The board marks an invalid spec (`draft, invalid`) and counts them, `status --json` gains `valid` on each spec, and `claim --json` gains `problems[]` and the refusal reason `invalid_spec`. The post-edit hook reports the problems of a spec as it is written.
+
+### Upgrading
+
+- Run `jsdd validate`. A project whose specs all pass has nothing to do. A clone with an invalid spec is told once at session start, and the board marks each one.
+- A spec that fails is refused by the plan and implement skills, `jsdd claim` (past `draft`), `jsdd pr`, and `jsdd auto run` until its frontmatter is fixed. The common problems and their fixes:
+  - **A block list** in `refs`, `depends_on`, or `tickets` (a `- item` line per entry): write it on one line, `refs: ["FR-AUTH-05", "FR-AUTH-09"]`. A block list in `refs` was ignored before, so coverage did not count those rows.
+  - **A missing `title`**, or another required key: add it. `jsdd new` writes all five.
+  - **An `id` that does not match its folder**: set it to the three digits the folder name starts with.
+  - **A `depends_on` entry that names no spec**: remove it, or fix the ID. It made the spec wait forever.
+  - **With ticketing on, a `tickets` entry that is not `#n` or `owner/repo#n`**: it was ignored with a warning, and now makes the spec invalid.
+- Scripts: `jsdd pr <ID>` and `jsdd auto run <ID>` can now exit 1 before they print or start anything. Tools that pin a kit release get this when they move the pin; the new JSON fields are additive.
+
 ## 0.12.2 (2026-12-12)
 
 - **Spec claims and task claims exclude each other under races** ([#48](https://github.com/JoDi-SDD/JoDi-SDD/issues/48)). A claim on a whole spec and another session's claim on one of its tasks can no longer both win when they arrive at the same moment, in local or remote mode. The loser gets the refusal it would get one at a time, with the same exit code and JSON. A claim is also never visible without its owner.

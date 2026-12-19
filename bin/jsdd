@@ -4701,11 +4701,20 @@ cmd_move_docs() {
 # notice_<id, with - as _> prints the notice when it applies to this project,
 # nothing otherwise. Each clone is told once (the ids it was shown are kept in
 # the git common dir, never committed); one that does not apply yet stays unseen.
-NOTICES="docs-dir-1"
+NOTICES="docs-dir-1 spec-schema-1"
 notice_docs_dir_1() {
   local n; n=$(docs_foreign | wc -l | tr -d ' ')
   [ "$n" -gt 0 ] || return 0
   echo "The kit's documents can now live in a folder of their own (docs_dir in specs/jsdd.yml). This project's docs/ holds them next to $n other entr$([ "$n" -eq 1 ] && echo y || echo ies) of its own. To separate them: jsdd move-docs docs/product --dry-run, then without --dry-run (optional). To keep them together and stop the reminder on the board: docs_dir: docs in specs/jsdd.yml."
+}
+
+# Only while a spec fails jsdd validate: a project whose specs are all valid is
+# never told.
+notice_spec_schema_1() {
+  local n
+  n=$(invalid_specs | wc -w | tr -d ' ')
+  [ "$n" -gt 0 ] || return 0
+  echo "Specs with invalid frontmatter now stop the plan and implement skills, jsdd claim, jsdd pr, and jsdd auto run. $n spec$([ "$n" -eq 1 ] && echo " here fails" || echo "s here fail"): run jsdd validate to list each problem and what is allowed, and fix the frontmatter. The board marks them as invalid."
 }
 
 cmd_notices() {

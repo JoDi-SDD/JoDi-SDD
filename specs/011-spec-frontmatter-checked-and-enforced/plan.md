@@ -134,4 +134,12 @@ Any other key passes (R6). The existing `warning: … unknown status` from `reco
 
 ## Deviations
 
+| Task | Change | Why |
+| --- | --- | --- |
+| T1 | `spec_problems` prints seven columns, not five: the message as `jsdd validate` prints it, and whether there is a bad value | Every caller prints the same line without rebuilding it, and JSON can tell a missing key (`value: null`) from a bad value of `-` |
+| T1 | An empty file, and a spec whose frontmatter never closes, get one `frontmatter` problem and no others | The keys of a block that is not there would each be reported as missing |
+| T3 | No slowdown recorded: `jsdd status` on a 200-spec fixture took about 6.4 s before and 6.0 to 6.3 s after (five runs each, macOS) | The plan asked for the numbers; the extra awk pass is within the noise |
+| T7 | The hook checks a `spec.md` only when it is `specs/NNN-slug/spec.md` from the root of its checkout | A `specs/` folder elsewhere in the tree (a test fixture) would otherwise be checked as the project's spec of the same number |
+| T8 | `docs/linking-issues.md` and `specs/README.md` are edited too | The first still said a malformed `tickets` entry is ignored (FR-ISSUE-02 changed); the second is this project's copy of the starter |
+
 ## Amendments

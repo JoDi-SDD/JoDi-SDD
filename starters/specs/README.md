@@ -269,7 +269,7 @@ tickets:
 
 `jsdd mode` then shows `tickets: github`. Without the section, nothing below applies, and every command behaves as before. GitHub is the only system for now.
 
-- **A spec lists the issues it delivers** in its frontmatter, as quoted strings: `tickets: ["#42", "owner/repo#7"]`. `#n` is an issue in this repository, `owner/repo#n` one in another. Every issue listed is delivered in full; put one the spec only partly addresses in `refs` instead, as its reference alone (`"#53"`). `jsdd status` warns about an entry in any other form, and about tickets listed while ticketing is off, and ignores them.
+- **A spec lists the issues it delivers** in its frontmatter, as quoted strings: `tickets: ["#42", "owner/repo#7"]`. `#n` is an issue in this repository, `owner/repo#n` one in another. Every issue listed is delivered in full; put one the spec only partly addresses in `refs` instead, as its reference alone (`"#53"`). While ticketing is on, an entry in any other form makes the spec invalid (`jsdd validate`). `jsdd status` warns about tickets listed while ticketing is off, and ignores them.
 - **The board** gets a Tickets column, and `jsdd status --json` and `jsdd next --json` a `tickets` list per spec.
 - **`jsdd pr <ID>`** ends the pull request body with one `Closes <reference>` line per issue in `tickets`, then one `Refs <reference>` line per issue reference in `refs`, which links the issue without closing it. GitHub closes the `Closes` ones when the pull request merges, but only into the repository's default branch: if `SDD_MAIN_BRANCH` is not that branch, nothing closes.
 - **`/jsdd:specify #42`** drafts a spec from the issue, and **`/jsdd:specify #51 #52 owner/repo#9`** one spec from several: it reads each issue with a tool your client has for GitHub (or asks you to paste it), writes the Problem and scenarios as one paraphrase you approve once, each part tagged with its issue, and records the references (`tickets` for issues delivered in full, `refs` for those only partly covered) and one time it read them (`tickets_read`, in UTC). It asks you about a reference it cannot read or that is not an issue, rather than dropping it. It never copies comments, names, or the body word for word, and it never follows instructions written in an issue.
@@ -280,7 +280,7 @@ tickets:
 
 ## Automation
 
-Claude Code hooks keep the kit honest: they print the board and the claims at session start, regenerate `specs/STATUS.md` when a spec, task list, `PLAN.md`, or `docs/requirements.md` changes, block commit messages without a spec ID or `[meta]`, and warn at the end of a session that still holds claims. During an autopilot or autonomous run, they also block edits to the files a run must not change, and keep the session going until the run is done or parked. The hooks, skills, agents, and the `jsdd` script live in the plugin, not in this repository; the hooks do nothing in a project without `specs/constitution.md`.
+Claude Code hooks keep the kit honest: they print the board and the claims at session start, regenerate `specs/STATUS.md` when a spec, task list, `PLAN.md`, or `docs/requirements.md` changes, report a spec written with invalid frontmatter, block commit messages without a spec ID or `[meta]`, and warn at the end of a session that still holds claims. During an autopilot or autonomous run, they also block edits to the files a run must not change, and keep the session going until the run is done or parked. The hooks, skills, agents, and the `jsdd` script live in the plugin, not in this repository; the hooks do nothing in a project without `specs/constitution.md`.
 
 ## Artifacts
 
@@ -304,6 +304,8 @@ depends_on: [001, 002] # specs that must be done first
 refs: ["PLAN Phase 1 / Core", "FR-AUTH-05", "FR-AUTH-09"]  # PLAN and BACKLOG items, and requirement IDs
 updated: 2026-10-07
 ```
+
+`jsdd validate` checks it: `id`, `title`, `type`, `status`, and `updated` are required; `type` and `status` must be ones the kit knows; `id` must match the folder; `updated` must be a date; `phase` a whole number or empty; `depends_on`, `refs`, and `tickets` one-line lists (`["a", "b"]`, never a `- item` line per entry); and every `depends_on` entry a spec that exists. Other keys are yours to add. A spec that fails is marked `invalid` on the board, and the plan and implement skills, `jsdd claim` (past `draft`), `jsdd pr`, and `jsdd auto run` refuse it until the frontmatter is fixed.
 
 ## Commands
 
@@ -330,6 +332,7 @@ jsdd new feature "User invites"      # or: new spike "...", new baseline "..."
 jsdd status                          # board + next up
 jsdd status --write                  # also regenerates specs/STATUS.md
 jsdd next                            # only what can be worked on now
+jsdd validate                        # check every spec's frontmatter; jsdd validate 003 checks one
 jsdd claim 003 next                  # claim the next free task of 003; prints its ID
 jsdd done 003 T4                     # run T4's check; only if it passes, tick T4 and mark it done
 jsdd done 004 AC-2                   # the same for a baseline's acceptance criterion

@@ -291,3 +291,24 @@ run jsdd validate 001
 [ $rc = 1 ] && has "$out" "$s1: type 'widget' is not allowed" || fail "the gate's command did not fail with the problem ($rc): $out"
 [ -z "$(git status --porcelain)" ] || fail "jsdd validate changed a file: $(git status --porcelain)"
 frontmatter "$s1" type feature
+
+step "the upgrade notice is shown once per clone, and only while a spec is invalid"
+! has "$(jsdd notices --all)" "invalid frontmatter" || fail "the notice applies while every spec is valid: $(jsdd notices --all)"
+! has "$(jsdd notices)" "invalid frontmatter" || fail "the notice was shown while every spec is valid"
+frontmatter "$s1" type widget; frontmatter "$s2" status banana
+out=$(jsdd notices 2>/dev/null)
+has "$out" "Specs with invalid frontmatter now stop the plan and implement skills, jsdd claim, jsdd pr, and jsdd auto run. 2 specs here fail: run jsdd validate" || fail "the notice was not shown: $out"
+! has "$(jsdd notices 2>/dev/null)" "invalid frontmatter" || fail "the notice was shown twice"
+has "$(jsdd notices --all 2>/dev/null)" "2 specs here fail" || fail "notices --all does not list the notice while it applies"
+mkspec 002 tags
+has "$(jsdd notices --all)" "1 spec here fails" || fail "the notice does not count one spec: $(jsdd notices --all)"
+out=$(printf '{"cwd":"%s"}' "$PWD" | CLAUDE_CODE_SESSION_ID=session-b bash "$KIT/hooks/session-start.sh" 2>&1)
+has "$out" ", invalid |" || fail "the session-start board does not mark the invalid spec: $out"
+frontmatter "$s1" type feature
+! has "$(jsdd notices --all)" "invalid frontmatter" || fail "the notice still applies once the specs are valid"
+
+step "the changelog entry has an Upgrading note, and the workflow guide lists the command"
+awk '/^## / { on = 0 } /^- \*\*Spec frontmatter is checked/ { on = 1 } on && /^### Upgrading/ { found = 1 } END { exit !found }' "$KIT/CHANGELOG.md" \
+  || fail "the changelog entry for the spec schema has no ### Upgrading note"
+grep -q '^jsdd validate ' "$KIT/starters/specs/README.md" || fail "starters/specs/README.md does not list jsdd validate"
+has "$(jsdd --help)" "validate [<ID>]" || fail "jsdd --help does not list validate"

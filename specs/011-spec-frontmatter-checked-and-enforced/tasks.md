@@ -33,7 +33,7 @@
   - files: `hooks/post-edit-status.sh`, `.github/scripts/smoke.sh`
   - check: `/bin/bash .github/scripts/smoke.sh`
 
-- [ ] **T8** Add the upgrade notice, the changelog's Upgrading note, and the constitution amendment → AC-13
+- [x] **T8** Add the upgrade notice, the changelog's Upgrading note, and the constitution amendment → AC-13
   - files: `bin/jsdd` (`NOTICES`, `notice_spec_schema_1`), `CHANGELOG.md`, `specs/constitution.md` (Architecture checklist line, Amendments row, "19 scenarios"), `starters/specs/README.md` (command list, and the old rule if stated), `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh`
   - The full suite, since this is the last task.

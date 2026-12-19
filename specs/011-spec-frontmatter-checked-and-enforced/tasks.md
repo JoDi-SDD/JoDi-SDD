@@ -11,7 +11,7 @@
   - files: `bin/jsdd` (`json_schema`: flag-only, `cmd_validate`), `docs/machine-output.md` (schema row, flag-only list), `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19`
 
-- [ ] **T3** Mark invalid specs on the board and in `status --json` → AC-11
+- [x] **T3** Mark invalid specs on the board and in `status --json` → AC-11
   - files: `bin/jsdd` (`board`, `status_json`), `docs/machine-output.md`, `tests/scenarios/19-spec-schema.sh`, `tests/scenarios/14-tickets.sh` (status key list gains `valid`), `tests/scenarios/16-json-for-clients.sh` if it pins keys
   - check: `bash tests/scenarios/run.sh 19 16 14`
   - Time `jsdd status` before and after on a 200-spec fixture; over 10% slower goes in Deviations.

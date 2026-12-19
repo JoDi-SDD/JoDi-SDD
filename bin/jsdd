@@ -721,6 +721,10 @@ spec_problems() {
     }')
 }
 
+# invalid_specs: the folder numbers of the specs that have a problem, each
+# between spaces (" 002 011 "), for a caller to look a spec up in.
+invalid_specs() { spec_problems | awk -F '\t' 'BEGIN { printf " " } !($1 in seen) { seen[$1]; printf "%s ", $1 }'; }
+
 # --- claims ----------------------------------------------------------------
 # Parallel sessions claim work before starting it, so two never pick the same
 # spec or task. A claim is a directory, built hidden and moved into place in
@@ -1583,9 +1587,11 @@ cmd_new() {
 }
 
 board() {
-  local ton=0
+  local ton=0 inv
   ! tickets_on || ton=1
-  records | sort | awk -F '\t' -v ton=$ton '
+  # The specs jsdd validate fails, joined on the folder ($10), never the id key.
+  inv=$(invalid_specs)
+  records | sort | awk -F '\t' -v ton=$ton -v inv="$inv" '
     BEGIN {
       # While ticketing is on, a Tickets column follows "Depends on".
       if (ton) {
@@ -1601,6 +1607,7 @@ board() {
       if ($12 == "all tasks done") { prog = prog " ready to verify"; ready[$3]++ }
       t = $9; gsub(/\|/, "\\|", t)   # a | would end the table cell
       st = $3; if ($13 != "-") { st = st ", parked"; parked++ }
+      if (index(inv, " " substr($10, 1, 3) " ")) { st = st ", invalid"; invalid++ }
       tk = ""; if (ton) { tk = ($14 == "-" ? "" : $14); gsub(/,/, " ", tk); tk = tk " | " }
       printf "| %s | %s | %s | %s | %s | %s | %s | %s[%s](%s/) |\n", $1, $2, st, $4, prog, ($8 > 0 ? $8 : ""), ($5 == "-" ? "" : $5), tk, t, $10
       n[$3]++; total++
@@ -1615,6 +1622,7 @@ board() {
         printf ","
       }
       if (parked) printf " %d parked,", parked
+      if (invalid) printf " %d invalid,", invalid
       print ""
     }' | sed -e '$ s/,$//'
 }
@@ -4107,11 +4115,13 @@ cmd_validate() {
   echo "$checked spec$([ "$checked" -eq 1 ] || echo s) valid"
 }
 
-# status_json: the board as data: the mode, every spec, and next's rows.
+# status_json: the board as data: the mode, every spec (valid: whether jsdd
+# validate passes it), and next's rows.
 status_json() {
   local specs nxt cov
-  specs=$(records | sort | tsv_json id type status phase depends_on done total open_questions title dir claim task_note parked tickets | jq -c '
+  specs=$(records | sort | tsv_json id type status phase depends_on done total open_questions title dir claim task_note parked tickets | jq -c --arg inv "$(invalid_specs)" '
     map(.done |= tonumber | .total |= tonumber | .open_questions |= tonumber
+        | .valid = (. as $s | $inv | index(" " + $s.dir[0:3] + " ") == null)
         | .tickets |= (if . == null then [] else split(",") end)
         | .depends_on |= (if . == null then [] else split(",") end)
         | .parked |= (if . == null then null else { gate: split(": ")[0], reason: (split(": ")[1:] | join(": ")) } end))')

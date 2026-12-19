@@ -169,3 +169,28 @@ rc=0; json=$(jsdd validate --json) || rc=$?
 step "validate prints JSON only with --json, and docs/machine-output.md lists the schema"
 [ "$(JSDD_OUTPUT=json jsdd validate)" = "4 specs valid" ] || fail "JSDD_OUTPUT=json changed validate's text"
 grep -q 'jsdd.validate/1' "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not list jsdd.validate/1"
+
+step "the board marks an invalid spec on its row and counts it; status --json says which specs are valid"
+before=$(jsdd status --json | jq -c '.data.specs | map(del(.valid))')
+[ "$(jsdd status --json | jq -c '[.data.specs[].valid]')" = '[true,true,true,true]' ] || fail "a valid spec is not valid in status --json"
+! has "$(jsdd status 2>&1)" "invalid" || fail "the board says invalid while every spec is valid: $(jsdd status 2>&1)"
+frontmatter "$s2" type widget
+out=$(jsdd status 2>&1)
+has "$out" "| 002 | widget | draft, invalid |" || fail "the row of 002 is not marked: $out"
+[ "$(lines "$out" ", invalid |")" = 1 ] || fail "another row is marked invalid: $out"
+has "$out" "4 specs: draft 4, 1 invalid" || fail "the board does not count the invalid spec: $out"
+json=$(jsdd status --json)
+[ "$(printf '%s' "$json" | jq -c '[.data.specs[] | select(.valid | not) | .dir]')" = '["002-tags"]' ] || fail "status --json does not mark only 002: $json"
+[ "$(printf '%s' "$json" | jq -c '.data.specs | map(del(.valid)) | map(select(.id != "002"))')" = "$(printf '%s' "$before" | jq -c 'map(select(.id != "002"))')" ] || fail "an existing field of status --json changed"
+jsdd status --write >/dev/null 2>&1
+grep -qF "| 002 | widget | draft, invalid |" specs/STATUS.md || fail "specs/STATUS.md does not mark 002"
+
+step "a spec whose id is wrong or missing is marked by its folder"
+mkspec 002 tags; frontmatter "$s11" id 012
+out=$(jsdd status 2>&1)
+has "$out" "| 012 | feature | draft, invalid |" || fail "the spec in 011-x is not marked: $out"
+[ "$(jsdd status --json | jq -c '[.data.specs[] | select(.valid | not) | .dir]')" = '["011-x"]' ] || fail "status --json does not mark 011-x"
+edit "$s11" '/^id:/d'
+[ "$(jsdd status --json 2>/dev/null | jq -c '[.data.specs[] | select(.valid | not) | .dir]')" = '["011-x"]' ] || fail "status --json does not mark a spec with no id"
+has "$(jsdd status 2>&1)" "1 invalid" || fail "the board does not count a spec with no id"
+mkspec 011 x

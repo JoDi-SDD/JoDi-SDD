@@ -109,7 +109,7 @@ refs:|'
 [ "$(jsdd status --json | jq -c .data)" = "$before_json" ] || fail "jsdd status --json changed while ticketing is off"
 [ "$(jsdd pr 001)" = "$before_pr" ] || fail "jsdd pr changed while ticketing is off"
 keys=$(jsdd status --json | jq -c '.data.specs[0] | keys')
-[ "$keys" = '["claim","claim_detail","depends_on","dir","done","id","open_questions","parked","phase","status","task_claims","task_note","tickets","title","total","type"]' ] || fail "unexpected spec keys: $keys"
+[ "$keys" = '["claim","claim_detail","depends_on","dir","done","id","open_questions","parked","phase","status","task_claims","task_note","tickets","title","total","type","valid"]' ] || fail "unexpected spec keys: $keys"
 [ "$(jsdd status --json | jq -c '[.data.specs[].tickets]')" = '[[],[]]' ] || fail "tickets are not empty lists while ticketing is off"
 [ "$(jsdd next --json | jq -c '[.data.ready[].tickets]')" = '[[],[]]' ] || fail "next --json tickets are not empty lists while ticketing is off"
 

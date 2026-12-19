@@ -16,7 +16,7 @@
   - check: `bash tests/scenarios/run.sh 19 16 14`
   - Time `jsdd status` before and after on a 200-spec fixture; over 10% slower goes in Deviations.
 
-- [ ] **T4** Refuse claims on an invalid spec past draft → AC-9, AC-10
+- [x] **T4** Refuse claims on an invalid spec past draft → AC-9, AC-10
   - files: `bin/jsdd` (`cmd_claim`, `claim_report`), `docs/machine-output.md`, `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19 02 17`
 

@@ -725,6 +725,27 @@ spec_problems() {
 # between spaces (" 002 011 "), for a caller to look a spec up in.
 invalid_specs() { spec_problems | awk -F '\t' 'BEGIN { printf " " } !($1 in seen) { seen[$1]; printf "%s ", $1 }'; }
 
+# spec_invalid <ID>: the spec has a problem; its problems (spec_problems' lines)
+# into PROBLEMS.
+PROBLEMS=""
+spec_invalid() { PROBLEMS=$(spec_problems "$1"); [ -n "$PROBLEMS" ]; }
+# invalid_line <ID>: the refusal of a spec that has PROBLEMS, in one line.
+invalid_line() {
+  printf '%s is invalid: %s; fix its frontmatter (jsdd validate %s)\n' "$1" \
+    "$(printf '%s\n' "$PROBLEMS" | awk -F '\t' '{ printf "%s%s", (NR > 1 ? "; " : ""), $6 }')" "$1"
+}
+# problems_json: PROBLEMS as the problems[] of jsdd.validate/1.
+problems_json() {
+  printf '%s' "$PROBLEMS" | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t")
+    | { key: .[2], value: (if .[6] == "1" then .[3] else null end), allowed: .[4], message: .[5] })'
+}
+# known_status <status>: one of the kit's statuses.
+known_status() {
+  case $1 in ""|*[[:space:]]*) return 1 ;; esac
+  case " $STATUSES " in *" $1 "*) return 0 ;; esac
+  return 1
+}
+
 # --- claims ----------------------------------------------------------------
 # Parallel sessions claim work before starting it, so two never pick the same
 # spec or task. A claim is a directory, built hidden and moved into place in
@@ -1303,20 +1324,21 @@ note_unmerged() {
 # say <text>: a line on stdout in text mode only; JSON mode prints its data instead.
 say() { [ -n "$JSON" ] || printf '%s\n' "$*"; }
 
-# claim_report <outcome> <reason> <ID> <Tn> [<claim> [<others> [<waits>]]]: in
+# claim_report <outcome> <reason> <ID> <Tn> [<claim> [<others> [<waits> [<problems>]]]]: in
 # JSON mode, a claim's outcome as the data of jsdd.claim/1: claimed,
 # already_yours, held_by_other, or refused with a reason; the claim (this
-# session's, or the holder's), the blocking claims, and the tasks it waits on.
+# session's, or the holder's), the blocking claims, the tasks it waits on, and
+# for an invalid spec its problems (as in jsdd.validate/1).
 claim_report() {
   [ -n "$JSON" ] || return 0
   local claim=null
   [ -z "${5:-}" ] || claim=$(claim_obj "$5")
   [ -n "$claim" ] || claim=null
   jq -n -c --arg outcome "$1" --arg reason "$2" --arg spec "$3" --arg task "$4" --arg mode "$(claims_mode)" \
-    --argjson claim "$claim" --argjson others "${6:-[]}" --arg waits "${7:-}" '
+    --argjson claim "$claim" --argjson others "${6:-[]}" --arg waits "${7:-}" --argjson problems "${8:-[]}" '
     { outcome: $outcome, reason: (if $reason == "" then null else $reason end), spec: $spec,
       task: (if $task == "" then null else $task end), mode: $mode, claim: $claim, others: $others,
-      waits_on: ($waits | split(",") | map(select(length > 0))) }'
+      waits_on: ($waits | split(",") | map(select(length > 0))), problems: $problems }'
 }
 
 # others_tasks_json <ID>: the unfinished task claims other sessions hold on a spec, as JSON.
@@ -1700,8 +1722,18 @@ cmd_next() {
 
 cmd_claim() {
   [ $# -ge 1 ] || { usage >&2; exit 2; }
-  local id dir
+  local id dir st
   id=$(norm_id "$1"); dir=$(spec_dir "$id")
+  # An invalid spec is claimed only while it is a draft, or its status is not
+  # one the kit knows: the specify skill claims it to fix it. Past draft, the
+  # frontmatter is fixed first.
+  if spec_invalid "$id"; then
+    st=$(fm "$dir/spec.md" status)
+    if known_status "$st" && [ "$st" != draft ]; then
+      [ -z "$JSON" ] || claim_report refused invalid_spec "$id" "" "" "[]" "" "$(problems_json)"
+      invalid_line "$id" >&2; exit 1
+    fi
+  fi
   if [ $# -eq 1 ]; then claim_spec "$id"; else claim_task "$id" "$dir" "$2"; fi
 }
 

@@ -194,3 +194,39 @@ edit "$s11" '/^id:/d'
 [ "$(jsdd status --json 2>/dev/null | jq -c '[.data.specs[] | select(.valid | not) | .dir]')" = '["011-x"]' ] || fail "status --json does not mark a spec with no id"
 has "$(jsdd status 2>&1)" "1 invalid" || fail "the board does not count a spec with no id"
 mkspec 011 x
+
+step "an invalid spec is still claimed while it is a draft, or its status is unknown, so it can be fixed"
+git add -A && git commit -qm "[meta] Specs to work on"
+frontmatter "$s1" type widget
+expect "claimed 001" jsdd claim 001
+jsdd release 001 >/dev/null
+frontmatter "$s2" status banana
+out=$(jsdd claim 002 2>/dev/null) || fail "a claim on a spec with an unknown status was refused"
+has "$out" "claimed 002" || fail "unexpected output for the claim on 002: $out"
+jsdd release 002 >/dev/null 2>&1
+[ "$(jsdd claim 001 --json | jq -c '.data | [.outcome, .problems]')" = '["claimed",[]]' ] || fail "claim --json on an invalid draft is not claimed with problems []"
+jsdd release 001 >/dev/null
+mkspec 002 tags
+
+step "past draft, a claim on an invalid spec is refused with its problems, for the spec and for a task"
+printf '%s\n' '# Tasks' '' '## Tasks' '' '- [ ] **T1** Do it → AC-1' '  - check: `true`' >specs/001-notes/tasks.md
+frontmatter "$s1" status planned
+run jsdd claim 001
+[ $rc = 1 ] || fail "claim 001 exits $rc, not 1: $out"
+has "$out" "001 is invalid: type 'widget' is not allowed (feature, spike, baseline); fix its frontmatter (jsdd validate 001)" || fail "the refusal does not name the problem: $out"
+run jsdd claim 001 next
+[ $rc = 1 ] && has "$out" "001 is invalid" && has "$out" "jsdd validate 001" || fail "claim 001 next was not refused ($rc): $out"
+run jsdd claim 001 T1
+[ $rc = 1 ] && has "$out" "001 is invalid" || fail "claim 001 T1 was not refused ($rc): $out"
+[ -z "$(jsdd claims --mine)" ] || fail "a refused claim left a claim: $(jsdd claims --mine)"
+rc=0; json=$(jsdd claim 001 --json 2>/dev/null) || rc=$?
+[ $rc = 1 ] || fail "claim --json exits $rc, not 1"
+[ "$(printf '%s' "$json" | jq -c '.data | [.outcome, .reason, .spec, .claim]')" = '["refused","invalid_spec","001",null]' ] || fail "unexpected refusal: $json"
+[ "$(printf '%s' "$json" | jq -c '.data.problems | map([.key, .value, .allowed])')" = '[["type","widget","feature, spike, baseline"]]' ] || fail "the refusal does not carry the problems: $json"
+has "$(printf '%s' "$json" | jq -r '.errors[0].message')" "jsdd validate 001" || fail "the error does not point to jsdd validate: $json"
+grep -q 'invalid_spec' "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not list invalid_spec"
+
+step "once the frontmatter is fixed, the claim works"
+frontmatter "$s1" type feature
+expect "T1" jsdd claim 001 next
+jsdd release 001 T1 >/dev/null

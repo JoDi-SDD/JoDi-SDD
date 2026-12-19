@@ -29,7 +29,7 @@
   - The gate's advice points to the specify skill only for a draft spec (plan, Skills).
   - check: `bash tests/scenarios/run.sh 19 15`
 
-- [ ] **T7** Report problems from the post-edit hook → AC-12
+- [x] **T7** Report problems from the post-edit hook → AC-12
   - files: `hooks/post-edit-status.sh`, `.github/scripts/smoke.sh`
   - check: `/bin/bash .github/scripts/smoke.sh`
 

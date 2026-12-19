@@ -163,6 +163,28 @@ rm specs/STATUS.md
 hook post-edit-status "{\"cwd\":$cwd,\"tool_input\":{\"file_path\":$(str "$(native "$proj/docs/intent.md")")}}"
 [ ! -f specs/STATUS.md ] || fail "editing docs/intent.md regenerated STATUS.md"
 
+step "edit hook reports a spec written with invalid frontmatter"
+edited="{\"cwd\":$cwd,\"tool_input\":{\"file_path\":$(str "$(native "$proj/$spec")")}}"
+rc=0; out=$(hook post-edit-status "$edited" 2>&1) || rc=$?
+[ $rc = 0 ] && [ -z "$out" ] || fail "the edit hook is not quiet on a valid spec (exit $rc): $out"
+cp "$spec" "$tmp/spec.valid"
+sed 's/^status: in-progress/status: banana/' "$spec" >"$spec.tmp" && mv "$spec.tmp" "$spec"
+rm -f specs/STATUS.md
+rc=0; out=$(hook post-edit-status "$edited" 2>&1 >/dev/null) || rc=$?
+[ $rc = 2 ] || fail "the edit hook exits $rc on an invalid spec, not 2: $out"
+has "$out" "$spec: status 'banana' is not allowed (draft, approved, planned, in-progress, done, blocked, dropped)" || fail "the edit hook does not name the problem: $out"
+has "$out" "jsdd validate 003" || fail "the edit hook does not name jsdd validate: $out"
+[ -f specs/STATUS.md ] || fail "the edit hook did not regenerate STATUS.md for an invalid spec"
+# A tasks.md beside an invalid spec, and a spec.md in a specs/ folder that is not the project's, are not checked.
+rc=0; hook post-edit-status "{\"cwd\":$cwd,\"tool_input\":{\"file_path\":$(str "$(native "$proj/$dir/tasks.md")")}}" 2>/dev/null || rc=$?
+[ $rc = 0 ] || fail "the edit hook exits $rc for a tasks.md beside an invalid spec"
+mkdir -p "tests/fixtures/x/$dir" && cp "$spec" "tests/fixtures/x/$dir/spec.md"
+rc=0; hook post-edit-status "{\"cwd\":$cwd,\"tool_input\":{\"file_path\":$(str "$(native "$proj/tests/fixtures/x/$spec")")}}" 2>/dev/null || rc=$?
+[ $rc = 0 ] || fail "the edit hook checked a spec.md outside the project's specs/ (exit $rc)"
+rm -rf tests
+cp "$tmp/spec.valid" "$spec"
+rm -f specs/STATUS.md
+
 step "session-start and stop hooks"
 out=$(hook session-start "{\"cwd\":$cwd}")
 has "$out" "Spec board" || fail "session-start printed no board"

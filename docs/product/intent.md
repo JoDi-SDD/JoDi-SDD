@@ -19,8 +19,9 @@ Claude Code is fast, but on bigger work it drifts: it forgets what was decided, 
 
 What exists today: the four-step spec lifecycle with a board (`/jsdd:status`), spikes, brownfield baselines and capability documents, parallel claims across sessions, worktrees and a git remote, autopilot and autonomous modes with a charter, a machine interface (`--json`, profiles, exit codes, `jsdd auto run`) with a core tarball for other channels, and session hooks that load the board and check commit messages. Everything is plain Markdown in the project, driven by one bash script (`bin/jsdd`).
 
-The next milestone changes two things:
+The next milestone changes three things:
 
+- **An enforced spec schema.** `jsdd validate` checks each spec's frontmatter and structure, and a spec that fails cannot move to the next stage, so later settings such as tiers have something that enforces them.
 - **A lighter track for small changes** ([ROADMAP idea 2](../../ROADMAP.md#2-a-lighter-track-for-small-changes)). The four-step ceremony keeps the kit out of everyday small changes, which people do outside it as `[meta]` commits.
 - **A fresh subagent for each task** ([ROADMAP idea 3](../../ROADMAP.md#3-a-fresh-subagent-for-each-task)). Autonomous mode is built but waits on this to keep long runs from drifting.
 

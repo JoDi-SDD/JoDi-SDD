@@ -312,3 +312,17 @@ awk '/^## / { on = 0 } /^- \*\*Spec frontmatter is checked/ { on = 1 } on && /^#
   || fail "the changelog entry for the spec schema has no ### Upgrading note"
 grep -q '^jsdd validate ' "$KIT/starters/specs/README.md" || fail "starters/specs/README.md does not list jsdd validate"
 has "$(jsdd --help)" "validate [<ID>]" || fail "jsdd --help does not list validate"
+
+step "a tab in a bad value does not cut the problem's line, in text or in JSON"
+printf '%s\n' '---' 'id: 011' 'title: "X"' 'type: feature' "status: a$(printf '\t')b" 'updated: 2026-12-19' '---' >"$s11"
+problem "status 'a b' is not allowed (draft, approved, planned, in-progress, done, blocked, dropped)"
+json=$(jsdd validate 011 --json 2>/dev/null) || true
+[ "$(printf '%s' "$json" | jq -c '.data.specs[0].problems | map([.key, .value])')" = '[["status","a b"]]' ] || fail "the JSON value is cut or null: $json"
+[ "$(printf '%s' "$json" | jq -r '.data.specs[0].problems[0].message')" = "status 'a b' is not allowed (draft, approved, planned, in-progress, done, blocked, dropped)" ] || fail "the JSON message is cut: $json"
+frontmatter "$s11" status planned
+tab=$(printf '\t')
+edit "$s11" "s|^updated:|depends_on: [\"9${tab}9\"]\\
+updated:|"
+run jsdd claim 011
+[ $rc = 1 ] && has "$out" "011 is invalid: depends_on '9 9' is not allowed (the ID of a spec in specs/, as \"001\"); fix its frontmatter (jsdd validate 011)" || fail "the refusal's line is cut ($rc): $out"
+mkspec 011 x

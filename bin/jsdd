@@ -618,7 +618,8 @@ spec_problems() {
       gsub(/\t/, " ", value)
       printf "%s\t%s\t%s\t%s\t%s\t%s\t%d\n", num, file, key, value, allowed, msg, has
     }
-    function bad(key, value, allowed) { emit(key, 1, value, allowed, key " \047" value "\047 is not allowed (" allowed ")") }
+    # A tab in a bad value would split the line: it becomes a space before the message is built.
+    function bad(key, value, allowed) { gsub(/\t/, " ", value); emit(key, 1, value, allowed, key " \047" value "\047 is not allowed (" allowed ")") }
     # need: the key is there and has a value; else a problem.
     function need(key, allowed) {
       if (!(key in raw)) { emit(key, 0, "-", allowed, key " is missing (" allowed ")"); return 0 }

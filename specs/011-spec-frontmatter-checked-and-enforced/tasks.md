@@ -40,7 +40,7 @@
 
 ### A1 · Follow-up from verify round 1
 
-- [ ] **T9** Keep a problem's line whole when the bad value has a tab → AC-1, AC-7 (A1/G1)
+- [x] **T9** Keep a problem's line whole when the bad value has a tab → AC-1, AC-7 (A1/G1)
   - files: `bin/jsdd` (`spec_problems`: `bad`), `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19`
   - Test first: a step with `status: a<TAB>b` that expects the whole text line and, with `--json`, a `value` that is not null.

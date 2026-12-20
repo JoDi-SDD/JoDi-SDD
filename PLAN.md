@@ -1,6 +1,6 @@
 # Plan
 
-Phased plan toward the next milestone described in [docs/product/intent.md](docs/product/intent.md): a lighter track for small changes, and a fresh context for each task. Open questions and spikes live in [BACKLOG.md](BACKLOG.md); settled choices live in [docs/product/decisions.md](docs/product/decisions.md). The longer idea list stays in [ROADMAP.md](ROADMAP.md).
+Phased plan toward the next milestone described in [docs/product/intent.md](docs/product/intent.md): an enforced spec schema, a lighter track for small changes, and a fresh context for each task. Open questions and spikes live in [BACKLOG.md](BACKLOG.md); settled choices live in [docs/product/decisions.md](docs/product/decisions.md). The longer idea list stays in [ROADMAP.md](ROADMAP.md).
 
 Each checklist item is delivered through one or more specs in `specs/` (see [specs/README.md](specs/README.md)); `specs/STATUS.md` shows progress. A spec's `refs` quote the item it delivers and the requirement IDs from [docs/product/requirements.md](docs/product/requirements.md) it covers.
 
@@ -9,7 +9,7 @@ Items end with the requirements they cover after a `·`: a group such as `FR-AUT
 | Phase | Goal | Status |
 | --- | --- | --- |
 | 0. Baseline, spikes, and foundations | Record what the touched areas do today, and settle the milestone's open decisions | Baselines done (specs 001 to 004); ND-01 to ND-04 open |
-| 1. Next milestone | A light track for small changes, then a fresh context for each task | Not started |
+| 1. Next milestone | An enforced spec schema, then a light track for small changes, then a fresh context for each task | Not started |
 | 2+. Later | Work through `BACKLOG.md` "Next", in priority order | Not started |
 
 ## Phase 0: Baseline, spikes, and foundations
@@ -38,5 +38,6 @@ None: the repository, CI, and test command already exist.
 
 ## Phase 1: Next milestone
 
+- [x] **An enforced spec schema.** `jsdd validate`, blocking from the release that ships it (DEC-21); the frontmatter check and the block land in one release. Its Musts (FR-SPEC-28, FR-SPEC-30, FR-SPEC-32) and FR-SPEC-29 and FR-SPEC-31 are done by spec [011](specs/011-spec-frontmatter-checked-and-enforced/spec.md); FR-SPEC-33 to FR-SPEC-37 (Should and Could) still need their specs. · FR-SPEC-28, FR-SPEC-29, FR-SPEC-30, FR-SPEC-31, FR-SPEC-32, FR-SPEC-33, FR-SPEC-34, FR-SPEC-35, FR-SPEC-36, FR-SPEC-37
 - [ ] **A light track for small changes** (ROADMAP idea 2). · FR-SPEC-20, FR-SPEC-21, FR-SPEC-22, FR-SPEC-23
 - [ ] **A fresh context for each task** (ROADMAP idea 3). · FR-SPEC-24, FR-SPEC-25

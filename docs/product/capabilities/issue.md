@@ -10,15 +10,16 @@ Last changed: 006 (2026-12-03)
 
 **Proven by:** AC-1: `bash tests/scenarios/run.sh 14`
 
-## FR-ISSUE-02 · A spec lists the issues it delivers in a `tickets` frontmatter key, never `refs`, as `#n` or `owner/repo#n`; invalid entries, and entries while linking is off, are warned about and ignored.
+## FR-ISSUE-02 · A spec lists the issues it delivers in a `tickets` frontmatter key, never `refs`, as `#n` or `owner/repo#n`; while linking is on, a malformed entry fails `jsdd validate` (since 011); while it is off, entries are warned about and ignored.
 
-Last changed: 006 (2026-12-03)
+Last changed: 011 (2026-12-20)
 
 - The system shall read the issues a spec delivers from a frontmatter key of their own, `tickets`, written as a one-line list of quoted references, each `#n` (an issue in the pull request's own repository) or `owner/repo#n`.
-- If an entry in a spec's `tickets` is neither `#n` nor `owner/repo#n`, then `jsdd status` shall warn, naming the spec and the entry, and ignore that entry.
+- If an entry in a spec's `tickets` is neither `#n` nor `owner/repo#n` while issue linking is on, then the spec is invalid (`jsdd validate` names the entry, and what refuses an invalid spec refuses it), and `jsdd status` shall warn, naming the spec and the entry, and leave that entry out of the board.
 - If a spec lists issues while `specs/jsdd.yml` has no `tickets:` section, then `jsdd status` shall warn, naming the spec, and the system shall otherwise ignore its issues.
+- The optional keys are `phase`, `depends_on`, `refs`, `tickets`, and `tickets_read`: the kit shall accept a spec in which any of them is missing or empty. When one of them has a value, the kit shall treat the spec as invalid when `phase` is not a whole number; when `depends_on`, `refs`, or `tickets` is not a one-line list; when an ID in `depends_on` names no spec; when an entry in `tickets` is not an issue reference of the configured ticketing system; or when `tickets_read` is not a UTC time, quoted or not. The kit shall also treat a spec as invalid when the mandatory `updated` is not a calendar date.
 
-**Proven by:** AC-3, AC-4, AC-5: `bash tests/scenarios/run.sh 14`
+**Proven by:** AC-3, AC-4, AC-5: `bash tests/scenarios/run.sh 14`; AC-4, AC-14 (spec 011): `bash tests/scenarios/run.sh 19`; AC-9 (spec 011): `bash tests/scenarios/run.sh 14`
 
 ## FR-ISSUE-03 · `jsdd pr <ID>` ends the body with one `Closes <reference>` line per issue the spec lists, then one `Refs <reference>` line per issue reference in its `refs` (issues it only partly covers).
 
@@ -87,3 +88,4 @@ Last changed: 006 (2026-12-03)
 | 2026-12-04 | 008 | FR-ISSUE-03 | modifies |
 | 2026-12-04 | 008 | FR-ISSUE-04 | modifies |
 | 2026-12-04 | 008 | FR-ISSUE-06 | modifies |
+| 2026-12-20 | 011 | FR-ISSUE-02 | modifies |

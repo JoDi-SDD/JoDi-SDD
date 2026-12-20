@@ -68,9 +68,13 @@ body=$(jsdd pr 001)
 [ "$(printf '%s\n' "$body" | tail -2)" = "Closes #42
 Closes JoDi-SDD/jsdd-mcp#7" ] || fail "the body does not end with the Closes lines: $body"
 
-step "an invalid entry gets no Closes line"
+step "an invalid entry makes the spec invalid: jsdd pr refuses it and names the entry"
 frontmatter "$spec" tickets '["42", "#7"]'
-body=$(jsdd pr 001 2>/dev/null)
+body=$(jsdd pr 001 2>&1) && fail "jsdd pr wrote a body for a spec with an invalid tickets entry: $body"
+has "$body" "001 is invalid: tickets '42' is not allowed (#n or owner/repo#n); fix its frontmatter (jsdd validate 001)" || fail "the refusal does not name the entry: $body"
+! has "$body" "Closes" || fail "a refused jsdd pr still printed Closes lines: $body"
+frontmatter "$spec" tickets '["#7"]'
+body=$(jsdd pr 001)
 [ "$(printf '%s\n' "$body" | grep -c '^Closes ')" = 1 ] && has "$body" "Closes #7" || fail "expected only Closes #7: $body"
 
 step "no Closes line for a spec without tickets, or while ticketing is off"
@@ -109,7 +113,7 @@ refs:|'
 [ "$(jsdd status --json | jq -c .data)" = "$before_json" ] || fail "jsdd status --json changed while ticketing is off"
 [ "$(jsdd pr 001)" = "$before_pr" ] || fail "jsdd pr changed while ticketing is off"
 keys=$(jsdd status --json | jq -c '.data.specs[0] | keys')
-[ "$keys" = '["claim","claim_detail","depends_on","dir","done","id","open_questions","parked","phase","status","task_claims","task_note","tickets","title","total","type"]' ] || fail "unexpected spec keys: $keys"
+[ "$keys" = '["claim","claim_detail","depends_on","dir","done","id","open_questions","parked","phase","status","task_claims","task_note","tickets","title","total","type","valid"]' ] || fail "unexpected spec keys: $keys"
 [ "$(jsdd status --json | jq -c '[.data.specs[].tickets]')" = '[[],[]]' ] || fail "tickets are not empty lists while ticketing is off"
 [ "$(jsdd next --json | jq -c '[.data.ready[].tickets]')" = '[[],[]]' ] || fail "next --json tickets are not empty lists while ticketing is off"
 

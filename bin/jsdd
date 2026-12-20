@@ -38,6 +38,7 @@ case $_git in *"$_nl"*"$_nl"*) _top=${_git%%"$_nl"*}; _common=${_git#*"$_nl"}; _
 ROOT="${SDD_ROOT:-${_top:-$PWD}}"
 SPECS_DIR="$ROOT/specs"
 STATUSES="draft approved planned in-progress done blocked dropped"
+SPEC_TYPES="feature spike baseline"
 GIT_COMMON=""
 if [ -n "$_common" ]; then
   case $_common in /*|[A-Za-z]:*) ;; *) _common="$_here/$_common" ;; esac
@@ -252,7 +253,12 @@ Usage: jsdd <command>
                                 pointed at this project's docs folder
 
   status [--write]              Print the progress board; --write also saves specs/STATUS.md
-  next                          List what can be worked on now, and the command to run
+  validate [<ID>]               Check the frontmatter of one spec, or of every spec: list each
+                                problem with its file, key, value, and what is allowed; exit 1
+                                when there is one. An invalid spec is refused by the plan and
+                                implement skills, claim (past draft), pr, and auto run
+  next                          List what can be worked on now, and the command to run; a spec
+                                with invalid frontmatter is listed apart, with jsdd validate <ID>
 
   claim <ID>                    Claim a whole spec for this session (specify, plan, spike, verify)
   claim <ID> next               Claim the next task that can start now; prints its ID
@@ -459,8 +465,9 @@ count() {
 # With RECORDS_WARN set, it also warns on stderr about tickets it ignores.
 # spec_facts <spec.md> <progress file> [plan.md]: what records needs from a
 # spec's files, read by one awk, as shell assignments of f_id, f_type,
-# f_status, f_phase, f_deps, f_title, f_parked (as fm reads them; f_deps without
-# brackets, quotes, or spaces, f_parked with tabs as spaces), and f_done,
+# f_status, f_phase, f_deps, f_title, f_parked (as fm reads them, each with its
+# tabs as spaces, so no value adds a column to the line records prints; f_deps
+# without brackets, quotes, or spaces), and f_done,
 # f_total, f_open (as count counts them: the spec and plan through one
 # uncomment, the progress file through another).
 spec_facts() {
@@ -488,7 +495,7 @@ spec_facts() {
       if ($0 == "---") infm = 0
       else {
         i = index($0, ":")
-        if (i) { k = substr($0, 1, i - 1); if (!(k in fmv)) fmv[k] = unq(substr($0, i + 1)) }
+        if (i) { k = substr($0, 1, i - 1); if (!(k in fmv)) { fmv[k] = unq(substr($0, i + 1)); gsub(/\t/, " ", fmv[k]) } }
       }
     }
     {
@@ -534,8 +541,9 @@ records() {
     fi
     id=$f_id; type=$f_type; status=$f_status; phase=$f_phase; deps=$f_deps; title=$f_title
     done=$f_done; total=$f_total; open=$f_open
-    case " $STATUSES " in *" $status "*) ;; *) echo "warning: $id has unknown status '$status'" >&2 ;; esac
+    # The warnings name the spec by its folder number: its id key may be missing or another spec's.
     num=${b%"${b#???}"}; sclaim=-; tnote=-
+    known_status "$status" || echo "warning: $num has unknown status '$status'" >&2
     [ -d "$CLAIMS/$num" ] && sclaim=$(claim_desc "$num")
     case $status in planned|in-progress) [ -f "$d/tasks.md" ] && tnote=$(task_note "$num" "$d/tasks.md") ;; esac
     # A verification the user declined blocks the spec until /jsdd:plan resumes it.
@@ -551,16 +559,195 @@ records() {
         rest=$f_badtickets
         while [ -n "$rest" ]; do
           e=${rest%%,*}; case $rest in *,*) rest=${rest#*,} ;; *) rest="" ;; esac
-          echo "warning: $id tickets: '$e' is not #n or owner/repo#n; it is ignored" >&2
+          echo "warning: $num tickets: '$e' is not #n or owner/repo#n; it is ignored" >&2
         done
       elif [ -n "$f_tickets$f_badtickets" ]; then
-        echo "warning: $id lists tickets, but ticketing is not on (no valid tickets: section in $MODES_REL); they are ignored" >&2
+        echo "warning: $num lists tickets, but ticketing is not on (no valid tickets: section in $MODES_REL); they are ignored" >&2
       fi
     fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
       "$id" "${type:--}" "${status:--}" "${phase:--}" "${deps:--}" "$done" "$total" "$open" "$title" "$b" \
       "$sclaim" "${tnote:--}" "${parked:--}" "$tk"
   done
+}
+
+# --- the spec schema ---------------------------------------------------------
+# The rules a spec's frontmatter must meet live here, in spec_problems, and
+# nowhere else: validate prints what it finds, the board marks the specs it
+# names, and claim, pr, auto run, and the queue refuse them. A new frontmatter
+# key adds its rule to this awk, and every caller follows (DEC-23).
+
+# spec_mds [<ID>]: the spec.md of every spec (or of one), from the repository
+# root, one per line.
+spec_mds() {
+  local d pat='[0-9][0-9][0-9]'
+  [ -z "${1:-}" ] || pat=$1
+  for d in "$SPECS_DIR"/$pat-*/; do
+    [ -f "${d}spec.md" ] || continue
+    d=${d%/}; printf 'specs/%s/spec.md\n' "${d##*/}"
+  done
+}
+
+# spec_problems [<ID>]: one tab-separated line per problem in the frontmatter of
+# every spec (or of one): the spec's folder number (never its id key, which may
+# be missing or wrong), the file from the repository root, the key, the bad
+# value ("-" when there is none), the allowed values or form, the message, and
+# whether there is a bad value (1 or 0). Nothing for a valid spec. Keys the kit
+# does not know pass.
+spec_problems() {
+  local ids=" " ton=0 d
+  ! tickets_on || ton=1
+  for d in "$SPECS_DIR"/[0-9][0-9][0-9]-*/; do
+    [ -d "$d" ] || continue
+    d=${d%/}; d=${d##*/}; ids="$ids${d%"${d#???}"} "
+  done
+  spec_mds "${1:-}" | (cd "$ROOT" && TYPES="$SPEC_TYPES" STATUSES="$STATUSES" IDS="$ids" TON=$ton awk '
+    function trim(v) { gsub(/^[ \t]+|[ \t]+$/, "", v); return v }
+    function unq(v,   out, j, c) {
+      if (length(v) >= 2 && v ~ /^".*"$/) {
+        v = substr(v, 2, length(v) - 2); out = ""
+        for (j = 1; j <= length(v); j++) {
+          c = substr(v, j, 1)
+          if (c == "\\" && j < length(v)) { j++; c = substr(v, j, 1) }
+          out = out c
+        }
+        return out
+      }
+      gsub(/^"|"$/, "", v); return v
+    }
+    function csv(list,   a, n, i, s) { n = split(list, a, " "); s = ""; for (i = 1; i <= n; i++) s = s (i > 1 ? ", " : "") a[i]; return s }
+    function inlist(v, list) { return v != "" && v !~ /[ \t]/ && index(" " list " ", " " v " ") > 0 }
+    function emit(key, has, value, allowed, msg) {
+      gsub(/\t/, " ", value)
+      printf "%s\t%s\t%s\t%s\t%s\t%s\t%d\n", num, file, key, value, allowed, msg, has
+    }
+    # A tab in a bad value would split the line: it becomes a space before the message is built.
+    function bad(key, value, allowed) { gsub(/\t/, " ", value); emit(key, 1, value, allowed, key " \047" value "\047 is not allowed (" allowed ")") }
+    # need: the key is there and has a value; else a problem.
+    function need(key, allowed) {
+      if (!(key in raw)) { emit(key, 0, "-", allowed, key " is missing (" allowed ")"); return 0 }
+      if (val[key] == "") { emit(key, 0, "-", allowed, key " is empty (" allowed ")"); return 0 }
+      return 1
+    }
+    function isdate(s,   y, m, d, dim) {
+      if (s !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) return 0
+      y = substr(s, 1, 4) + 0; m = substr(s, 6, 2) + 0; d = substr(s, 9, 2) + 0
+      if (m < 1 || m > 12 || d < 1) return 0
+      dim = substr("312831303130313130313031", m * 2 - 1, 2) + 0
+      if (m == 2 && y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) dim = 29
+      return d <= dim
+    }
+    function istime(s) {
+      if (s !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/) return 0
+      return isdate(substr(s, 1, 10)) && substr(s, 12, 2) + 0 < 24 && substr(s, 15, 2) + 0 < 60 && substr(s, 18, 2) + 0 < 61
+    }
+    # items: the entries of a one-line list into arr, split on the commas outside
+    # quotes, each without the quotes around it; returns how many.
+    function push(arr, n, e) {
+      e = trim(e)
+      if (e == "") return n
+      if (length(e) >= 2 && (e ~ /^".*"$/ || e ~ /^\047.*\047$/)) e = substr(e, 2, length(e) - 2)
+      arr[++n] = e; return n
+    }
+    function items(v, arr,   n, i, c, q, cur) {
+      v = substr(v, 2, length(v) - 2); n = 0; q = ""; cur = ""
+      for (i = 1; i <= length(v); i++) {
+        c = substr(v, i, 1)
+        if (q != "") { cur = cur c; if (c == q) q = ""; continue }
+        if (c == "\"" || c == "\047") { q = c; cur = cur c; continue }
+        if (c == ",") { n = push(arr, n, cur); cur = ""; continue }
+        cur = cur c
+      }
+      return push(arr, n, cur)
+    }
+    function check(f,   line, n, st, i, j, k, m, last, e, form, arr, lk, islist, hasid, hastype, hasst, hasup) {
+      file = f; num = substr(f, 7, 3)
+      split("", raw); split("", val); split("", block)
+      n = 0; st = 0; last = ""
+      while ((getline line < f) > 0) {
+        sub(/\r$/, "", line); n++
+        if (n == 1) { if (line != "---") break; st = 1; continue }
+        if (line == "---") { st = 2; break }
+        # The lines of a block list belong to the key above them: an item with a
+        # colon in it is never read as a key.
+        if (last != "" && line ~ /^[ \t]*-([ \t]|$)/) { block[last] = 1; continue }
+        last = ""
+        i = index(line, ":")
+        if (!i) continue
+        k = substr(line, 1, i - 1)
+        if (k in raw) continue
+        raw[k] = trim(substr(line, i + 1)); val[k] = unq(raw[k])
+        if (raw[k] == "") last = k
+      }
+      close(f)
+      form = "key: value lines between two --- lines"
+      if (st == 0) { emit("frontmatter", 0, "-", form, "frontmatter is missing (the file must start with a --- line)"); return }
+      if (st == 1) { emit("frontmatter", 0, "-", form, "frontmatter is not closed (no second --- line)"); return }
+      hasid = need("id", num ", the number its folder name starts with")
+      need("title", "the title of the spec")
+      hastype = need("type", types)
+      hasst = need("status", statuses)
+      hasup = need("updated", "a date, YYYY-MM-DD")
+      if (hastype && !inlist(val["type"], ENVIRON["TYPES"])) bad("type", val["type"], types)
+      if (hasst && !inlist(val["status"], ENVIRON["STATUSES"])) bad("status", val["status"], statuses)
+      if (hasid && val["id"] != num) bad("id", val["id"], num ", the number its folder name starts with")
+      if (hasup && !isdate(val["updated"])) bad("updated", val["updated"], "a date, YYYY-MM-DD")
+      if (("phase" in raw) && val["phase"] != "" && val["phase"] !~ /^[0-9]+$/) bad("phase", val["phase"], "a whole number, or empty")
+      split("depends_on refs tickets", lk, " ")
+      for (j = 1; j <= 3; j++) {
+        k = lk[j]; islist[k] = 0
+        if (!(k in raw)) continue
+        form = "a one-line list: " k ": [\"a\", \"b\"]"
+        if (k in block) { emit(k, 0, "-", form, k " is a block list; write it on one line: " k ": [\"a\", \"b\"]"); continue }
+        if (raw[k] == "") continue
+        if (raw[k] !~ /^\[.*\]$/) { bad(k, raw[k], form); continue }
+        islist[k] = 1
+      }
+      if (islist["depends_on"]) {
+        m = items(raw["depends_on"], arr)
+        for (j = 1; j <= m; j++) {
+          e = arr[j]
+          if (e !~ /^[0-9][0-9][0-9]$/ || !index(ENVIRON["IDS"], " " e " ")) bad("depends_on", e, "the ID of a spec in specs/, as \"001\"")
+        }
+      }
+      if (islist["tickets"] && ENVIRON["TON"] == 1) {
+        m = items(raw["tickets"], arr)
+        for (j = 1; j <= m; j++) {
+          e = arr[j]
+          if (e !~ /^#[0-9]+$/ && e !~ /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+#[0-9]+$/) bad("tickets", e, "#n or owner/repo#n")
+        }
+      }
+      if (("tickets_read" in raw) && val["tickets_read"] != "" && !istime(val["tickets_read"])) bad("tickets_read", val["tickets_read"], "a UTC time, YYYY-MM-DDTHH:MM:SSZ")
+    }
+    BEGIN {
+      types = csv(ENVIRON["TYPES"]); statuses = csv(ENVIRON["STATUSES"])
+      while ((getline f) > 0) if (f != "") check(f)
+    }')
+}
+
+# invalid_specs: the folder numbers of the specs that have a problem, each
+# between spaces (" 002 011 "), for a caller to look a spec up in.
+invalid_specs() { spec_problems | awk -F '\t' 'BEGIN { printf " " } !($1 in seen) { seen[$1]; printf "%s ", $1 }'; }
+
+# spec_invalid <ID>: the spec has a problem; its problems (spec_problems' lines)
+# into PROBLEMS.
+PROBLEMS=""
+spec_invalid() { PROBLEMS=$(spec_problems "$1"); [ -n "$PROBLEMS" ]; }
+# invalid_line <ID>: the refusal of a spec that has PROBLEMS, in one line.
+invalid_line() {
+  printf '%s is invalid: %s; fix its frontmatter (jsdd validate %s)\n' "$1" \
+    "$(printf '%s\n' "$PROBLEMS" | awk -F '\t' '{ printf "%s%s", (NR > 1 ? "; " : ""), $6 }')" "$1"
+}
+# problems_json: PROBLEMS as the problems[] of jsdd.validate/1.
+problems_json() {
+  printf '%s' "$PROBLEMS" | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t")
+    | { key: .[2], value: (if .[6] == "1" then .[3] else null end), allowed: .[4], message: .[5] })'
+}
+# known_status <status>: one of the kit's statuses.
+known_status() {
+  case $1 in ""|*[[:space:]]*) return 1 ;; esac
+  case " $STATUSES " in *" $1 "*) return 0 ;; esac
+  return 1
 }
 
 # --- claims ----------------------------------------------------------------
@@ -1141,20 +1328,21 @@ note_unmerged() {
 # say <text>: a line on stdout in text mode only; JSON mode prints its data instead.
 say() { [ -n "$JSON" ] || printf '%s\n' "$*"; }
 
-# claim_report <outcome> <reason> <ID> <Tn> [<claim> [<others> [<waits>]]]: in
+# claim_report <outcome> <reason> <ID> <Tn> [<claim> [<others> [<waits> [<problems>]]]]: in
 # JSON mode, a claim's outcome as the data of jsdd.claim/1: claimed,
 # already_yours, held_by_other, or refused with a reason; the claim (this
-# session's, or the holder's), the blocking claims, and the tasks it waits on.
+# session's, or the holder's), the blocking claims, the tasks it waits on, and
+# for an invalid spec its problems (as in jsdd.validate/1).
 claim_report() {
   [ -n "$JSON" ] || return 0
   local claim=null
   [ -z "${5:-}" ] || claim=$(claim_obj "$5")
   [ -n "$claim" ] || claim=null
   jq -n -c --arg outcome "$1" --arg reason "$2" --arg spec "$3" --arg task "$4" --arg mode "$(claims_mode)" \
-    --argjson claim "$claim" --argjson others "${6:-[]}" --arg waits "${7:-}" '
+    --argjson claim "$claim" --argjson others "${6:-[]}" --arg waits "${7:-}" --argjson problems "${8:-[]}" '
     { outcome: $outcome, reason: (if $reason == "" then null else $reason end), spec: $spec,
       task: (if $task == "" then null else $task end), mode: $mode, claim: $claim, others: $others,
-      waits_on: ($waits | split(",") | map(select(length > 0))) }'
+      waits_on: ($waits | split(",") | map(select(length > 0))), problems: $problems }'
 }
 
 # others_tasks_json <ID>: the unfinished task claims other sessions hold on a spec, as JSON.
@@ -1425,9 +1613,11 @@ cmd_new() {
 }
 
 board() {
-  local ton=0
+  local ton=0 inv
   ! tickets_on || ton=1
-  records | sort | awk -F '\t' -v ton=$ton '
+  # The specs jsdd validate fails, joined on the folder ($10), never the id key.
+  inv=$(invalid_specs)
+  records | sort | awk -F '\t' -v ton=$ton -v inv="$inv" '
     BEGIN {
       # While ticketing is on, a Tickets column follows "Depends on".
       if (ton) {
@@ -1443,6 +1633,7 @@ board() {
       if ($12 == "all tasks done") { prog = prog " ready to verify"; ready[$3]++ }
       t = $9; gsub(/\|/, "\\|", t)   # a | would end the table cell
       st = $3; if ($13 != "-") { st = st ", parked"; parked++ }
+      if (index(inv, " " substr($10, 1, 3) " ")) { st = st ", invalid"; invalid++ }
       tk = ""; if (ton) { tk = ($14 == "-" ? "" : $14); gsub(/,/, " ", tk); tk = tk " | " }
       printf "| %s | %s | %s | %s | %s | %s | %s | %s[%s](%s/) |\n", $1, $2, st, $4, prog, ($8 > 0 ? $8 : ""), ($5 == "-" ? "" : $5), tk, t, $10
       n[$3]++; total++
@@ -1457,6 +1648,7 @@ board() {
         printf ","
       }
       if (parked) printf " %d parked,", parked
+      if (invalid) printf " %d invalid,", invalid
       print ""
     }' | sed -e '$ s/,$//'
 }
@@ -1466,14 +1658,22 @@ board() {
 # reason, for "waiting" the specs it waits on (comma-separated), for "blocked"
 # why, then the spec's tickets (comma-separated, or "-"), then the skill the
 # line names, for a client that runs skills its own way ("-" when it names none). Kinds come in that order; within "ready", in the order to work on them.
+# A spec jsdd validate fails, unless it is done or dropped, is of no kind above:
+# it gets one row of the kind "invalid", after the ready rows, with "jsdd
+# validate <ID>" as what to run. Every spec is keyed by its folder number, never
+# its id key, which may be missing, wrong, or another spec's: for a valid spec
+# the two are the same.
 next_rows() {
-  records | sort | awk -F '\t' '
-    { id[NR] = $1; st[$1] = $3; deps[$1] = $5; title[$1] = $9; open[$1] = $8; type[$1] = $2; sclaim[$1] = $11; tnote[$1] = $12; parked[$1] = $13; tickets[$1] = ($14 == "" ? "-" : $14) }
+  local inv
+  inv=$(invalid_specs)
+  records | sort -t "$_tab" -k10,10 | awk -F '\t' -v inv="$inv" '
+    { k = substr($10, 1, 3); id[NR] = k; st[k] = $3; deps[k] = $5; title[k] = $9; open[k] = $8; type[k] = $2; sclaim[k] = $11; tnote[k] = $12; parked[k] = $13; tickets[k] = ($14 == "" ? "-" : $14)
+      bad[k] = (index(inv, " " k " ") && $3 != "done" && $3 != "dropped") }
     function row(kind, k, more, sk) { t = title[k]; gsub(/\t/, " ", t); printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", kind, k, type[k], st[k], t, more, tickets[k], (sk == "" ? "-" : sk) }
     END {
       rank["in-progress"] = 1; rank["planned"] = 2; rank["approved"] = 3; rank["draft"] = 4
       for (r = 1; r <= 4; r++) for (i = 1; i <= NR; i++) {
-        k = id[i]; if (rank[st[k]] != r) continue
+        k = id[i]; if (rank[st[k]] != r || bad[k]) continue
         waiting = ""
         if (deps[k] != "-") { m = split(deps[k], d, ","); for (j = 1; j <= m; j++) if (st[d[j]] != "done") waiting = waiting "," d[j] }
         if (waiting != "") { blockedby[k] = substr(waiting, 2); continue }
@@ -1494,9 +1694,11 @@ next_rows() {
         else { hint = "review spec, then /jsdd:plan " k; sk = "plan" }
         row("ready", k, hint, sk)
       }
-      for (i = 1; i <= NR; i++) if (parked[id[i]] != "-" && st[id[i]] != "done" && st[id[i]] != "dropped") row("parked", id[i], parked[id[i]])
+      for (i = 1; i <= NR; i++) if (bad[id[i]]) row("invalid", id[i], "jsdd validate " id[i])
+      for (i = 1; i <= NR; i++) if (!bad[id[i]] && parked[id[i]] != "-" && st[id[i]] != "done" && st[id[i]] != "dropped") row("parked", id[i], parked[id[i]])
       for (i = 1; i <= NR; i++) {
         k = id[i]
+        if (bad[k]) continue
         if (k in blockedby) row("waiting", k, blockedby[k])
         else if (st[k] == "blocked" && tnote[k] == "verify declined") row("blocked", k, "verification declined; resume with /jsdd:plan " k, "plan")
         else if (st[k] == "blocked") row("blocked", k, "see spec")
@@ -1508,14 +1710,17 @@ next_rows() {
 next_up() {
   next_rows | awk -F '\t' '
     $1 == "ready" { printf "  %-4s %-11s %-60s %s\n", $2, $4, substr($5, 1, 60), $6; shown++; next }
-    !done_ready { done_ready = 1; if (!shown) print "  (nothing actionable; create a spec with /jsdd:specify)" }
+    !done_ready { done_ready = 1; if (!shown && $1 != "invalid") print "  (nothing actionable; create a spec with /jsdd:specify)" }
+    $1 == "invalid" { if (!invshown++) print "Invalid frontmatter:"; printf "  %-4s %s\n", $2, $6 }
     $1 == "parked" { if (!waitshown++) print "Waiting for you:"; printf "  %-4s parked at %s; settle it, then: jsdd unpark %s\n", $2, $6, $2 }
     $1 == "waiting" { w = $6; gsub(/,/, " ", w); printf "  %-4s waiting on %s\n", $2, w }
     $1 == "blocked" { printf "  %-4s blocked%s\n", $2, ($6 == "see spec" ? " (see spec)" : ": " $6) }
     END { if (!done_ready && !shown) print "  (nothing actionable; create a spec with /jsdd:specify)" }'
 }
 
-# next_json: next's rows as { ready, parked, waiting, blocked }.
+# next_json: next's rows as { ready, invalid, parked, waiting, blocked }. An
+# invalid entry has the folder number as its id, and null for a type or status
+# that is not written.
 next_json() {
   next_rows | jq -R -s -c '
     split("\n") | map(select(length > 0) | split("\t")) as $r
@@ -1523,6 +1728,8 @@ next_json() {
                   tickets: (if (.[6] // "-") == "-" then [] else (.[6] | split(",")) end),
                   action: (if (.[7] // "-") == "-" then null else { skill: .[7], spec: .[1] } end) };
       { ready:   [$r[] | select(.[0] == "ready")   | base + { next: .[5] }],
+        invalid: [$r[] | select(.[0] == "invalid") | base + { next: .[5] }
+                   | .type |= (if . == "-" then null else . end) | .status |= (if . == "-" then null else . end)],
         parked:  [$r[] | select(.[0] == "parked")  | base + { gate: (.[5] | split(": ")[0]), reason: (.[5] | split(": ")[1:] | join(": ")) }],
         waiting: [$r[] | select(.[0] == "waiting") | base + { waiting_on: (.[5] | split(",")) }],
         blocked: [$r[] | select(.[0] == "blocked") | base + { reason: .[5] }] }'
@@ -1534,8 +1741,18 @@ cmd_next() {
 
 cmd_claim() {
   [ $# -ge 1 ] || { usage >&2; exit 2; }
-  local id dir
+  local id dir st
   id=$(norm_id "$1"); dir=$(spec_dir "$id")
+  # An invalid spec is claimed only while it is a draft, or its status is not
+  # one the kit knows: the specify skill claims it to fix it. Past draft, the
+  # frontmatter is fixed first.
+  if spec_invalid "$id"; then
+    st=$(fm "$dir/spec.md" status)
+    if known_status "$st" && [ "$st" != draft ]; then
+      [ -z "$JSON" ] || claim_report refused invalid_spec "$id" "" "" "[]" "" "$(problems_json)"
+      invalid_line "$id" >&2; exit 1
+    fi
+  fi
   if [ $# -eq 1 ]; then claim_spec "$id"; else claim_task "$id" "$dir" "$2"; fi
 }
 
@@ -3109,16 +3326,22 @@ open_run_branch() {
 }
 
 # queue_rows: one tab-separated line per live spec, in the order a loop takes them:
-# id, type, status, take|skip, why (for a skip) or the next step (for a take),
+# id (the number its folder starts with), type, status, take|skip, why (for a skip) or the next step (for a take),
 # and for a skip a reason code (docs/machine-output.md). In autopilot mode the
 # queue is what /jsdd:auto <ID> accepts: feature specs a person wrote, with no
 # open questions; the charter's scope applies only in the other modes.
 queue_rows() {
-  local phases types groups r id type st phase deps open tnote parked dir refs ref g why code num run_branch
+  local phases types groups r id type st phase deps open tnote parked dir refs ref g why code num run_branch inv
+  inv=$(invalid_specs)
   phases=$(config_get autonomous phases); types=$(scope_value types); groups=$(config_get autonomous exclude_groups)
   if [ "${MODE:-}" = autopilot ]; then phases=""; types="[feature]"; groups=""; fi
-  records | sort | awk -F '\t' '
-    { st[$1] = $3; line[NR] = $0; id[NR] = $1 }
+  # The shell read below drops an empty column, and a spec's id key may be
+  # missing or another spec's: each line gets the folder number as its ID and
+  # "-" in every empty column, and the specs are keyed by that number.
+  records | sort -t "$_tab" -k10,10 | awk -F '\t' '
+    { k = substr($10, 1, 3); st[k] = $3; id[NR] = k
+      l = k; for (i = 2; i <= NF; i++) l = l "\t" ($i == "" ? "-" : $i)
+      line[NR] = l }
     END {
       rank["in-progress"] = 1; rank["planned"] = 2; rank["approved"] = 3; rank["draft"] = 4; rank["blocked"] = 5
       for (r = 1; r <= 5; r++) for (i = 1; i <= NR; i++) {
@@ -3132,6 +3355,7 @@ queue_rows() {
     refs=$(fm "$SPECS_DIR/$dir/spec.md" refs); refs=${refs//[][\"\']/}; refs=${refs//,/ }
     if [ "$st" = blocked ]; then why="blocked: a person resumes it (/jsdd:plan $id)"; code=blocked
     elif [ "$parked" != - ]; then why="parked at $parked"; code=parked
+    elif [ "${inv#*" $num "}" != "$inv" ]; then why="invalid frontmatter: run jsdd validate $num"; code=invalid_spec
     elif [ "$tnote" = "verify spec change" ]; then why="a spec change from verify waits for a person (/jsdd:specify $id)"; code=spec_change_waiting
     elif ! in_list "$type" "$types"; then
       code=type_out_of_scope
@@ -3541,6 +3765,9 @@ auto_run() {
     shift
   done
   [ -z "$id" ] || [ -z "$loop" ] || { echo "usage: jsdd auto run [<ID> | --loop] [--worktree] [--json] [-- <claude flags>]" >&2; exit 2; }
+  # A run never starts on a spec whose frontmatter is invalid. (With no ID, and
+  # in a loop, the queue leaves such specs out.)
+  if [ -n "$id" ] && spec_invalid "$id"; then invalid_line "$id" >&2; exit 1; fi
   need_jq
   [ -n "$GIT_COMMON" ] || { echo "jsdd auto run needs a git repository" >&2; exit 2; }
   for a in "$@"; do
@@ -3869,6 +4096,8 @@ cmd_pr() {
   [ $# -ge 1 ] || { echo "usage: jsdd pr <ID> [--title | --ready]" >&2; exit 2; }
   local id dir spec rel out refs parked suite rc=0
   id=$(norm_id "$1"); dir=$(spec_dir "$id"); spec="$dir/spec.md"; rel=${dir#"$ROOT"/}
+  # No pull request for a spec whose frontmatter is invalid: its body is built from it.
+  if spec_invalid "$id"; then invalid_line "$id" >&2; exit 1; fi
   case ${2:-} in
     --title) echo "[$id] $(fm "$spec" title)"; return ;;
     --ready) pr_ready "$id"; return ;;
@@ -3916,11 +4145,46 @@ cmd_pr() {
   return 0
 }
 
-# status_json: the board as data: the mode, every spec, and next's rows.
+# cmd_validate [<ID>]: check the frontmatter of one spec, or of every spec.
+# One line per problem, then a summary; exit 1 when there is a problem. In JSON
+# mode, the data of jsdd.validate/1: every spec checked, valid or not.
+cmd_validate() {
+  local id="" a probs checked invalid
+  for a do
+    case $a in
+      -*) echo "usage: jsdd validate [<ID>] [--json]" >&2; exit 2 ;;
+      *) [ -z "$id" ] || { echo "usage: jsdd validate [<ID>] [--json]" >&2; exit 2; }; id=$(norm_id "$a") ;;
+    esac
+  done
+  if [ -n "$id" ]; then
+    a=$(spec_dir "$id") || exit 2
+    [ -f "$a/spec.md" ] || { echo "$id has no spec.md" >&2; exit 1; }
+  fi
+  probs=$(spec_problems "$id")
+  checked=$(spec_mds "$id" | awk 'END { print NR }')
+  invalid=$(printf '%s' "$probs" | awk -F '\t' '!($1 in seen) { seen[$1]; n++ } END { print n + 0 }')
+  if [ -n "$JSON" ]; then
+    jq -n -c --arg files "$(spec_mds "$id")" --arg probs "$probs" '
+      ($probs | split("\n") | map(select(length > 0) | split("\t"))) as $p
+      | [ $files | split("\n")[] | select(length > 0) | . as $f
+          | [ $p[] | select(.[1] == $f) | { key: .[2], value: (if .[6] == "1" then .[3] else null end), allowed: .[4], message: .[5] } ] as $pr
+          | { id: ($f | split("/")[1][0:3]), file: $f, valid: ($pr | length == 0), problems: $pr } ] as $specs
+      | { valid: all($specs[]; .valid), checked: ($specs | length), invalid: ([$specs[] | select(.valid | not)] | length), specs: $specs }'
+    [ "$invalid" -eq 0 ] || { echo "$invalid of $checked specs invalid" >&2; return 1; }
+    return 0
+  fi
+  [ -z "$probs" ] || printf '%s\n' "$probs" | awk -F '\t' '{ print $2 ": " $6 }'
+  if [ "$invalid" -gt 0 ]; then echo "$invalid of $checked specs invalid"; return 1; fi
+  echo "$checked spec$([ "$checked" -eq 1 ] || echo s) valid"
+}
+
+# status_json: the board as data: the mode, every spec (valid: whether jsdd
+# validate passes it), and next's rows.
 status_json() {
   local specs nxt cov
-  specs=$(records | sort | tsv_json id type status phase depends_on done total open_questions title dir claim task_note parked tickets | jq -c '
+  specs=$(records | sort | tsv_json id type status phase depends_on done total open_questions title dir claim task_note parked tickets | jq -c --arg inv "$(invalid_specs)" '
     map(.done |= tonumber | .total |= tonumber | .open_questions |= tonumber
+        | .valid = (. as $s | $inv | index(" " + $s.dir[0:3] + " ") == null)
         | .tickets |= (if . == null then [] else split(",") end)
         | .depends_on |= (if . == null then [] else split(",") end)
         | .parked |= (if . == null then null else { gate: split(": ")[0], reason: (split(": ")[1:] | join(": ")) } end))')
@@ -4461,11 +4725,20 @@ cmd_move_docs() {
 # notice_<id, with - as _> prints the notice when it applies to this project,
 # nothing otherwise. Each clone is told once (the ids it was shown are kept in
 # the git common dir, never committed); one that does not apply yet stays unseen.
-NOTICES="docs-dir-1"
+NOTICES="docs-dir-1 spec-schema-1"
 notice_docs_dir_1() {
   local n; n=$(docs_foreign | wc -l | tr -d ' ')
   [ "$n" -gt 0 ] || return 0
   echo "The kit's documents can now live in a folder of their own (docs_dir in specs/jsdd.yml). This project's docs/ holds them next to $n other entr$([ "$n" -eq 1 ] && echo y || echo ies) of its own. To separate them: jsdd move-docs docs/product --dry-run, then without --dry-run (optional). To keep them together and stop the reminder on the board: docs_dir: docs in specs/jsdd.yml."
+}
+
+# Only while a spec fails jsdd validate: a project whose specs are all valid is
+# never told.
+notice_spec_schema_1() {
+  local n
+  n=$(invalid_specs | wc -w | tr -d ' ')
+  [ "$n" -gt 0 ] || return 0
+  echo "Specs with invalid frontmatter now stop the plan and implement skills, jsdd claim, jsdd pr, and jsdd auto run. $n spec$([ "$n" -eq 1 ] && echo " here fails" || echo "s here fail"): run jsdd validate to list each problem and what is allowed, and fix the frontmatter. The board marks them as invalid."
 }
 
 cmd_notices() {
@@ -4538,7 +4811,7 @@ cmd_starter() {
 # nothing when it has none, into SCHEMA. The commands skills, hooks, and GitHub
 # read as text (pr, gate, budget, run next, stop-check, charter get) never
 # print JSON. Those whose text skills or hooks read but that also have JSON
-# (coverage, claims, claim, release, done) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
+# (coverage, claims, claim, release, done, validate) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
 # $JSDD_OUTPUT=json (DEC-20).
 json_schema() {
   SCHEMA=""; SCHEMA_FLAG_ONLY=""
@@ -4548,6 +4821,7 @@ json_schema() {
     claim) SCHEMA="jsdd.claim/1"; SCHEMA_FLAG_ONLY=1 ;;
     release) SCHEMA="jsdd.release/1"; SCHEMA_FLAG_ONLY=1 ;;
     done) SCHEMA="jsdd.done/1"; SCHEMA_FLAG_ONLY=1 ;;
+    validate) SCHEMA="jsdd.validate/1"; SCHEMA_FLAG_ONLY=1 ;;
     next|status|mode|profile|paths|version) SCHEMA="jsdd.$1/1" ;;
     charter) [ -n "$2" ] || SCHEMA="jsdd.charter/1" ;;
     auto) case $2 in queue|dry-run|doctor) SCHEMA="jsdd.$2/1" ;; run) SCHEMA="jsdd.auto-run/1" ;; esac ;;
@@ -4582,6 +4856,7 @@ main() {
     starter) shift; cmd_starter "$@" ;;
     new) shift; cmd_new "$@" ;;
     status) shift; cmd_status "$@" ;;
+    validate) shift; cmd_validate "$@" ;;
     next) cmd_next ;;
     profile) shift; cmd_profile "$@" ;;
     claim) shift; cmd_claim "$@" ;;

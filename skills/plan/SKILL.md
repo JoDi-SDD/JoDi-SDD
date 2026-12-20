@@ -30,6 +30,7 @@ In `autopilot` and `autonomous` mode (see the auto skill, `/jsdd:auto`), these r
 ## 1. Gate
 
 - Open `specs/<ID>-*/spec.md`. If no ID was given, run `jsdd next` and ask which spec to plan.
+- Run `jsdd validate <ID>`. If it fails, list its problems, change nothing, and stop: for a `draft` spec, or one whose status the kit does not know, suggest the specify skill (`/jsdd:specify <ID>`) or fixing the frontmatter by hand; for any other, fixing it by hand, since a claim on it is refused until it is valid.
 - If the spec is a spike (`type: spike`), stop: spikes have no plan. Suggest the spike skill (`/jsdd:spike <ID>`).
 - If the spec is a baseline (`type: baseline`), stop: a baseline records existing behavior and has no plan. Suggest the baseline skill (`/jsdd:baseline <ID>`) or the verify skill (`/jsdd:verify <ID>`).
 - If the spec has any `[NEEDS CLARIFICATION` markers, stop: list them and suggest the specify skill (`/jsdd:specify <ID>`).

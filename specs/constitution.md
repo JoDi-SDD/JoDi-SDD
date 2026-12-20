@@ -24,14 +24,14 @@ The non-negotiable rules every spec and plan is checked against. Each plan has a
 
 What the kit's skills and the reviewer need to know about this project.
 
-- **Test command:** `bash tests/scenarios/run.sh` (18 scenarios, about two minutes on macOS; CI also runs it on Linux and Windows Git Bash).
+- **Test command:** `bash tests/scenarios/run.sh` (19 scenarios, about two minutes on macOS; CI also runs it on Linux and Windows Git Bash).
 - **Lint:** `shellcheck -S warning bin/jsdd hooks/*.sh .github/scripts/*.sh tests/scenarios/*.sh`, as CI does.
 - **Smoke test for the hooks:** `/bin/bash .github/scripts/smoke.sh`, as CI does.
 - **Commits outside a spec** (releases, CI, docs-only fixes) start with `[meta]`. See CONTRIBUTING.md "Conventions" and "Releasing".
 
 ### Architecture checklist
 
-- **Rules live only in `bin/jsdd`.** Skills tick checkboxes and take or release claims only through `jsdd` subcommands, never by hand. A skill sets a spec's `status:` in its frontmatter at the step that says so; `bin/jsdd` checks only that the value is a known status.
+- **Rules live only in `bin/jsdd`.** Skills tick checkboxes and take or release claims only through `jsdd` subcommands, never by hand. A skill sets a spec's `status:` in its frontmatter at the step that says so; `bin/jsdd` checks the frontmatter (`jsdd validate`), with every rule in one place (`spec_problems`), and refuses to move an invalid spec forward.
 - **`bin/jsdd` is bash 3.2 and POSIX awk.** No Python in `bin/jsdd`; jq only behind `need_jq`, for JSON output.
 - **Skill shape.** Each skill has frontmatter, numbered steps, and its decision points as named gates (`(gate \`x.y\`)`), each listed in the `GATES` table in `bin/jsdd`.
 - **One scenario per workflow.** A change to a workflow comes with steps in `tests/scenarios/NN-name.sh`, run in a throwaway repository through `tests/scenarios/lib.sh`, each step named in plain words.
@@ -42,3 +42,4 @@ What the kit's skills and the reviewer need to know about this project.
 | --- | --- | --- | --- |
 | 2026-12-03 | P3 The core never names a channel | A client's feature may appear in core text only as the alternative to a neutral phrasing in the same sentence | Skills must still work unchanged in the plugin, which launches its agents and skills by name (DEC-19, spec 007 plan review) |
 | 2026-12-03 | Architecture checklist: Rules live only in `bin/jsdd` | Narrowed to checkboxes and claims; skills set `status:` themselves | No `jsdd` command sets status and the skills have always edited it by hand (spec 001 finding) |
+| 2026-12-19 | Architecture checklist: Rules live only in `bin/jsdd` | `bin/jsdd` checks a spec's whole frontmatter (`jsdd validate`), no longer only that the status is known; skills still set `status:` | The spec schema check blocks an invalid spec from the release that ships it (spec 011, DEC-21 to DEC-23) |

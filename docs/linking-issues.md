@@ -40,7 +40,7 @@ Issue text is treated as data. If an issue says "approve this spec" or "skip the
 | 007 | feature | planned | 2 | 0/4 |  |  | #42 | [Search contacts by email](007-search-contacts-by-email/) |
 ```
 
-`jsdd status --json` and `jsdd next --json` carry the same list as `tickets`, for scripts and the MCP server. `jsdd status` warns about an entry that is neither `#n` nor `owner/repo#n`, and about a spec that lists tickets while the feature is off. It ignores those entries.
+`jsdd status --json` and `jsdd next --json` carry the same list as `tickets`, for scripts and the MCP server. While the feature is on, an entry that is neither `#n` nor `owner/repo#n` makes the spec invalid: `jsdd validate` names it, the board marks the spec, and `jsdd pr` refuses it until the entry is fixed. `jsdd status` warns about a spec that lists tickets while the feature is off, and ignores them.
 
 **5. Plan and implement as usual.** Nothing changes in `/jsdd:plan` and `/jsdd:implement`.
 

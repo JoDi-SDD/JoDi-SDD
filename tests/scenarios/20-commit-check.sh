@@ -268,3 +268,40 @@ for want in 'jsdd init --commit-check' 'each clone installs its own' 'the specs 
 done
 out=$(jsdd starter readme)
 [ "$out" = "$(cat specs/README.md)" ] || fail "the project's specs/README.md is not the starter"
+
+step "a pre-commit that is a symbolic link is not the kit's hook, whatever it points at"
+repo linked
+ln -s "$TMP/nowhere/pre-commit" $hook 2>/dev/null || true
+if [ -L $hook ]; then
+  run jsdd init --commit-check
+  [ $rc = 1 ] && has "$out" "is a symbolic link, not the kit's hook" && has "$out" "validate --staged" || fail "a dangling link ($rc): $out"
+  [ -L $hook ] && [ ! -e specs ] || fail "init wrote something over a dangling link"
+  run jsdd init --commit-check --dry-run
+  [ $rc = 0 ] && has "$out" "refuse " || fail "dry run on a dangling link ($rc): $out"
+  # A link to a copy of the kit's own hook: the marker is there, and the kit still leaves it alone.
+  rm $hook; cp "$PROJ/$hook" "$TMP/kit-hook"; echo "# edited" >>"$TMP/kit-hook"
+  ln -s "$TMP/kit-hook" $hook
+  before=$(sum "$TMP/kit-hook")
+  run jsdd init --commit-check
+  [ $rc = 1 ] && has "$out" "is a symbolic link, not the kit's hook" || fail "a link to the kit's hook ($rc): $out"
+  [ -L $hook ] && [ "$(sum "$TMP/kit-hook")" = "$before" ] && [ ! -e specs ] || fail "init wrote through a link"
+else
+  echo "    (not run: ln -s makes no link here)"
+fi
+cd "$PROJ"
+
+step "the init skill keeps the option only while the check is installed and current, and each CI example pins its download and checks the digest"
+f="$KIT/skills/init/SKILL.md"
+c=$(grep -n '^\- \*\*Commit check\.\*\*' "$f" | cut -d: -f1)
+sed -n "${c}p" "$f" | grep -q 'On `keep`, it is installed and current: do not ask, and keep the option in step 2' || fail "the init skill does not keep the option, without asking, on keep"
+sed -n "${c}p" "$f" | grep -q 'On `refuse`, show the reason and the line to add by hand, do not ask' || fail "the init skill does not show the reason and the line on a refusal"
+grep -q -- '`--commit-check` if the user said yes to the commit check, or the dry run said `keep`)' "$f" || fail "the init skill's step 2 passes the option in a case other than a yes or keep"
+! grep -q 'or it is already installed' "$f" || fail "the init skill's step 2 still passes the option whenever the check is installed"
+out=$(bash "$KIT/.github/scripts/check-skills.sh" skills/init 2>&1) || fail "check-skills fails on the init skill: $out"
+d="$KIT/docs/checking-specs.md"
+plain=$(sed -n '/^## In CI: the plain steps/,/^## In CI: a GitHub Actions job/p' "$d")
+job=$(sed -n '/^## In CI: a GitHub Actions job/,$p' "$d")
+has "$plain" 'releases/download/$JSDD_VERSION/jsdd-core-$JSDD_VERSION.tar.gz' || fail "the plain steps do not download the pinned release"
+has "$plain" 'sha256sum -c' || fail "the plain steps do not check the digest"
+has "$job" 'gh release download "$JSDD_VERSION"' || fail "the job does not download the pinned release"
+has "$job" 'sha256sum -c' || fail "the job does not check the digest"

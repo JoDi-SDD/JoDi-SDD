@@ -99,7 +99,7 @@ A maintainer wants every pull request checked, whoever wrote it and with whateve
 - **R7** (FR-SPEC-33) When the commit in progress adds or changes no `spec.md`, the commit check shall print nothing in its text output and exit 0, whatever the state of the other specs and whether or not the project has any spec.
 - **R8** (FR-SPEC-33) If `jsdd` cannot be run when the kit's hook fires, then the hook shall let the commit through and print a warning that the specs were not checked, with how to make `jsdd` reachable.
 - **R9** (FR-SPEC-33) When `jsdd init` is run with that option and its dry-run option, the kit shall say what it would do about the hook (install, update, keep, or refuse) and change nothing.
-- **R10** (FR-SPEC-33) When the init skill sets up a project, it shall ask the person whether to install the commit check, and pass the option to `jsdd init` only when they say yes.
+- **R10** (FR-SPEC-33) When the init skill sets up a project, it shall ask the person whether to install the commit check, and pass the option to `jsdd init` only when they say yes. While the commit check is already installed and current, it shall not ask, and shall keep the option, which then writes nothing. If `jsdd init` would refuse to install it, then the skill shall show the reason and the command to add in place of asking, and leave the option out.
 - **R11** (FR-SPEC-33) The kit's documentation shall carry a CI example that runs `jsdd validate` on every spec and fails the job when one is invalid: one ready GitHub Actions job, and the plain steps for any other CI system.
 - **R12** (FR-SPEC-33) The workflow guide shall describe the commit check: how to install it, that it is per clone, which specs it checks, what happens when `jsdd` cannot be run, which file to delete to remove it, and where the CI example is.
 
@@ -115,8 +115,8 @@ A maintainer wants every pull request checked, whoever wrote it and with whateve
 - **AC-8** Given the command of AC-4 added to a clone's own hook, when a commit stages a `spec.md` with `status: banana`, then that hook stops it with the same problems as AC-5. (R4, R5, R6)
 - **AC-9** Given the kit's hook installed, when `git commit` runs where `jsdd` cannot be found, then the commit is made and the output warns that the specs were not checked and says how to make `jsdd` reachable. (R8)
 - **AC-10** Given a clone with no hook, one with the kit's hook, and one with its own hook, when `jsdd init` runs with the option and the dry-run option in each, then it reports install, keep, and refuse in turn, and no file changes. (R9)
-- **AC-11** Given the init skill, when its text is read, then it asks whether to install the commit check and passes the option to `jsdd init` only on a yes. (R10)
-- **AC-12** Given the kit's documentation, when the CI example is read, then it has a GitHub Actions job and the plain steps for another CI system; and when those steps are run in a project with one invalid spec, then they exit non-zero and list its problems, and exit 0 once it is fixed. (R11)
+- **AC-11** Given the init skill, when its text is read, then it asks whether to install the commit check and passes the option to `jsdd init` only on a yes; when the check is already installed and current, it does not ask and keeps the option; and when `jsdd init` would refuse, it shows the reason and the command to add, does not ask, and leaves the option out. (R10)
+- **AC-12** Given the kit's documentation, when the CI example is read, then it has a GitHub Actions job and the plain steps for another CI system, each getting the kit's core from a pinned release, checking its digest, and running `jsdd validate`; and when that `jsdd validate` step is run from a copy of the kit's core built locally, in a project with one invalid spec, then it exits non-zero and lists its problems, and exits 0 once it is fixed. (R11)
 - **AC-13** Given the workflow guide, when its section on the commit check is read, then it says how to install it, that each clone installs its own, that only the specs in the commit are checked, that a commit goes through with a warning when `jsdd` cannot be run, which file to delete to remove the hook, and where the CI example is. (R12)
 
 ## Capability changes
@@ -144,3 +144,9 @@ A maintainer wants every pull request checked, whoever wrote it and with whateve
 - 2026-12-20 Planning (sdd-reviewer plan round 1): R7 says "in its text output" and covers a project with no spec; FR-SPEC-33 reworded in docs/product/requirements.md to the specs in each commit.
 - 2026-12-20 Planned: plan.md and tasks.md (6 tasks), after one sdd-reviewer plan round; DEC-24 recorded.
 - 2026-12-20 Implementing (plan approved by running /jsdd:implement).
+- 2026-12-20 Verification round 1 found gaps; spec changes approved (G2, G3), see verify-report.md.
+- 2026-12-20 Verify round 1/G2: AC-12 reworded: the example's `jsdd validate` step is run from a core built locally; its download and digest steps are read, not run, since no release has `jsdd validate` yet (BACKLOG.md "Next" has the one run of the whole job).
+- 2026-12-20 Verify round 1/G3: R10 and AC-11 reworded to match the skill: no question while the commit check is installed and current, and the option is kept; on a refusal, the reason and the command in place of the question.
+- 2026-12-20 Approved as revised (by Jose Carpinteiro, in the session, by running /jsdd:plan).
+- 2026-12-20 Planned: amendment A1 in plan.md for verification round 1 (T7, T8, three Deviations, one BACKLOG.md item), after one sdd-reviewer plan round with no blocking finding.
+- 2026-12-20 Implementing amendment A1 (approved by running /jsdd:implement).

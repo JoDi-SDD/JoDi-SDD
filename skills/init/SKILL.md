@@ -25,7 +25,7 @@ Arguments: the input the skill was started with (`--migrate` is a flag; any othe
 
 - On a project already set up whose user chose to move the documents, run `jsdd move-docs <folder>` (it needs a clean working tree: offer to commit first) and offer the commit `[meta] Move kit docs to <folder>`.
 - Move the files the user agreed to into `docs/legacy/`.
-- Run `jsdd init --docs-dir <folder>` with the folder from step 1 (and `--migrate` if the user agreed; and `--commit-check` if the user said yes to the commit check, or it is already installed). It records the folder as `docs_dir` in `specs/jsdd.yml`.
+- Run `jsdd init --docs-dir <folder>` with the folder from step 1 (and `--migrate` if the user agreed; and `--commit-check` if the user said yes to the commit check, or the dry run said `keep`). It records the folder as `docs_dir` in `specs/jsdd.yml`.
 - Rewrite the old kit references the user agreed to, then run `jsdd init --dry-run` again: it lists no `stale` lines once they are all gone.
 - Copy any tweaks found in step 1 into the "Project specifics" section of `specs/constitution.md`. Add that section from the kit's starter (`jsdd starter constitution` prints it) if the project's constitution predates it.
 

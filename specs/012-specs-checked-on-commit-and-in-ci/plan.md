@@ -10,7 +10,7 @@ The check itself becomes one more way to call the rules spec 011 wrote: `jsdd va
 | --- | --- |
 | P1 (the agent can't tick its own boxes) | The hook and the CI job are machine checks that need no agent; they add a check, and pass no gate. |
 | P2 (plain Markdown and one script) | The rule stays in `spec_problems` (DEC-23). The hook is POSIX `sh` that only calls `jsdd`; its text lives in `bin/jsdd`, so there is no new file in the kit and the core tarball's layout is unchanged. `--staged` uses bash 3.2, POSIX awk, and git. No new state in the project: the hook is a file in the clone's git folder. |
-| P3 (the core never names a channel) | `bin/jsdd`, the init skill, and the workflow guide name git, which is no client or channel. GitHub Actions is named only in `docs/checking-specs.md`, outside `skills/`, `templates/`, `starters/`, and `bin/jsdd`; the workflow guide links to that page and says "a CI example". The init skill calls it "the commit check" and never uses the word "hook", which `.github/scripts/check-skills.sh` reads as a client's feature (D11); the scenario runs that script on `skills/init`. |
+| P3 (the core never names a channel) | `bin/jsdd`, the init skill, and the workflow guide name git, which is no client or channel. GitHub Actions is named in `docs/checking-specs.md`, and once in the workflow guide (`starters/specs/README.md`), which says the example has "a GitHub Actions job" and links to that page; it is a CI system, not a client or a channel, so P3 holds (changed in A1). The init skill calls it "the commit check" and never uses the word "hook", which `.github/scripts/check-skills.sh` reads as a client's feature (D11); the scenario runs that script on `skills/init`. |
 | P4 (the machine contract is stable) | Additive only: a new option `--staged` on `jsdd validate` (same `jsdd.validate/1` document, same exit codes: 0, 1 for an invalid spec, 2 for wrong usage), and a new option `--commit-check` on `jsdd init`. Both go in `docs/machine-output.md`. No tarball change. |
 | Article 1 (happy path first) | One hook, for one git event, installed and nothing else: no removal option, no editing of others' hooks, no workflow file written by init (spec Scope). |
 | Article 2 (tests prove ACs) | Every AC maps to a step of the new scenario `20-commit-check.sh`. |
@@ -194,6 +194,53 @@ All in the new scenario `tests/scenarios/20-commit-check.sh`, in a throwaway rep
 - **T2:** `docs/machine-output.md` documents `validate --staged` (T1) but not `init --commit-check`: that page has no entry for `jsdd init` or its other options, so the option is in `usage`, the workflow guide, and `docs/checking-specs.md` instead.
 - **T2:** the hook's full text was written in T2, not completed in T3; T3 added the steps that run `git commit` and needed no change to it, so the marker stays at 1.
 - **T5:** the GitHub Actions job uses `actions/checkout@v7`, not `@v4`: v7.0.1 is the action's latest release (checked 2026-12-20, Article 6). `gh release download`'s `--repo`, `--pattern`, and `--output` were checked against gh 2.87.3.
+- **A1/G4:** the temporary folder of `validate --staged` is not "removed on exit by a trap", as the Design has it: each path removes it explicitly. `bin/jsdd` keeps one exit trap, for claims, and the folder lives for a few tens of milliseconds; an interrupt in that window leaves a `jsdd.XXXXXX` folder in the temporary folder.
+- **A1/G5:** the workflow guide names "a GitHub Actions job"; the plan's P3 row said GitHub Actions would be named only in `docs/checking-specs.md`. The guide keeps its wording, which tells a reader at once that a ready job exists, and the P3 row is corrected (chosen by the owner).
+- **A1/G6:** the init skill passes `--commit-check` to its first dry run and to the real run, not "to its second dry run" as the Design has it: the later dry runs only check the docs folder and the old kit references.
 - **T5:** the job's download and digest steps were not run by hand, as Risks said T5 would: no release has `jsdd validate` yet, and nothing was downloaded. What was checked: release v0.12.2 has the asset `jsdd-core-v0.12.2.tar.gz` with a `sha256` digest, the names the example relies on. The scenario runs the last step, `bin/jsdd validate`, on a core built locally.
 
 ## Amendments
+
+### A1 · Verify round 1 (2026-12-20)
+
+Source: verify-report.md round 1, approved by Jose Carpinteiro, 2026-12-20.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Fix the code: a `pre-commit` that is a symlink, dangling or not, is a hook the kit did not write | T7 |
+| G2 | Change the spec: AC-12 | spec.md AC-12 reworded by the specify step; BACKLOG.md "Next": run the CI example's whole job against the first release that has `jsdd validate`. T8 adds the assertions for the download and the digest check that AC-12 now names in each example |
+| G3 | Change the spec: R10 and AC-11 | spec.md R10 and AC-11 reworded by the specify step; the skill's step 1 stays as built, and T8 tightens step 2's wording to `keep` and adds the assertions for the cases AC-11 now names |
+| G4 | Record a Deviation | Deviations row A1/G4 |
+| G5 | Record a Deviation, and correct the P3 row | Deviations row A1/G5; Constitution check P3 (changed in A1) |
+| G6 | Record a Deviation | Deviations row A1/G6 |
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A1-1 | G1: `hook_plan` reads "a hook is there" as the file existing or being a symlink (`-e` or `-L`), and a symlink never counts as the kit's own, whatever it points at | Follow the symlink and read the marker from its target | The kit writes a regular file. A symlink was put there by a person or a hook manager, and writing through it would change a file outside the hooks folder, which DEC-24 rules out. |
+| A1-2 | G2: option a, change the spec | (b) a scenario step running the page's digest and unpack lines on a local tarball | Chosen by the owner. No release has `jsdd validate`, so no test can run the download today. |
+| A1-3 | G3: option a, change the spec; the skill keeps the option on `keep` | (b) the skill drops the option on `keep` | Chosen by the owner: init's report then shows the check is in place, and nothing is written. |
+| A1-4 | G5: option b, record a Deviation and correct the P3 row | (a) reword the workflow guide | Chosen by the owner. |
+
+#### Constitution check
+
+| Article | How the amendment complies |
+| --- | --- |
+| P2, DEC-24 | T7 keeps the kit from writing through, or over, a file it did not write. |
+| P3 | Corrected in place: GitHub Actions is a CI system, named in the docs page and once in the workflow guide. No client or channel is named. |
+| Article 2 | T7 and T8 add scenario steps; AC-12 now states what its step runs. |
+| Article 4 | The spec was changed first (G2, G3), then this plan. |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-4 | Scenario 20, new step, run only where `ln -s` makes a real link: a `pre-commit` that is a dangling symlink, and one that points at a copy of the kit's own hook: `jsdd init --commit-check` exits 1, names it as not the kit's hook, prints the line to add, and writes nothing (no `specs/`, the link and its target unchanged); the dry run reports `refuse`. |
+| AC-11 | Scenario 20, the init skill step, extended: the skill's text says that on `keep` it does not ask and keeps the option, and that on `refuse` it shows the reason and the line, does not ask, and leaves the option out; and that step 2 passes the option on a yes or on `keep` only. |
+| AC-12 | Scenario 20, the CI example step, extended: the plain steps and the job each download from the pinned release (`releases/download/$JSDD_VERSION`, `gh release download "$JSDD_VERSION"`) and check the digest (`sha256sum -c` in both). `bin/jsdd validate` from a core built locally, as before. |
+
+#### Risks
+
+- The whole CI job stays unrun until a release has `jsdd validate`: BACKLOG.md "Next".
+- T7's step cannot run on Windows CI, where `ln -s` copies (`.github/scripts/smoke.sh` records it): the symlink case is proven on Linux and macOS only.

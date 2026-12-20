@@ -4530,6 +4530,10 @@ hook_plan() {
   hp=$(gitcfg core.hooksPath)
   if [ -n "$hp" ]; then
     HOOK_WHY="git's core.hooksPath is set to '$hp': this clone's hooks are kept there, by you or a hook manager"
+  elif [ -L "$HOOK_FILE" ]; then
+    # A link, dangling or not, was put there by a person or a hook manager: the
+    # kit writes a regular file, and never through a link to a file elsewhere.
+    HOOK_WHY="$(rel_path "$HOOK_FILE") is a symbolic link, not the kit's hook"
   elif [ ! -e "$HOOK_FILE" ]; then
     HOOK_ACTION=install
   elif ! sed -n 2p "$HOOK_FILE" | grep -q "^$HOOK_MARK "; then

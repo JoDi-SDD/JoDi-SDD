@@ -64,6 +64,13 @@
   - files: `skills/plan/SKILL.md`, `skills/implement/SKILL.md`, `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19 15`
 
+### A2 · Follow-up from verify round 2
+
+- [ ] **T14** Read a frontmatter value with a tab as one column on the board, in `jsdd next`, and in `status --json` → AC-11, AC-15 (A2/G1)
+  - files: `bin/jsdd` (`spec_facts` and its comment; `records`: the unknown-status warning through `known_status`), `docs/machine-output.md` (`invalid[]`: a tab as a space), `tests/scenarios/19-spec-schema.sh`
+  - check: `bash tests/scenarios/run.sh 19 16 14`
+  - Test first: a step with `status: a<TAB>b` in one spec, a tab in the `title` of a valid one, a tab inside the `depends_on` list of another, the queue, and the warning for `draft<TAB>approved`, as the amendment's test strategy says.
+
 ## Evidence
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |

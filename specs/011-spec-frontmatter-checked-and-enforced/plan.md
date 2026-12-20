@@ -206,3 +206,47 @@ Source: verify-report.md round 1, approved by Jose Carpinteiro, in the session, 
 - **Scenario 16 reads an action from the four lists by name.** Its fixture has no invalid spec, so it is untouched; T11's check runs it.
 - **Two passes of `spec_problems` in `jsdd status`.** The board and Next up each read it (as `status --json` already does). T3 timed one pass within the noise on 200 specs; T11 times `jsdd status` again on that fixture and records it in Deviations if it is more than 10% slower.
 - **T10 adds a test for behavior the code already has.** Its check passes before the task; it is there so AC-14 stays proven.
+
+### A2 · Verify round 2 (2026-12-20)
+
+Source: verify-report.md round 2, approved by Jose Carpinteiro, in the session, 2026-12-20.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Fix the code: a tab in `status`, `type`, or `title` shifts the columns of `records`, so the board, `jsdd next`, and `status --json` misread the spec (option a) | T14 |
+
+#### Design
+
+- **`spec_facts`.** It reads each frontmatter value once, for `records` (and for `jsdd pr`, which takes only the tickets from it). It replaces every tab in a value with a space as it reads it, for every key, so no value can add a column to the tab-separated line `records` prints (`id`, `type`, `status`, `phase`, `depends_on`, `title`, `parked`, `tickets`). `spec_problems` already shows a bad value that way (A1, T9), so the board's Status cell and the problem's message show the same text: `a b`. A value with no tab is read as before. The function's comment says so for every value, not only `parked`.
+- **The unknown-status warning.** `records` warns when a status is not one the kit knows, by looking for it between spaces in the list of statuses. With the tab now a space, `draft<TAB>approved` would be found there and lose its warning. `records` uses `known_status` instead, which refuses a value with white space in it, so the warning stays as it is today.
+- **The readers.** The board, `jsdd next`, `status --json`, and the queue all read `records`; the one change covers them. `fm`, `coverage`, and `capabilities` do not go through `spec_facts` and are not changed.
+- **`docs/machine-output.md`.** The `invalid[]` text says `type` and `status` are as written; it gains "(a tab as a space)".
+- **What follows from it.** A spec with `status: a<TAB>b` is one row of the board, marked `, invalid` and counted; `jsdd next` lists it under "Invalid frontmatter:" and in `invalid[]`, with `status: "a b"`; `status --json` exits 0 with `valid: false` for it. A valid spec with a tab in its `title` keeps its ID, and its title is shown with a space.
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A2-1 | G1: fix the code | (b) move it to BACKLOG.md | Chosen by the owner. It is the input round 1's G1 was fixed for in `jsdd validate`; the board and `jsdd next` should not lose the spec that `validate` reports |
+| A2-2 | Take the tabs out where `spec_facts` reads a value, for every key | Only `status`, `type`, and `title`; or where `records` prints its line | One place, before any reader; `depends_on` and `phase` shift the columns the same way |
+
+#### Constitution check
+
+| Article | How the amendment complies |
+| --- | --- |
+| P2 | One change in `bin/jsdd`, POSIX awk. |
+| P4 | No field is added or removed; `status --json` no longer fails on such a spec. |
+| Article 2 | AC-11 and AC-15 get a step in scenario 19. |
+| Article 3 | One task, one commit. |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-11 | Scenario 19, a new step: with `status: a<TAB>b` in one spec, the board has one row for it, `a b, invalid`, the count says 1 invalid, the other rows are unchanged, and `status --json` exits 0 with `valid` false only for that spec |
+| AC-15 | The same step: `jsdd next` lists the spec once under "Invalid frontmatter:" and `next --json` has it in `invalid[]` with `status: "a b"`; and a valid spec whose `title` has a tab is listed under its own ID, in `ready[]`, with the tab as a space; a valid spec with `depends_on: ["001",<TAB>"003"]` is listed as waiting on 001 and 003; and `jsdd auto queue --json` in autopilot mode takes the valid spec whose title has a tab, with nothing on stderr |
+| (no AC: kept behavior) | The same step: `jsdd status` still warns `unknown status` for `status: draft<TAB>approved` |
+
+#### Risks
+
+- **A value that held a tab on purpose.** None is known: every key the kit reads is an ID, a word, a date, a list, or a title.

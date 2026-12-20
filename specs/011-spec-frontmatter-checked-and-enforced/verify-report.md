@@ -3,7 +3,7 @@
 **Round:** 2 · **Date:** 2026-12-20 · **Git range:** main..HEAD (`[011] T1` e3115ed to `[011] T13` c7a524a; HEAD a0d368f)
 **Outcome:** gaps found
 **Decision:** approved (Jose Carpinteiro, in the session, 2026-12-20)
-**Planned as:**
+**Planned as:** A2 in plan.md
 
 Full suite: `jsdd suite 011` passed on a0d368f, a clean checkout (19 scenarios, 495 s); `jsdd suite 011 --check` passes.
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.0 (2026-12-20)
+
 - **Spec frontmatter is checked, and an invalid spec is blocked.** Until now `jsdd` read each spec's frontmatter and never rejected it. This is a breaking change for a project with a malformed spec: see Upgrading.
   - `jsdd validate [<ID>]` checks one spec, or every spec, and lists each problem with its file, key, bad value, and what is allowed. It exits 1 when it finds one. `--json` prints the same as `jsdd.validate/1`.
   - What it checks: `id`, `title`, `type`, `status`, and `updated` are there and not empty; `type` and `status` are ones the kit knows; `id` matches the folder's number; `updated` is a calendar date; `phase` is a whole number or empty; `depends_on`, `refs`, and `tickets` are one-line lists; every `depends_on` entry is a spec that exists; with ticketing on, every `tickets` entry is `#n` or `owner/repo#n`; `tickets_read` is a UTC time. Keys the kit does not know pass. The first five are mandatory; the others are optional, and one that is left out or empty is never a problem. The workflow guide (`specs/README.md`, after `/jsdd:init`) has the table.

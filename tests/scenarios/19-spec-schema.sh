@@ -469,3 +469,50 @@ printf 'version: 1\n' >specs/jsdd.yml
 grep -q 'a tab as a space' "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not say a tab is shown as a space"
 rm -rf specs/04[1-4]-*
 jsdd validate >/dev/null || fail "the specs are not valid after the step: $(jsdd validate)"
+
+step "the queue skips an invalid spec with no title or no id as invalid_spec, by its folder"
+printf 'version: 1\nmodes: [manual, autopilot]\n' >specs/jsdd.yml
+queue() { SDD_MODE=autopilot jsdd auto queue "$@"; }
+mkspec 051 notitle; mkspec 052 noid; mkspec 053 dupid; mkspec 054 waits; mkspec 055 blockednoid
+for n in 051-notitle 052-noid 053-dupid; do frontmatter "specs/$n/spec.md" status planned; done
+frontmatter specs/054-waits/spec.md depends_on '["053"]'
+frontmatter specs/055-blockednoid/spec.md status blocked
+jsdd validate >/dev/null || fail "the specs are not valid before the step: $(jsdd validate)"
+before=$(queue --json | jq -c .data)
+[ "$(printf '%s' "$before" | jq -c '[.take[].id] | (index("051") != null) and (index("052") != null) and (index("053") != null)')" = true ] || fail "the queue does not take the three planned specs while they are valid: $before"
+edit specs/051-notitle/spec.md '/^title:/d'
+edit specs/052-noid/spec.md '/^id:/d'
+frontmatter specs/053-dupid/spec.md id 002
+edit specs/055-blockednoid/spec.md '/^id:/d'
+json=$(queue --json 2>/dev/null)
+for n in 051 052 053; do
+  [ "$(printf '%s' "$json" | jq -c --arg n "$n" '[.data.skip[] | select(.id == $n) | [.type, .status, .reason, .detail]]')" = "[[\"feature\",\"planned\",\"invalid_spec\",\"invalid frontmatter: run jsdd validate $n\"]]" ] || fail "the queue does not skip $n as invalid_spec by its folder: $json"
+done
+[ "$(printf '%s' "$json" | jq -c '[.data.skip[] | select(.id == "055") | .reason]')" = '["blocked"]' ] || fail "a blocked spec with no id is not skipped as blocked under its folder number: $json"
+[ "$(printf '%s' "$json" | jq -c '[(.data.take, .data.skip)[] | select((.id | test("^[0-9][0-9][0-9]$")) | not)] | length')" = 0 ] || fail "an entry of the queue has an ID that is no folder number: $json"
+! has "$(printf '%s' "$json" | jq -r '.warnings[]')" "awk" || fail "the queue's awk failed: $json"
+# The valid specs' entries are the ones from before.
+[ "$(printf '%s' "$json" | jq -c '.data | [.take, .skip] | map(map(select(.id | IN("001", "002", "003", "011", "054"))))')" = "$(printf '%s' "$before" | jq -c '[.take, .skip] | map(map(select(.id | IN("001", "002", "003", "011", "054"))))')" ] || fail "a valid spec's entry in the queue changed: $json"
+[ "$(printf '%s' "$json" | jq -c '[.data.skip[] | select(.id == "054") | .detail]')" = '["waiting on 053"]' ] || fail "054 does not wait on 053 alone: $json"
+err=$(queue 2>&1 >/dev/null) || true
+[ -z "$err" ] || fail "jsdd auto queue prints on stderr: $err"
+out=$(SDD_MODE=autopilot jsdd auto dry-run 2>&1)
+for n in 051 052 053; do
+  has "$out" "  $n  invalid frontmatter: run jsdd validate $n" || fail "auto dry-run does not leave $n out as invalid: $out"
+done
+grep -q '^| `jsdd.queue/1` | .*the number the spec.s folder starts with' "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not say a queue entry's id is the folder number"
+
+step "the board's warnings name a spec by its folder, never by a missing or repeated id"
+frontmatter specs/052-noid/spec.md status banana
+frontmatter specs/053-dupid/spec.md status wip
+err=$(jsdd status 2>&1 >/dev/null)
+has "$err" "warning: 052 has unknown status 'banana'" || fail "the warning for a spec with no id does not name its folder: $err"
+has "$err" "warning: 053 has unknown status 'wip'" || fail "the warning for a spec with another spec's id does not name its folder: $err"
+! has "$err" "warning: 002 " && ! has "$err" "warning:  has" || fail "a warning blames another spec, or none: $err"
+
+step "once fixed, the queue takes them again"
+for n in 051-notitle 052-noid 053-dupid; do mkspec "${n%%-*}" "${n#*-}"; frontmatter "specs/$n/spec.md" status planned; done
+[ "$(queue --json | jq -c '[.data.take[].id] | (index("051") != null) and (index("052") != null) and (index("053") != null)')" = true ] || fail "the queue does not take the specs once they are valid"
+rm -rf specs/05[1-5]-*
+printf 'version: 1\n' >specs/jsdd.yml
+jsdd validate >/dev/null || fail "the specs are not valid after the step: $(jsdd validate)"

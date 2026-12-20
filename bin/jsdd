@@ -541,8 +541,9 @@ records() {
     fi
     id=$f_id; type=$f_type; status=$f_status; phase=$f_phase; deps=$f_deps; title=$f_title
     done=$f_done; total=$f_total; open=$f_open
-    known_status "$status" || echo "warning: $id has unknown status '$status'" >&2
+    # The warnings name the spec by its folder number: its id key may be missing or another spec's.
     num=${b%"${b#???}"}; sclaim=-; tnote=-
+    known_status "$status" || echo "warning: $num has unknown status '$status'" >&2
     [ -d "$CLAIMS/$num" ] && sclaim=$(claim_desc "$num")
     case $status in planned|in-progress) [ -f "$d/tasks.md" ] && tnote=$(task_note "$num" "$d/tasks.md") ;; esac
     # A verification the user declined blocks the spec until /jsdd:plan resumes it.
@@ -558,10 +559,10 @@ records() {
         rest=$f_badtickets
         while [ -n "$rest" ]; do
           e=${rest%%,*}; case $rest in *,*) rest=${rest#*,} ;; *) rest="" ;; esac
-          echo "warning: $id tickets: '$e' is not #n or owner/repo#n; it is ignored" >&2
+          echo "warning: $num tickets: '$e' is not #n or owner/repo#n; it is ignored" >&2
         done
       elif [ -n "$f_tickets$f_badtickets" ]; then
-        echo "warning: $id lists tickets, but ticketing is not on (no valid tickets: section in $MODES_REL); they are ignored" >&2
+        echo "warning: $num lists tickets, but ticketing is not on (no valid tickets: section in $MODES_REL); they are ignored" >&2
       fi
     fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
@@ -3325,7 +3326,7 @@ open_run_branch() {
 }
 
 # queue_rows: one tab-separated line per live spec, in the order a loop takes them:
-# id, type, status, take|skip, why (for a skip) or the next step (for a take),
+# id (the number its folder starts with), type, status, take|skip, why (for a skip) or the next step (for a take),
 # and for a skip a reason code (docs/machine-output.md). In autopilot mode the
 # queue is what /jsdd:auto <ID> accepts: feature specs a person wrote, with no
 # open questions; the charter's scope applies only in the other modes.
@@ -3334,8 +3335,13 @@ queue_rows() {
   inv=$(invalid_specs)
   phases=$(config_get autonomous phases); types=$(scope_value types); groups=$(config_get autonomous exclude_groups)
   if [ "${MODE:-}" = autopilot ]; then phases=""; types="[feature]"; groups=""; fi
-  records | sort | awk -F '\t' '
-    { st[$1] = $3; line[NR] = $0; id[NR] = $1 }
+  # The shell read below drops an empty column, and a spec's id key may be
+  # missing or another spec's: each line gets the folder number as its ID and
+  # "-" in every empty column, and the specs are keyed by that number.
+  records | sort -t "$_tab" -k10,10 | awk -F '\t' '
+    { k = substr($10, 1, 3); st[k] = $3; id[NR] = k
+      l = k; for (i = 2; i <= NF; i++) l = l "\t" ($i == "" ? "-" : $i)
+      line[NR] = l }
     END {
       rank["in-progress"] = 1; rank["planned"] = 2; rank["approved"] = 3; rank["draft"] = 4; rank["blocked"] = 5
       for (r = 1; r <= 5; r++) for (i = 1; i <= NR; i++) {

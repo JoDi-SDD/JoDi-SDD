@@ -93,7 +93,7 @@ On failure, `ok` is false, `exit` is the exit code, `errors` is `[{ "code": "<ex
 | `jsdd.version/1` | `version`: the kit release this `bin/jsdd` belongs to, stamped into it at release, so it needs no plugin manifest or project |
 | `jsdd.paths/1` | `docs` (the docs folder), `source` (where it came from), `intent`, `requirements`, `decisions`, `capabilities`, `legacy`: each path from the repository root |
 | `jsdd.profile/1` | `profile`, `source`, `settings` (`mode`, `claims`, `output`, `owner`, `events`, `doctor`: each `{ value, source }`), `profiles[]` |
-| `jsdd.queue/1` | `mode`, `profile`, `take[]` (`id`, `type`, `status`, `next`), `skip[]` (`id`, `type`, `status`, `reason`, `detail`) |
+| `jsdd.queue/1` | `mode`, `profile`, `take[]` (`id`, `type`, `status`, `next`), `skip[]` (`id`, `type`, `status`, `reason`, `detail`); an entry's `id` is the number the spec's folder starts with, also when its `id` key is missing or wrong (such a spec is skipped as `invalid_spec`), and its `type` is `-` when the key is missing |
 | `jsdd.dry-run/1` | the queue, plus `preset`, `product`, `specs_per_run`, `wall_time_hours`, `merge` (`auto` or `pull_request`); each `take[]` adds `would_park[]` and `next_loop` (past `specs_per_run`) |
 | `jsdd.doctor/1` | `mode`, `profile`, `unattended`, `ready`, `fix`, `warn`, `checks[]` (`id`, `status`: `ok`, `warn`, or `fix`, `message`, `fix`) |
 | `jsdd.run-status/1` | `spec`, `owner`, `mine`, `branch`, `status`, `started`, `parked`, `hours_left`, `wall_time_hours`, `attempts_per_task`, `budget_spent`; for `--loop`: `taken[]`, `specs_per_run`, `hours_left`, `takes_more`, `stops_because`, `next` |

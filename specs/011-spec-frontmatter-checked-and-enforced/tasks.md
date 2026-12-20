@@ -73,7 +73,7 @@
 
 ### A3 · Follow-up from verify round 3
 
-- [ ] **T15** Skip an invalid spec with no `title` or no `id` as `invalid_spec` in the queue → AC-9 (A3/G1)
+- [x] **T15** Skip an invalid spec with no `title` or no `id` as `invalid_spec` in the queue → AC-9 (A3/G1)
   - files: `bin/jsdd` (`queue_rows`; `records`: its three warnings name the folder number), `docs/machine-output.md` (`jsdd.queue/1`: the `id` of an entry), `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19 06 08 09 14`
   - Test first: the step of the amendment's test strategy. The awk fills every empty column and keys the specs by their folder number.

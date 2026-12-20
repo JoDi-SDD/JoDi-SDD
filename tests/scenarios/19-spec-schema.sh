@@ -130,7 +130,8 @@ no_tickets_section
 step "a spec with CRLF line endings is read the same, and one without frontmatter is reported"
 awk '{ printf "%s\r\n", $0 }' "$s11" >"$s11.tmp" && mv "$s11.tmp" "$s11"
 valid "a spec with CRLF line endings"
-awk '{ sub(/^status: draft\r$/, "status: banana\r"); print }' "$s11" >"$s11.tmp" && mv "$s11.tmp" "$s11"
+# Git for Windows' awk may drop the carriage return as it reads: match the line without it.
+awk '{ sub(/\r$/, ""); if ($0 == "status: draft") $0 = "status: banana"; printf "%s\r\n", $0 }' "$s11" >"$s11.tmp" && mv "$s11.tmp" "$s11"
 problem "status 'banana' is not allowed (draft, approved"
 printf '# 011 · X\n\nNo frontmatter.\n' >"$s11"; problem "frontmatter is missing (the file must start with a --- line)"
 printf '%s\n' '---' 'id: 011' 'title: "X"' >"$s11"; problem "frontmatter is not closed (no second --- line)"

@@ -428,3 +428,44 @@ grep -q '^title: ' "$guide" || fail "the guide's frontmatter example has no titl
 # The project's copy has the same table.
 jsdd init >/dev/null
 grep -q '^| `tickets_read` | optional | ' specs/README.md || fail "jsdd init did not bring the table into specs/README.md"
+
+step "a tab in a frontmatter value does not shift the board, next, status --json, or the queue"
+tab=$(printf '\t')
+mkspec 041 tabst; mkspec 042 tabtitle; mkspec 043 tabdeps; mkspec 044 twost
+frontmatter specs/041-tabst/spec.md status "a${tab}b"
+frontmatter specs/042-tabtitle/spec.md title "\"Tab${tab}title\""
+frontmatter specs/043-tabdeps/spec.md depends_on "[\"001\",${tab}\"003\"]"
+frontmatter specs/044-twost/spec.md status "draft${tab}approved"
+run jsdd validate
+has "$out" "2 of 8 specs invalid" && has "$out" "specs/041-tabst/spec.md: status 'a b' is not allowed" && has "$out" "specs/044-twost/spec.md: status 'draft approved' is not allowed" || fail "validate does not report only the two specs with a tab in their status: $out"
+out=$(jsdd status 2>/dev/null)
+has "$out" "| 041 | feature | a b, invalid |" || fail "the board row of 041 is not one row marked invalid: $out"
+has "$out" "| 044 | feature | draft approved, invalid |" || fail "the board row of 044 is not one row marked invalid: $out"
+has "$out" "[Tab title](042-tabtitle/)" && has "$out" "| 042 | feature | draft |" || fail "the board row of the valid spec with a tab in its title is wrong: $out"
+has "$out" "| 043 | feature | draft | - | - |  | 001,003 |" || fail "the board row of the spec with a tab in depends_on is wrong: $out"
+[ "$(printf '%s\n' "${out%%Next up:*}" | grep -c '^| 0')" = 8 ] || fail "the board does not have one row per spec: $out"
+has "$out" "8 specs:" && has "$out" "2 invalid" || fail "the board does not count 8 specs, 2 invalid: $out"
+err=$(jsdd status 2>&1 >/dev/null)
+has "$err" "warning: 041 has unknown status 'a b'" && has "$err" "warning: 044 has unknown status 'draft approved'" || fail "the unknown-status warning is gone for a status with a tab: $err"
+out=$(jsdd next 2>/dev/null)
+for n in 041 044; do
+  has "$out" "  $n  jsdd validate $n" && [ "$(lines "$out" "  $n ")" = 1 ] || fail "$n is not listed once as invalid: $out"
+done
+has "$(printf '%s\n' "$out" | grep '^  042 ')" "Tab title" || fail "the valid spec with a tab in its title is not listed under its ID: $out"
+has "$out" "  043  waiting on 001 003" || fail "the spec with a tab in depends_on does not wait on both specs: $out"
+json=$(jsdd next --json 2>/dev/null | jq -c .data)
+[ "$(printf '%s' "$json" | jq -c '[.invalid[] | [.id, .status]]')" = '[["041","a b"],["044","draft approved"]]' ] || fail "next --json does not list the two invalid specs with their status: $json"
+[ "$(printf '%s' "$json" | jq -c '[.ready[] | select(.id == "042") | .title]')" = '["Tab title"]' ] || fail "next --json does not have 042 in ready under its ID: $json"
+[ "$(printf '%s' "$json" | jq -c '[.waiting[] | select(.id == "043") | .waiting_on]')" = '[["001","003"]]' ] || fail "next --json does not have 043 waiting on both specs: $json"
+rc=0; json=$(jsdd status --json 2>/dev/null) || rc=$?
+[ $rc = 0 ] || fail "status --json exits $rc with a tab in a frontmatter value"
+[ "$(printf '%s' "$json" | jq -c '[.data.specs[] | select(.valid | not) | .dir]')" = '["041-tabst","044-twost"]' ] || fail "status --json does not mark only the two invalid specs: $json"
+[ "$(printf '%s' "$json" | jq -c '.data.specs | length')" = 8 ] || fail "status --json does not have one entry per spec"
+printf 'version: 1\nmodes: [manual, autopilot]\n' >specs/jsdd.yml
+json=$(SDD_MODE=autopilot jsdd auto queue --json 2>/dev/null)
+[ "$(printf '%s' "$json" | jq -c '[.data.take[].id] | index("042") != null')" = true ] || fail "the queue does not take the valid spec with a tab in its title: $json"
+! has "$(printf '%s' "$json" | jq -r '.warnings[]')" "awk" || fail "the queue's awk failed on a tab: $json"
+printf 'version: 1\n' >specs/jsdd.yml
+grep -q 'a tab as a space' "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not say a tab is shown as a space"
+rm -rf specs/04[1-4]-*
+jsdd validate >/dev/null || fail "the specs are not valid after the step: $(jsdd validate)"

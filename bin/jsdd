@@ -465,8 +465,9 @@ count() {
 # With RECORDS_WARN set, it also warns on stderr about tickets it ignores.
 # spec_facts <spec.md> <progress file> [plan.md]: what records needs from a
 # spec's files, read by one awk, as shell assignments of f_id, f_type,
-# f_status, f_phase, f_deps, f_title, f_parked (as fm reads them; f_deps without
-# brackets, quotes, or spaces, f_parked with tabs as spaces), and f_done,
+# f_status, f_phase, f_deps, f_title, f_parked (as fm reads them, each with its
+# tabs as spaces, so no value adds a column to the line records prints; f_deps
+# without brackets, quotes, or spaces), and f_done,
 # f_total, f_open (as count counts them: the spec and plan through one
 # uncomment, the progress file through another).
 spec_facts() {
@@ -494,7 +495,7 @@ spec_facts() {
       if ($0 == "---") infm = 0
       else {
         i = index($0, ":")
-        if (i) { k = substr($0, 1, i - 1); if (!(k in fmv)) fmv[k] = unq(substr($0, i + 1)) }
+        if (i) { k = substr($0, 1, i - 1); if (!(k in fmv)) { fmv[k] = unq(substr($0, i + 1)); gsub(/\t/, " ", fmv[k]) } }
       }
     }
     {
@@ -540,7 +541,7 @@ records() {
     fi
     id=$f_id; type=$f_type; status=$f_status; phase=$f_phase; deps=$f_deps; title=$f_title
     done=$f_done; total=$f_total; open=$f_open
-    case " $STATUSES " in *" $status "*) ;; *) echo "warning: $id has unknown status '$status'" >&2 ;; esac
+    known_status "$status" || echo "warning: $id has unknown status '$status'" >&2
     num=${b%"${b#???}"}; sclaim=-; tnote=-
     [ -d "$CLAIMS/$num" ] && sclaim=$(claim_desc "$num")
     case $status in planned|in-progress) [ -f "$d/tasks.md" ] && tnote=$(task_note "$num" "$d/tasks.md") ;; esac

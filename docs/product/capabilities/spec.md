@@ -18,13 +18,14 @@ Last changed: 001 (2026-12-03)
 
 **Proven by:** AC-2: `bash tests/scenarios/run.sh 04 07`
 
-## FR-SPEC-03 · A spec's status is one of draft, approved, planned, in-progress, done, blocked, dropped; the skills set it at the steps that say so, and `jsdd` warns on an unknown status.
+## FR-SPEC-03 · A spec's status is one of draft, approved, planned, in-progress, done, blocked, dropped; the skills set it at the steps that say so, and a spec with an unknown status fails `jsdd validate` (since 011).
 
-Last changed: 001 (2026-12-03)
+Last changed: 011 (2026-12-20)
 
-- A spec's status shall be one of draft, approved, planned, in-progress, done, blocked, and dropped; the skills set it by editing `status:` at the steps that say so (plan, implement, verify), and `bin/jsdd` warns on an unknown status and goes on. (`bin/jsdd STATUSES; skills/{plan,implement,verify}/SKILL.md`)
+- A spec's status shall be one of draft, approved, planned, in-progress, done, blocked, and dropped; the skills set it by editing `status:` at the steps that say so (plan, implement, verify), and `bin/jsdd` warns on an unknown status on the board, where the spec is still listed. (`bin/jsdd STATUSES; skills/{plan,implement,verify}/SKILL.md`)
+- The kit shall treat a spec as invalid when its `type` is not one of the kit's spec types or its `status` is not one of the kit's statuses.
 
-**Proven by:** AC-3: `bash tests/scenarios/run.sh 02`; AC-19: manual check, recorded in spec 001 Evidence
+**Proven by:** AC-3: `bash tests/scenarios/run.sh 02`; AC-19: manual check, recorded in spec 001 Evidence; AC-1 (spec 011): `bash tests/scenarios/run.sh 19`
 
 ## FR-SPEC-04 · A task is a `- [ ] **Tn**` line in tasks.md (outside HTML comments), with an optional indented body and an optional `[P]` after its ID.
 
@@ -90,13 +91,14 @@ Last changed: 001 (2026-12-03)
 
 **Proven by:** AC-11: `bash tests/scenarios/run.sh 02 05`
 
-## FR-SPEC-12 · `jsdd next` lists ready specs (in-progress, planned, approved, draft) with the command to run; a spec whose `depends_on` are not all done is listed as waiting, a parked spec is listed under "Waiting for you", and a blocked spec as blocked.
+## FR-SPEC-12 · `jsdd next` lists ready specs (in-progress, planned, approved, draft) with the command to run; a spec whose `depends_on` are not all done is listed as waiting, a parked spec is listed under "Waiting for you", and a blocked spec as blocked; a spec that fails `jsdd validate` and is not done or dropped is listed once, as invalid, with `jsdd validate <ID>` as the command to run, and in no other list (since 011).
 
-Last changed: 001 (2026-12-03)
+Last changed: 011 (2026-12-20)
 
 - When `jsdd next` runs, the system shall list ready specs in the order in-progress, planned, approved, draft, each with the command to run, list a spec with unfinished `depends_on` as waiting, list a parked spec under "Waiting for you" instead of as ready, and list a blocked spec as blocked. (`bin/jsdd next_rows`)
+- While a spec is invalid and its status is not `done` or `dropped`, `jsdd next` shall not list it as ready, waiting, parked, or blocked; it shall list it once, as invalid, with `jsdd validate <ID>` as the command to run, whatever its status, a status the kit does not know included; and `next --json` shall list it the same way, as an added list, with no skill to run.
 
-**Proven by:** AC-12: `bash tests/scenarios/run.sh 02 04 03`
+**Proven by:** AC-12: `bash tests/scenarios/run.sh 02 04 03`; AC-15 (spec 011): `bash tests/scenarios/run.sh 19 16 02 04 14`
 
 ## FR-SPEC-13 · After a verification, `jsdd next` follows the report's Decision, and an amendment's new task takes away "ready to verify".
 
@@ -122,17 +124,19 @@ Last changed: 001 (2026-12-03)
 
 **Proven by:** AC-15: `bash tests/scenarios/run.sh 11`
 
-## FR-SPEC-16 · `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents, each spec entry with the issues it lists, its claim and task claims as structured data, and, where next names a skill, an action with the skill and spec; status also carries the coverage summary.
+## FR-SPEC-16 · `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents, each spec entry with the issues it lists, whether its frontmatter is valid (status, since 011), the invalid specs as a list of their own (next, since 011), its claim and task claims as structured data, and, where next names a skill, an action with the skill and spec; status also carries the coverage summary.
 
-Last changed: 009 (2026-12-12)
+Last changed: 011 (2026-12-20)
 
 - When `jsdd status --json` or `jsdd next --json` runs, the system shall print a `jsdd.status/1` or `jsdd.next/1` document whose spec entries carry the issues each spec lists (an empty list when ticketing is off or it lists none), as documented in `docs/machine-output.md`. (`bin/jsdd status_json, next_rows, next_json`)
 - When `jsdd status --json` runs, each spec entry shall also carry its claim as structured data (owner, since when, stale or not; none when unclaimed) and its task claims (task, owner, since when, stale or not, done or not). (`bin/jsdd status_json, claims_json, claim_obj`)
 - When `jsdd status --json` runs in a project with a requirements file, the document shall also carry the coverage summary per priority (requirements, with a spec, done), the same counts as `jsdd coverage` with no filters; without a requirements file it shall carry none. (`bin/jsdd status_json, coverage_summary_json`)
 - When an entry of `jsdd next --json`, or of the next steps inside `jsdd status --json`, names a skill to run, it shall also carry an action with the skill's name and the spec's ID; an entry that names no skill shall carry no action. (`bin/jsdd next_rows, next_json`)
 - The `status --json` and `next --json` documents shall keep every existing field with its name, type, and meaning, and keep the schema numbers `jsdd.status/1` and `jsdd.next/1`. (`bin/jsdd status_json, next_json`)
+- While a spec is invalid, `jsdd status` shall mark it as invalid on its row and count invalid specs, and `status --json` shall say whether each spec is valid, as an added field.
+- While a spec is invalid and its status is not `done` or `dropped`, `jsdd next` shall not list it as ready, waiting, parked, or blocked; it shall list it once, as invalid, with `jsdd validate <ID>` as the command to run, whatever its status, a status the kit does not know included; and `next --json` shall list it the same way, as an added list, with no skill to run.
 
-**Proven by:** AC-16 (spec 001): `bash tests/scenarios/run.sh 09`; AC-8 (spec 006): `bash tests/scenarios/run.sh 14`; AC-10, AC-11 (spec 009): `bash tests/scenarios/run.sh 16 14`
+**Proven by:** AC-16 (spec 001): `bash tests/scenarios/run.sh 09`; AC-8 (spec 006): `bash tests/scenarios/run.sh 14`; AC-10, AC-11 (spec 009): `bash tests/scenarios/run.sh 16 14`; AC-11, AC-15 (spec 011): `bash tests/scenarios/run.sh 19 16 14`
 
 ## FR-SPEC-17 · `/jsdd:implement` works through the tasks in one session: claim the next task, do it, run `jsdd done`, commit when asked, and take the next.
 
@@ -173,6 +177,57 @@ Last changed: 009 (2026-12-12)
 
 **Proven by:** AC-7, AC-8, AC-9, AC-12 (spec 009): `bash tests/scenarios/run.sh 16`
 
+## FR-SPEC-28 · `jsdd validate [<ID>]` checks each spec's frontmatter: the mandatory keys (`id`, `title`, `type`, `status`, `updated`) present and not empty, `type` and `status` from the allowed lists, `id` matching the folder, and `updated` a date; and the optional keys (`phase`, `depends_on`, `refs`, `tickets`, `tickets_read`), which may be missing or empty, well formed when they have a value: every `depends_on` ID existing, and `refs` and `tickets` as one-line lists of well-formed entries. The workflow guide says which keys are mandatory and which optional. It lists every problem, each naming the file, the key, the bad value, and the allowed values, and exits non-zero when there is one.
+
+Last changed: 011 (2026-12-20)
+
+- When `jsdd validate` is run with a spec ID, the kit shall check that spec's frontmatter; without an ID, it shall check every spec in `specs/`.
+- The mandatory keys are `id`, `title`, `type`, `status`, and `updated`: the kit shall treat a spec as invalid when any of them is missing or empty.
+- The kit shall treat a spec as invalid when its `type` is not one of the kit's spec types or its `status` is not one of the kit's statuses.
+- The kit shall treat a spec as invalid when its `id` differs from the ID its folder name starts with.
+- The optional keys are `phase`, `depends_on`, `refs`, `tickets`, and `tickets_read`: the kit shall accept a spec in which any of them is missing or empty. When one of them has a value, the kit shall treat the spec as invalid when `phase` is not a whole number; when `depends_on`, `refs`, or `tickets` is not a one-line list; when an ID in `depends_on` names no spec; when an entry in `tickets` is not an issue reference of the configured ticketing system; or when `tickets_read` is not a UTC time, quoted or not. The kit shall also treat a spec as invalid when the mandatory `updated` is not a calendar date.
+- The kit shall accept frontmatter keys it does not know.
+- When `jsdd validate` finds problems, it shall list every one, each naming the file, the key, the bad value, and the allowed values or form, and exit non-zero; when it finds none, it shall exit 0.
+- The workflow guide's description of the frontmatter shall say, for each key the kit checks, whether it is mandatory or optional, and the form of its value.
+
+**Proven by:** AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-14, AC-16 (spec 011): `bash tests/scenarios/run.sh 19`
+
+## FR-SPEC-29 · `jsdd validate --json` prints a `jsdd.validate/1` document: one entry per spec checked, with its problems, and an overall result; the schema is listed in `docs/machine-output.md`.
+
+Last changed: 011 (2026-12-20)
+
+- When `jsdd validate` is run with `--json`, the kit shall print a `jsdd.validate/1` document with one entry per spec checked, its problems, and an overall result, with the same exit codes as the text output.
+
+**Proven by:** AC-7 (spec 011): `bash tests/scenarios/run.sh 19`
+
+## FR-SPEC-30 · A spec that fails `jsdd validate` cannot move to the next stage: the plan and implement skills run it first and stop on a failure, and the commands that take a spec forward refuse it (the plan and implement skills, and `jsdd claim`, `jsdd pr`, and `jsdd auto run`, per DEC-22). This holds from the release that ships the check, with no warning-only release (DEC-21).
+
+Last changed: 011 (2026-12-20)
+
+- When the plan or implement skill starts on a spec, it shall run `jsdd validate` on that spec first and, if it fails, stop with its problems and change nothing.
+- If a spec is invalid, then, except for the claims the next statement allows, `jsdd claim`, `jsdd pr`, and `jsdd auto run` on it shall refuse with a non-zero exit, name its problems, and point to `jsdd validate`; for those that have JSON output (`jsdd claim`, `jsdd auto run`), the refusal in `--json` shall carry the problems. An unattended loop shall not take an invalid spec.
+- While an invalid spec's status is `draft`, or is not one of the kit's statuses, `jsdd claim` on it shall still succeed, so the specify skill can claim and fix it; the refusal of `jsdd claim` applies once the status is past draft.
+
+**Proven by:** AC-9, AC-10 (spec 011): `bash tests/scenarios/run.sh 19 06 08 09 14`; AC-8 (spec 011): `bash tests/scenarios/run.sh 19 15`, and a manual run of the plan and implement skills on an invalid spec, recorded in spec 011 Evidence
+
+## FR-SPEC-31 · The board and `jsdd next` show a spec that fails `jsdd validate` as invalid, and the post-edit hook reports its problems when a spec file is written.
+
+Last changed: 011 (2026-12-20)
+
+- While a spec is invalid, `jsdd status` shall mark it as invalid on its row and count invalid specs, and `status --json` shall say whether each spec is valid, as an added field.
+- When a spec file is written in a session, the post-edit hook shall check that spec and report its problems, if any.
+- While a spec is invalid and its status is not `done` or `dropped`, `jsdd next` shall not list it as ready, waiting, parked, or blocked; it shall list it once, as invalid, with `jsdd validate <ID>` as the command to run, whatever its status, a status the kit does not know included; and `next --json` shall list it the same way, as an added list, with no skill to run.
+
+**Proven by:** AC-11, AC-15 (spec 011): `bash tests/scenarios/run.sh 19 16 14`; AC-12 (spec 011): `/bin/bash .github/scripts/smoke.sh`
+
+## FR-SPEC-32 · The release that ships FR-SPEC-30 adds an upgrade notice and an `### Upgrading` note telling existing projects to run `jsdd validate`.
+
+Last changed: 011 (2026-12-20)
+
+- The release that ships the block on an invalid spec (FR-SPEC-30) shall add an upgrade notice telling existing projects to run `jsdd validate`, and an `### Upgrading` note naming what now blocks and how to fix the common problems.
+
+**Proven by:** AC-13 (spec 011): `bash tests/scenarios/run.sh 19`
+
 ## History
 
 | Date | Spec | Row | Change |
@@ -200,3 +255,11 @@ Last changed: 009 (2026-12-12)
 | 2026-12-12 | 009 | FR-SPEC-16 | modifies |
 | 2026-12-12 | 009 | FR-SPEC-26 | adds |
 | 2026-12-12 | 009 | FR-SPEC-27 | adds |
+| 2026-12-20 | 011 | FR-SPEC-03 | modifies |
+| 2026-12-20 | 011 | FR-SPEC-12 | modifies |
+| 2026-12-20 | 011 | FR-SPEC-16 | modifies |
+| 2026-12-20 | 011 | FR-SPEC-28 | adds |
+| 2026-12-20 | 011 | FR-SPEC-29 | adds |
+| 2026-12-20 | 011 | FR-SPEC-30 | adds |
+| 2026-12-20 | 011 | FR-SPEC-31 | adds |
+| 2026-12-20 | 011 | FR-SPEC-32 | adds |

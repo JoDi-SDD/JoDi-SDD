@@ -56,7 +56,7 @@
   - Test first, the three steps of the amendment's test strategy. Every array in `next_rows` is keyed by the folder number (A1-5), so a repeated or missing `id` cannot touch another spec's row; an invalid `done` or `dropped` spec is not listed.
   - Time `jsdd status` before and after on a 200-spec fixture; over 10% slower goes in Deviations.
 
-- [ ] **T12** Say which keys are mandatory and which optional in the workflow guide → AC-16 (A1/G2)
+- [x] **T12** Say which keys are mandatory and which optional in the workflow guide → AC-16 (A1/G2)
   - files: `starters/specs/README.md` (frontmatter section: the table, `title` in the example, `jsdd next` among what an invalid spec changes), `specs/README.md` (this project's copy: `jsdd starter readme`), `CHANGELOG.md` (the Unreleased entry), `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19 12`
 

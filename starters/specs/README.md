@@ -297,6 +297,7 @@ Templates are in the plugin's `templates/` folder. Frontmatter in `spec.md` is w
 
 ```yaml
 id: 003                # matches the folder number
+title: "User invites"
 type: feature          # feature | spike | baseline
 status: draft          # see Lifecycle
 phase: 1               # PLAN.md phase
@@ -305,7 +306,22 @@ refs: ["PLAN Phase 1 / Core", "FR-AUTH-05", "FR-AUTH-09"]  # PLAN and BACKLOG it
 updated: 2026-10-07
 ```
 
-`jsdd validate` checks it: `id`, `title`, `type`, `status`, and `updated` are required; `type` and `status` must be ones the kit knows; `id` must match the folder; `updated` must be a date; `phase` a whole number or empty; `depends_on`, `refs`, and `tickets` one-line lists (`["a", "b"]`, never a `- item` line per entry); and every `depends_on` entry a spec that exists. Other keys are yours to add. A spec that fails is marked `invalid` on the board, and the plan and implement skills, `jsdd claim` (past `draft`), `jsdd pr`, and `jsdd auto run` refuse it until the frontmatter is fixed.
+`jsdd validate` checks these keys. A mandatory key must be there and have a value. An optional key may be left out or left empty; when it has a value, the value must have the form below.
+
+| Key | Mandatory or optional | Value |
+| --- | --- | --- |
+| `id` | mandatory | the three digits the folder name starts with |
+| `title` | mandatory | any text |
+| `type` | mandatory | `feature`, `spike`, or `baseline` |
+| `status` | mandatory | `draft`, `approved`, `planned`, `in-progress`, `done`, `blocked`, or `dropped` |
+| `updated` | mandatory | a calendar date, `YYYY-MM-DD` |
+| `phase` | optional | a whole number |
+| `depends_on` | optional | a one-line list of the IDs of specs that exist: `["001", "002"]` |
+| `refs` | optional | a one-line list: `["a", "b"]`, never a `- item` line per entry |
+| `tickets` | optional | a one-line list; while ticketing is on, each entry is `#n` or `owner/repo#n` |
+| `tickets_read` | optional | a UTC time, `YYYY-MM-DDTHH:MM:SSZ`, quoted or not |
+
+Other keys are yours to add. A spec that fails is marked `invalid` on the board, and `jsdd next` lists it under "Invalid frontmatter:" with `jsdd validate <ID>` in place of its next step. The plan and implement skills, `jsdd claim` (past `draft`), `jsdd pr`, and `jsdd auto run` refuse it until the frontmatter is fixed.
 
 ## Commands
 

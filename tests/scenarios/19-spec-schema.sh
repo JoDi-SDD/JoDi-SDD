@@ -411,3 +411,19 @@ has "$out" "  001  jsdd validate 001" || fail "the only spec is not listed as in
 ! has "$out" "nothing actionable" || fail "next says nothing is actionable beside an invalid spec: $out"
 printf '%s\n' '---' 'id: 001' 'title: "A"' 'type: feature' 'status: done' 'updated: 2026-12-19' '---' >"$TMP/only/specs/001-a/spec.md"
 has "$(SDD_ROOT="$TMP/only" jsdd next 2>/dev/null)" "nothing actionable" || fail "next no longer says nothing is actionable when every spec is done"
+
+step "the workflow guide says which frontmatter keys are mandatory and which optional, with the form of each value"
+guide="$KIT/starters/specs/README.md"
+for k in id title type status updated; do
+  grep -q "^| \`$k\` | mandatory | ..*|\$" "$guide" || fail "the guide does not name $k as mandatory, with its value"
+done
+for k in phase depends_on refs tickets tickets_read; do
+  grep -q "^| \`$k\` | optional | ..*|\$" "$guide" || fail "the guide does not name $k as optional, with its value"
+done
+grep -q '^| `updated` | mandatory | a calendar date, `YYYY-MM-DD` |$' "$guide" || fail "the guide does not give the form of updated"
+grep -q '^| `depends_on` | optional | a one-line list of the IDs of specs that exist' "$guide" || fail "the guide does not give the form of depends_on"
+grep -q 'An optional key may be left out or left empty' "$guide" || fail "the guide does not say an empty optional key passes"
+grep -q '^title: ' "$guide" || fail "the guide's frontmatter example has no title"
+# The project's copy has the same table.
+jsdd init >/dev/null
+grep -q '^| `tickets_read` | optional | ' specs/README.md || fail "jsdd init did not bring the table into specs/README.md"

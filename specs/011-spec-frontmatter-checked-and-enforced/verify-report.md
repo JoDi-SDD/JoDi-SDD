@@ -3,7 +3,7 @@
 **Round:** 3 · **Date:** 2026-12-20 · **Git range:** main..HEAD (`[011] T1` e3115ed to `[011] T14` 4aecba8)
 **Outcome:** gaps found
 **Decision:** approved (Jose Carpinteiro, in the session, 2026-12-20)
-**Planned as:**
+**Planned as:** A3 in plan.md
 
 Full suite: `jsdd suite 011` passed on 4aecba8, a clean checkout (19 scenarios, 494 s); `jsdd suite 011 --check` passes.
 
@@ -79,4 +79,4 @@ Every ID in `refs` is tagged on an R, and the Capability changes table has a lin
 | --- | --- | --- | --- |
 | 1 | 2026-12-19 | gaps found | approved (Jose Carpinteiro, 2026-12-20); planned as A1 in plan.md |
 | 2 | 2026-12-20 | gaps found | approved (Jose Carpinteiro, 2026-12-20); planned as A2 in plan.md |
-| 3 | 2026-12-20 | gaps found | approved (Jose Carpinteiro, 2026-12-20) |
+| 3 | 2026-12-20 | gaps found | approved (Jose Carpinteiro, 2026-12-20); planned as A3 in plan.md |

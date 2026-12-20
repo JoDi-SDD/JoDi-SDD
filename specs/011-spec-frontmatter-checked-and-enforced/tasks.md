@@ -71,6 +71,13 @@
   - check: `bash tests/scenarios/run.sh 19 16 14`
   - Test first: a step with `status: a<TAB>b` in one spec, a tab in the `title` of a valid one, a tab inside the `depends_on` list of another, the queue, and the warning for `draft<TAB>approved`, as the amendment's test strategy says.
 
+### A3 · Follow-up from verify round 3
+
+- [ ] **T15** Skip an invalid spec with no `title` or no `id` as `invalid_spec` in the queue → AC-9 (A3/G1)
+  - files: `bin/jsdd` (`queue_rows`; `records`: its three warnings name the folder number), `docs/machine-output.md` (`jsdd.queue/1`: the `id` of an entry), `tests/scenarios/19-spec-schema.sh`
+  - check: `bash tests/scenarios/run.sh 19 06 08 09 14`
+  - Test first: the step of the amendment's test strategy. The awk fills every empty column and keys the specs by their folder number.
+
 ## Evidence
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |

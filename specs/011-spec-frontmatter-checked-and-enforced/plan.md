@@ -250,3 +250,46 @@ Source: verify-report.md round 2, approved by Jose Carpinteiro, in the session, 
 #### Risks
 
 - **A value that held a tab on purpose.** None is known: every key the kit reads is an ID, a word, a date, a list, or a title.
+
+### A3 · Verify round 3 (2026-12-20)
+
+Source: verify-report.md round 3, approved by Jose Carpinteiro, in the session, 2026-12-20.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Fix the code: `jsdd auto queue` and `jsdd auto dry-run` skip an invalid spec with no `title` or no `id` under a wrong reason, with an awk error (option a) | T15 |
+
+#### Design
+
+- **`queue_rows`.** Its awk reads `records` and hands each live spec's line to a shell `read`, which splits on tabs and drops an empty column: a missing `id` (column 1) or `title` (column 9) shifts every column after it. The awk now writes `-` in any empty column of the line it prints, and puts the spec's folder number (the first three characters of column 10) in the ID column, so the `read` gets every column whatever the frontmatter holds.
+- **Keyed by folder.** The awk keys each spec's status by its folder number and looks `depends_on` entries up by it, as `next_rows` does since A1 (D8, A1-5): a spec whose `id` is missing or another spec's can no longer change what another spec waits on. It sorts by the folder, not the `id` key. For a valid spec the two are the same, so its row does not change.
+- **What follows from it.** An invalid spec with no `title` or no `id`, whose status the queue lists, is skipped as `invalid_spec` with "invalid frontmatter: run jsdd validate <ID>", its folder number as its ID, and nothing on stderr, in `jsdd auto queue` and `jsdd auto dry-run`, text and `--json`. The order of the skip reasons is unchanged: `blocked` and `parked` come first.
+- **The warnings of `records`.** Its three warnings (an unknown status, a `tickets` entry it ignores, tickets while ticketing is off) name the spec by its `id` key: with no `id` the warning names no spec, and with another spec's `id` it blames that spec. They reach stderr and `warnings[]` of every `--json` command, the queue's included. They name the spec by its folder number instead; for a valid spec the text is the same.
+- **`docs/machine-output.md`.** The `jsdd.queue/1` row says that an entry's `id` is the number the spec's folder starts with, and that `type` is `-` when the key is missing, as the `jsdd.next/1` row says for `invalid[]`.
+- **Not changed.** A spec whose status the kit does not know is in no list of the queue, as before; `jsdd next` lists it as invalid (R15). `jsdd coverage` and `jsdd capabilities` still label a spec by its `id` key, and the board and `status --json` still sort by it: no R of this spec covers them.
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A3-1 | G1: fix the code | (b) move it to BACKLOG.md and record a Deviation | Chosen by the owner. A missing `title` is the first common problem the Upgrading note names, and the queue's reason is what a loop's report and a client show for it |
+| A3-2 | Fill empty columns and set the folder number in `queue_rows`' own awk | Make `records` print `-` for an empty `id` or `title` | `records`' other readers (the board, `jsdd next`, `status --json`) read those columns as they are, and tests pin their output; the queue is the only reader that loses an empty column |
+
+#### Constitution check
+
+| Article | How the amendment complies |
+| --- | --- |
+| P2 | One function in `bin/jsdd`, bash 3.2 and POSIX awk. |
+| P4 | No field or reason is added: `invalid_spec` is already documented. An entry that had a garbled `id` now has the folder number. |
+| Article 2 | AC-9 gets a step in scenario 19. |
+| Article 3 | One task, one commit. |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-9 | Scenario 19, a new step, in autopilot mode: a `planned` spec with no `title`, one with no `id`, and one whose `id` is a valid spec's are each in `skip[]` of `jsdd auto queue --json` with `reason: invalid_spec`, the folder number as `id`, and `detail` naming `jsdd validate <ID>`; no line of `warnings[]` has `awk`; the valid specs' entries in `take[]` and `skip[]` are the same as before those specs were broken (a valid spec that waits on the one whose `id` is repeated still waits on it alone); `jsdd auto dry-run` lists the three under "Left out:" with the same reason; a `blocked` spec with no `id` keeps the reason `blocked`, with its folder number as `id`; the text `jsdd auto queue` prints nothing on stderr but the warnings of `records`; fixed, each is taken again. And `jsdd status` warns `unknown status` naming the folder number for a spec with no `id` and for one with another spec's `id`. `docs/machine-output.md`'s `jsdd.queue/1` row says the `id` is the folder number |
+
+#### Risks
+
+- **A client that kept the garbled ID.** None can have relied on `id: "feature"`; the entry now has the folder number.

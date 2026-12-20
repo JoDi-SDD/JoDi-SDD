@@ -2,7 +2,7 @@
 id: 011
 title: "Spec frontmatter checked and enforced"
 type: feature
-status: approved
+status: planned
 phase: 1
 depends_on: []
 refs: ["FR-SPEC-03", "FR-SPEC-12", "FR-SPEC-16", "FR-AUTO-08", "FR-ISSUE-02", "FR-SPEC-28", "FR-SPEC-29", "FR-SPEC-30", "FR-SPEC-31", "FR-SPEC-32"]
@@ -177,3 +177,4 @@ An optional key that is missing or empty is never a problem; one that has a valu
 - 2026-12-20 Planned: amendment A2 in plan.md for verification round 2 (T14), after one sdd-reviewer plan round with no blocking finding.
 - 2026-12-20 Implementing amendment A2 (approved by running /jsdd:implement).
 - 2026-12-20 Verification round 3 found gaps; fixes approved, see verify-report.md.
+- 2026-12-20 Planned: amendment A3 in plan.md for verification round 3 (T15), after one sdd-reviewer plan round with no blocking finding.

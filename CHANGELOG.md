@@ -2,19 +2,21 @@
 
 ## Unreleased
 
-- **Spec frontmatter is checked, and an invalid spec is blocked.** Until now `jsdd` read each spec's frontmatter and never rejected it. This is a breaking change for a project with a malformed spec: see Upgrading.
-  - `jsdd validate [<ID>]` checks one spec, or every spec, and lists each problem with its file, key, bad value, and what is allowed. It exits 1 when it finds one. `--json` prints the same as `jsdd.validate/1`.
-  - What it checks: `id`, `title`, `type`, `status`, and `updated` are there and not empty; `type` and `status` are ones the kit knows; `id` matches the folder's number; `updated` is a calendar date; `phase` is a whole number or empty; `depends_on`, `refs`, and `tickets` are one-line lists; every `depends_on` entry is a spec that exists; with ticketing on, every `tickets` entry is `#n` or `owner/repo#n`; `tickets_read` is a UTC time. Keys the kit does not know pass. The first five are mandatory; the others are optional, and one that is left out or empty is never a problem. The workflow guide (`specs/README.md`, after `/jsdd:init`) has the table.
-  - The plan and implement skills run it first and stop on a failure. `jsdd claim`, `jsdd pr`, and `jsdd auto run` refuse an invalid spec with exit 1 and its problems, and the queue skips it (the new skip reason `invalid_spec`). A claim still works while the spec is a `draft`, or its status is not one the kit knows, so the specify skill can fix it.
-  - `jsdd next` no longer offers an invalid spec as ready, waiting, parked, or blocked: it lists it once under "Invalid frontmatter:" with `jsdd validate <ID>`, and `next --json` (and `next` in `status --json`) gains the list `invalid[]`. A client that shows only the lists it knows stops showing such a spec until it reads `invalid[]`.
-  - The board marks an invalid spec (`draft, invalid`) and counts them, `status --json` gains `valid` on each spec, and `claim --json` gains `problems[]` and the refusal reason `invalid_spec`. The post-edit hook reports the problems of a spec as it is written.
-
 - **Specs can be checked on commit and in CI, with no agent.** A spec edited by hand and committed passed none of the checks above.
   - `jsdd init --commit-check` installs a git hook in this clone that checks the specs in each commit. It is off unless asked for, and `/jsdd:init` asks. Each clone installs its own. To remove it, delete `.git/hooks/pre-commit`.
   - The hook runs the new `jsdd validate --staged`: the frontmatter of each spec whose `spec.md` the commit adds or changes, in its staged version. A commit that touches no `spec.md` is never checked. Its exit 1 means only that a spec is invalid; any other failure is exit 2.
   - A commit with an invalid spec is stopped, with its problems. When `jsdd` cannot be run, the commit goes through with a warning.
   - Over a `pre-commit` hook the kit did not write, or while `core.hooksPath` is set, `jsdd init --commit-check` changes nothing, exits 1, and prints the line to add to your own hook or hook manager.
   - [Checking specs outside an agent](docs/checking-specs.md) has a CI example that checks every spec with the kit's core alone: a GitHub Actions job, and the plain steps for any other CI.
+
+## 0.13.0 (2026-12-20)
+
+- **Spec frontmatter is checked, and an invalid spec is blocked.** Until now `jsdd` read each spec's frontmatter and never rejected it. This is a breaking change for a project with a malformed spec: see Upgrading.
+  - `jsdd validate [<ID>]` checks one spec, or every spec, and lists each problem with its file, key, bad value, and what is allowed. It exits 1 when it finds one. `--json` prints the same as `jsdd.validate/1`.
+  - What it checks: `id`, `title`, `type`, `status`, and `updated` are there and not empty; `type` and `status` are ones the kit knows; `id` matches the folder's number; `updated` is a calendar date; `phase` is a whole number or empty; `depends_on`, `refs`, and `tickets` are one-line lists; every `depends_on` entry is a spec that exists; with ticketing on, every `tickets` entry is `#n` or `owner/repo#n`; `tickets_read` is a UTC time. Keys the kit does not know pass. The first five are mandatory; the others are optional, and one that is left out or empty is never a problem. The workflow guide (`specs/README.md`, after `/jsdd:init`) has the table.
+  - The plan and implement skills run it first and stop on a failure. `jsdd claim`, `jsdd pr`, and `jsdd auto run` refuse an invalid spec with exit 1 and its problems, and the queue skips it (the new skip reason `invalid_spec`). A claim still works while the spec is a `draft`, or its status is not one the kit knows, so the specify skill can fix it.
+  - `jsdd next` no longer offers an invalid spec as ready, waiting, parked, or blocked: it lists it once under "Invalid frontmatter:" with `jsdd validate <ID>`, and `next --json` (and `next` in `status --json`) gains the list `invalid[]`. A client that shows only the lists it knows stops showing such a spec until it reads `invalid[]`.
+  - The board marks an invalid spec (`draft, invalid`) and counts them, `status --json` gains `valid` on each spec, and `claim --json` gains `problems[]` and the refusal reason `invalid_spec`. The post-edit hook reports the problems of a spec as it is written.
 
 ### Upgrading
 

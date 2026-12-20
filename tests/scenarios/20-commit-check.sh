@@ -12,6 +12,8 @@ mkspec() {
   printf '%s\n' '---' "id: $1" "title: \"Spec $2\"" 'type: feature' 'status: draft' 'phase:' 'depends_on: []' \
     'refs: []' 'updated: 2026-12-20' '---' '' "# $1 · Spec $2" '' '## Changelog' '' >"specs/$1-$2/spec.md"
 }
+# jq.exe prints CRLF on Windows; values read with jq -r must compare equal.
+case $OSTYPE in msys*|cygwin*) jq() { command jq "$@" | tr -d '\r'; } ;; esac
 # run <command...>: its output (stdout and stderr) into $out, its exit code into $rc.
 run() { rc=0; out=$("$@" 2>&1) || rc=$?; }
 # commits: how many commits the branch has.

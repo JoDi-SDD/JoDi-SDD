@@ -2,7 +2,7 @@
 id: 011
 title: "Spec frontmatter checked and enforced"
 type: feature
-status: draft
+status: planned
 phase: 1
 depends_on: []
 refs: ["FR-SPEC-03", "FR-SPEC-12", "FR-SPEC-16", "FR-AUTO-08", "FR-ISSUE-02", "FR-SPEC-28", "FR-SPEC-29", "FR-SPEC-30", "FR-SPEC-31", "FR-SPEC-32"]
@@ -169,3 +169,6 @@ An optional key that is missing or empty is never a problem; one that has a valu
 - 2026-12-20 Verification round 1 found gaps; spec changes approved (G2, G4), see verify-report.md.
 - 2026-12-20 Verify round 1/G2: R2 and R5 reworded to name the mandatory and the optional keys, and an optional key that is missing or empty passes, as the code has it; a table of the keys added; R16 and AC-16 added for the workflow guide; AC-14 added.
 - 2026-12-20 Verify round 1/G4: R15 and AC-15 added: `jsdd next` lists an invalid spec as invalid, not as ready; FR-SPEC-12 added as modifies, R15 tagged on FR-SPEC-16 and FR-SPEC-31.
+- 2026-12-20 Approved as revised (by Jose Carpinteiro, in the session, by running /jsdd:plan).
+- 2026-12-20 Planning (sdd-reviewer plan round 1 on amendment A1): the design keys `jsdd next` by folder number for every spec, and AC-15's test gains a repeated `id`, a missing `id`, a blocked and a dropped spec, and the Next up section; no R or AC changed.
+- 2026-12-20 Planned: amendment A1 in plan.md for verification round 1 (T9 to T13, three Deviations, three BACKLOG.md items), after one sdd-reviewer plan round.

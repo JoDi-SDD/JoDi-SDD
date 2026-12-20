@@ -38,6 +38,32 @@
   - check: `bash tests/scenarios/run.sh`
   - The full suite, since this is the last task.
 
+### A1 · Follow-up from verify round 1
+
+- [ ] **T9** Keep a problem's line whole when the bad value has a tab → AC-1, AC-7 (A1/G1)
+  - files: `bin/jsdd` (`spec_problems`: `bad`), `tests/scenarios/19-spec-schema.sh`
+  - check: `bash tests/scenarios/run.sh 19`
+  - Test first: a step with `status: a<TAB>b` that expects the whole text line and, with `--json`, a `value` that is not null.
+
+- [ ] **T10** Prove that empty and missing optional keys pass → AC-14 (A1/G2)
+  - files: `tests/scenarios/19-spec-schema.sh`
+  - check: `bash tests/scenarios/run.sh 19`
+  - A test only: the code already accepts them. One spec with the five optional keys empty, while ticketing is on, and one with none of them.
+
+- [ ] **T11** List an invalid spec as invalid in `jsdd next` and `next --json` → AC-15 (A1/G4)
+  - files: `bin/jsdd` (`next_rows`, `next_up`, `next_json`, their comments), `docs/machine-output.md` (`jsdd.next/1`: `invalid[]`), `CHANGELOG.md` (the Unreleased entry), `tests/scenarios/19-spec-schema.sh`
+  - check: `bash tests/scenarios/run.sh 19 16 02 04 14`
+  - Test first, the three steps of the amendment's test strategy. Every array in `next_rows` is keyed by the folder number (A1-5), so a repeated or missing `id` cannot touch another spec's row; an invalid `done` or `dropped` spec is not listed.
+  - Time `jsdd status` before and after on a 200-spec fixture; over 10% slower goes in Deviations.
+
+- [ ] **T12** Say which keys are mandatory and which optional in the workflow guide → AC-16 (A1/G2)
+  - files: `starters/specs/README.md` (frontmatter section: the table, `title` in the example, `jsdd next` among what an invalid spec changes), `specs/README.md` (this project's copy: `jsdd starter readme`), `CHANGELOG.md` (the Unreleased entry), `tests/scenarios/19-spec-schema.sh`
+  - check: `bash tests/scenarios/run.sh 19 12`
+
+- [ ] **T13** Cover an unknown status in the Gate's advice of the plan and implement skills → AC-8 (A1/G5)
+  - files: `skills/plan/SKILL.md`, `skills/implement/SKILL.md`, `tests/scenarios/19-spec-schema.sh`
+  - check: `bash tests/scenarios/run.sh 19 15`
+
 ## Evidence
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |

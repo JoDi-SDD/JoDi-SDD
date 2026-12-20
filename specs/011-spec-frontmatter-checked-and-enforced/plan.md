@@ -39,7 +39,7 @@ One `awk` over `specs/NNN-*/spec.md` (or one spec's), with these from the enviro
 | `tickets` | while ticketing is on, an entry that is not `#n` or `owner/repo#n`; while it is off, nothing (the board keeps its existing warning) |
 | `tickets_read` | set and not a UTC time `YYYY-MM-DDTHH:MM:SSZ`, quoted or not |
 
-Any other key passes (R6). The existing `warning: … unknown status` from `records` stays.
+Any other key passes (R6). The existing `warning: … unknown status` from `records` stays. (changed in A1) A tab in a bad value is replaced by a space before the message is built, so it cannot split the line.
 
 ### `jsdd validate [<ID>] [--json]` (new command)
 
@@ -49,6 +49,7 @@ Any other key passes (R6). The existing `warning: … unknown status` from `reco
 
 ### Board and `status --json`
 
+- (changed in A1) `next_rows` joins the same way and lists an invalid spec as `invalid`, not as ready, waiting, parked, or blocked; `next --json` gains `invalid[]`. See A1, Design.
 - `board` reads `spec_problems` once and joins on the spec's folder (`records` column 10, `dir`), not the frontmatter `id`: an invalid spec's Status cell gets `, invalid` (as `, parked` today), and the summary line `N invalid`. `records` is unchanged, so `queue_rows` and other readers of its columns are untouched.
 - `status_json` adds `valid` (boolean) to each spec, joined the same way; the problems themselves come from `jsdd validate`. `counts` stays by status. Scenario 14 pins the key list of a status spec entry: it gains `valid`.
 
@@ -140,6 +141,68 @@ Any other key passes (R6). The existing `warning: … unknown status` from `reco
 | T1 | An empty file, and a spec whose frontmatter never closes, get one `frontmatter` problem and no others | The keys of a block that is not there would each be reported as missing |
 | T3 | No slowdown recorded: `jsdd status` on a 200-spec fixture took about 6.4 s before and 6.0 to 6.3 s after (five runs each, macOS) | The plan asked for the numbers; the extra awk pass is within the noise |
 | T7 | The hook checks a `spec.md` only when it is `specs/NNN-slug/spec.md` from the root of its checkout | A `specs/` folder elsewhere in the tree (a test fixture) would otherwise be checked as the project's spec of the same number |
+| A1/G3 | `jsdd validate <ID>` on a spec folder with no `spec.md` exits 1 with `NNN has no spec.md`; `jsdd validate` with no ID leaves the folder out; a `depends_on` that names it passes. | The plan covered only an unknown ID (exit 2). A folder with no `spec.md` is not a spec yet, and `records` already warns about it on the board. |
+| A1/G3 | Unindented `- ` lines under a key with no value count as a block list too, not only indented ones. | YAML allows both forms, and either one is the list the kit cannot read. |
+| A1/G3 | With `--json`, `jsdd validate` writes its summary (`N of M specs invalid`) to stderr, so it becomes `errors[0].message`. | The envelope's message would otherwise be "exit 1: failed". |
 | T8 | `docs/linking-issues.md` and `specs/README.md` are edited too | The first still said a malformed `tickets` entry is ignored (FR-ISSUE-02 changed); the second is this project's copy of the starter |
 
 ## Amendments
+
+### A1 · Verify round 1 (2026-12-20)
+
+Source: verify-report.md round 1, approved by Jose Carpinteiro, in the session, 2026-12-20. The spec changes (G2, and the first part of G4) were made by /jsdd:specify on 2026-12-20: R2 and R5 reworded, R15, R16, AC-14, AC-15, and AC-16 added.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Fix the code: a tab in a bad value cuts the problem's message and gives `value: null` | T9 |
+| G2 | Change the spec: R2 and R5 name the mandatory and optional keys; an optional key that is missing or empty passes (option a, with the owner's addition) | spec.md R2 and R5 reworded, R16, AC-14, and AC-16 added by /jsdd:specify; T10 (AC-14, a test only: the code already passes), T12 (R16) |
+| G3 | Record a Deviation | Deviations rows A1/G3 (three) |
+| G4 | Split by the owner: (a) change the spec: `jsdd next` lists an invalid spec as invalid; (b) move the rest to BACKLOG.md | (a) spec.md R15 and AC-15 added by /jsdd:specify; T11. (b) BACKLOG.md "Next": "Check the form of `refs` entries", "Report a frontmatter key written twice", "Report two spec folders with one number" |
+| G5 | Fix the skill text: the Gate's advice covers a spec whose status the kit does not know (option a) | T13 |
+
+#### Design
+
+- **`jsdd next` (R15).** `next_rows` reads `invalid_specs` once, as the board does. It keys every array it builds (status, type, title, dependencies, claims, parked, tickets) by the spec's folder number (`records` column 10), never the `id` key (D8), for every spec, valid or not, and looks `depends_on` entries up by that key: today it keys them by `id`, so a spec whose `id` repeats another's overwrites it and one with no `id` gets a row with an empty ID. For a valid spec the two are the same, so its rows do not change. A spec that is invalid and whose status is not `done` or `dropped` leaves every other kind and gets one row of a new kind, `invalid`, after the ready rows: the folder number as its ID, its type, status, and title as they are written (which may be missing or not ones the kit knows), `jsdd validate <ID>` as what to run, and no skill. Its status still counts for the specs that depend on it, as today. A spec whose status the kit does not know is not listed today; invalid, it now is.
+- **Text.** `next_up` prints the invalid rows under a heading of their own, "Invalid frontmatter:", between the ready list and "Waiting for you:", one line each: `  002  jsdd validate 002`. The line "(nothing actionable; create a spec with /jsdd:specify)" is printed only when there is neither a ready row nor an invalid one. The "Next up" section under the board is the same function; `specs/STATUS.md` has no Next up, as today.
+- **JSON.** `next_json` adds `invalid[]` to `jsdd.next/1` (and so to `next` in `jsdd.status/1`): each entry has the fields every entry has (`id`, `type`, `status`, `title`, `tickets[]`, `action`: null) plus `next`: the command. Its `id` is the folder number, which is the first three characters of `dir` in `jsdd.status/1` `specs[]` (whose `id` is the `id` key): a client joins the two on `dir`. `type` and `status` are null when the key is missing or empty, and `title` is an empty string when it is. The four existing lists keep their fields. `docs/machine-output.md` gets the list and these rules.
+- **A tab in a bad value (G1).** `bad` takes the tabs out of the value before it builds the message, so the record `emit` prints has seven columns whatever the value holds.
+- **The keys in the workflow guide (R16).** The frontmatter section of `starters/specs/README.md` gets the spec's table of keys (mandatory or optional, and the form of the value). The paragraph T8 wrote keeps its two other statements: other keys are the project's to add, and what refuses an invalid spec, to which `jsdd next` listing it as invalid is added. The YAML example above it gains `title`, which is mandatory. `specs/README.md` is this project's copy.
+- **The Gate's advice (G5).** In the plan and implement skills: "for a `draft` spec, or one whose status the kit does not know, suggest the specify skill … or fixing the frontmatter by hand; for any other, fixing it by hand, since a claim on it is refused until it is valid", which is R11's rule.
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A1-1 | G2: change the spec, and say for each key whether it is mandatory or optional | (b) fix the code: an empty list key is a problem | Chosen by the owner: "optional fields should not throw errors. the schema definition should say if a field is optional or mandatory". An optional key with a malformed value still fails (owner, 2026-12-20) |
+| A1-2 | G4: `jsdd next` not offering an invalid spec goes into this spec; the other three follow-ups go to BACKLOG.md | All four to BACKLOG.md | Chosen by the owner: shipping the block without it leaves `next` pointing at a step that refuses |
+| A1-3 | G5: fix the skill text | (b) drop the gap | Chosen by the owner |
+| A1-4 | `next --json` gets an added list, `invalid[]`; an invalid spec is in no other list | A `valid` field on every entry, with the spec left in its list | R15 asks for an added list and for the spec to leave ready, waiting, parked, and blocked; a client that reads only `ready[]` then never offers it |
+| A1-5 | An invalid row's ID is the folder number | The `id` key | D8: the `id` key may be the problem; `jsdd validate <ID>` takes the folder number |
+
+#### Constitution check
+
+| Article | How the amendment complies |
+| --- | --- |
+| P1 | `next` reads the same machine check as every other caller; T9 to T13 each have a command as their check. |
+| P2, DEC-23 | No new rule: `next_rows` reads `spec_problems` through `invalid_specs`. bash 3.2 and POSIX awk; jq only for `--json`. |
+| P3 | The Gate's new wording names the specify skill before its `/jsdd:specify`; `.github/scripts/check-skills.sh` runs in scenario 15, in T13's check. |
+| P4 | `invalid[]` is an added list in `jsdd.next/1`; no field is renamed or removed. An invalid spec leaves `ready[]`: the release is already minor and its CHANGELOG entry says so (T11). |
+| Article 2 | AC-14, AC-15, and AC-16 each get steps in scenario 19; AC-1 and AC-7 get the tab step. |
+| Article 3 | Five tasks, each one commit. |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-1, AC-7 | Scenario 19, a new step: `status: a<TAB>b` prints the whole line with the tab as a space, and `--json` has a `value` that is not null and the same `message` (G1) |
+| AC-8 | Scenario 19, the skill-text step, extended: the Gate line of the plan and implement skills names a status the kit does not know beside `draft` (G5); scenario 15 for the skill rules |
+| AC-14 | Scenario 19, a new step: a spec with `phase:`, `depends_on:`, `refs:`, `tickets:`, and `tickets_read:` empty (ticketing on), and one with none of those keys: `jsdd validate` exits 0 for both |
+| AC-15 | Scenario 19, new steps. (1) Invalid specs that are `planned`, `status: banana`, parked, waiting on a spec that is not done, `blocked`, `done`, and `dropped`, among valid ones: `jsdd next` lists the first five once each under "Invalid frontmatter:" with `jsdd validate <ID>`, none as ready, waiting, parked, or blocked, and not the `done` or `dropped` one; the valid specs' lines are as before; `jsdd status` shows the same lines under "Next up:"; `next --json` has them in `invalid[]` only, and the other lists' entries are unchanged; fixed, each is back where it was. (2) By folder: an invalid spec whose `id` is a valid spec's, and one with no `id`, `type`, or `title`: each is listed once with its folder number, the valid spec's line and `ready[]` entry are unchanged, no entry of `next --json` has an empty `id`, and the second has `type: null` and `title: ""`. (3) With only invalid specs unfinished, the "(nothing actionable…)" line is not printed. Scenario 16 still finds `status --json`'s `next` equal to `next --json` |
+| AC-16 | Scenario 19, a new step: the frontmatter section of `starters/specs/README.md` has a row for each of the ten keys with "mandatory" or "optional", and the Value cell of `updated` and of `depends_on` says its form |
+
+#### Risks
+
+- **Clients that read `next --json`.** A client that shows only the four lists it knows (such as `jsdd-mcp` on a pinned kit) stops showing an invalid spec in `ready[]` and does not show it elsewhere until it reads `invalid[]`. The board and `status --json`'s `valid` still mark it. The CHANGELOG entry names the list.
+- **Scenario 16 reads an action from the four lists by name.** Its fixture has no invalid spec, so it is untouched; T11's check runs it.
+- **Two passes of `spec_problems` in `jsdd status`.** The board and Next up each read it (as `status --json` already does). T3 timed one pass within the noise on 200 specs; T11 times `jsdd status` again on that fixture and records it in Deviations if it is more than 10% slower.
+- **T10 adds a test for behavior the code already has.** Its check passes before the task; it is there so AC-14 stays proven.

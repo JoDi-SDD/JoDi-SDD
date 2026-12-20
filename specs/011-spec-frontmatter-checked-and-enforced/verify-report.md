@@ -3,7 +3,7 @@
 **Round:** 1 · **Date:** 2026-12-19 · **Git range:** main..HEAD (`[011] T1` e3115ed to `[011] T8` 55c62f2)
 **Outcome:** gaps found
 **Decision:** approved (Jose Carpinteiro, in the session, 2026-12-20)
-**Planned as:**
+**Planned as:** A1 in plan.md
 
 Full suite: `jsdd suite 011` passed on 55c62f2 (19 scenarios, 457 s), but it is recorded as `clean=no` and does not count: the checkout holds an untracked file that is not part of this spec, `JODI-SDD-ADOPTION-PLAN.md`. `jsdd suite 011 --check` fails until that file is committed, ignored, or moved and the suite runs again.
 

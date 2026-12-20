@@ -60,7 +60,7 @@
   - files: `starters/specs/README.md` (frontmatter section: the table, `title` in the example, `jsdd next` among what an invalid spec changes), `specs/README.md` (this project's copy: `jsdd starter readme`), `CHANGELOG.md` (the Unreleased entry), `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19 12`
 
-- [ ] **T13** Cover an unknown status in the Gate's advice of the plan and implement skills → AC-8 (A1/G5)
+- [x] **T13** Cover an unknown status in the Gate's advice of the plan and implement skills → AC-8 (A1/G5)
   - files: `skills/plan/SKILL.md`, `skills/implement/SKILL.md`, `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19 15`
 

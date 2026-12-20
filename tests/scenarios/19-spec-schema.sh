@@ -280,7 +280,8 @@ for sk in plan implement; do
   [ "$v" -lt "$c" ] || fail "the $sk skill claims the spec before it runs jsdd validate"
   # Nothing before it in the gate changes a file: only opening the spec comes first.
   [ "$v" -le $((g + 3)) ] || fail "the $sk skill does not run jsdd validate first in its gate"
-  sed -n "${v}p" "$f" | grep -q 'for a `draft` spec, suggest the specify skill' || fail "the $sk skill's gate does not point a draft spec to the specify skill"
+  sed -n "${v}p" "$f" | grep -q 'for a `draft` spec, or one whose status the kit does not know, suggest the specify skill' || fail "the $sk skill's gate does not point a draft spec, or one with an unknown status, to the specify skill"
+  sed -n "${v}p" "$f" | grep -q 'for any other, fixing it by hand, since a claim on it is refused' || fail "the $sk skill's gate does not say what to do past draft"
 done
 grep -q 'If `jsdd pr <ID>` refuses the spec because its frontmatter is invalid' "$KIT/skills/auto/SKILL.md" || fail "the auto skill does not stop when jsdd pr refuses an invalid spec"
 

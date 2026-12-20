@@ -45,7 +45,7 @@
   - check: `bash tests/scenarios/run.sh 19`
   - Test first: a step with `status: a<TAB>b` that expects the whole text line and, with `--json`, a `value` that is not null.
 
-- [ ] **T10** Prove that empty and missing optional keys pass → AC-14 (A1/G2)
+- [x] **T10** Prove that empty and missing optional keys pass → AC-14 (A1/G2)
   - files: `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19`
   - A test only: the code already accepts them. One spec with the five optional keys empty, while ticketing is on, and one with none of them.

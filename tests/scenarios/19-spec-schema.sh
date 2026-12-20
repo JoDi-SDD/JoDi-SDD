@@ -326,3 +326,14 @@ updated:|"
 run jsdd claim 011
 [ $rc = 1 ] && has "$out" "011 is invalid: depends_on '9 9' is not allowed (the ID of a spec in specs/, as \"001\"); fix its frontmatter (jsdd validate 011)" || fail "the refusal's line is cut ($rc): $out"
 mkspec 011 x
+
+step "an optional key that is empty or missing is never a problem"
+tickets_section github
+printf '%s\n' '---' 'id: 011' 'title: "X"' 'type: feature' 'status: draft' 'phase:' 'depends_on:' 'refs:' 'tickets:' \
+  'tickets_read:' 'updated: 2026-12-19' '---' '' '# 011 · X' >"$s11"
+valid "a spec whose five optional keys are empty"
+printf '%s\n' '---' 'id: 011' 'title: "X"' 'type: feature' 'status: draft' 'updated: 2026-12-19' '---' '' '# 011 · X' >"$s11"
+valid "a spec with only the five mandatory keys"
+[ "$(jsdd validate 011)" = "1 spec valid" ] || fail "a spec with only the mandatory keys is reported: $(jsdd validate 011)"
+no_tickets_section
+mkspec 011 x

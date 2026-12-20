@@ -2,7 +2,7 @@
 id: 012
 title: "Specs checked on commit and in CI"
 type: feature
-status: in-progress
+status: done
 phase: 1
 depends_on: []
 refs: ["FR-SPEC-33"]
@@ -150,3 +150,4 @@ A maintainer wants every pull request checked, whoever wrote it and with whateve
 - 2026-12-20 Approved as revised (by Jose Carpinteiro, in the session, by running /jsdd:plan).
 - 2026-12-20 Planned: amendment A1 in plan.md for verification round 1 (T7, T8, three Deviations, one BACKLOG.md item), after one sdd-reviewer plan round with no blocking finding.
 - 2026-12-20 Implementing amendment A1 (approved by running /jsdd:implement).
+- 2026-12-20 Done: verification round 2 converged (13 acceptance criteria pass, the full suite passes on 686673c); capability changes merged into docs/product/capabilities/spec.md.

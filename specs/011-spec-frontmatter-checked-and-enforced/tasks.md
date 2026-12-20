@@ -50,7 +50,7 @@
   - check: `bash tests/scenarios/run.sh 19`
   - A test only: the code already accepts them. One spec with the five optional keys empty, while ticketing is on, and one with none of them.
 
-- [ ] **T11** List an invalid spec as invalid in `jsdd next` and `next --json` → AC-15 (A1/G4)
+- [x] **T11** List an invalid spec as invalid in `jsdd next` and `next --json` → AC-15 (A1/G4)
   - files: `bin/jsdd` (`next_rows`, `next_up`, `next_json`, their comments), `docs/machine-output.md` (`jsdd.next/1`: `invalid[]`), `CHANGELOG.md` (the Unreleased entry), `tests/scenarios/19-spec-schema.sh`
   - check: `bash tests/scenarios/run.sh 19 16 02 04 14`
   - Test first, the three steps of the amendment's test strategy. Every array in `next_rows` is keyed by the folder number (A1-5), so a repeated or missing `id` cannot touch another spec's row; an invalid `done` or `dropped` spec is not listed.

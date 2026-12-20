@@ -257,7 +257,8 @@ Usage: jsdd <command>
                                 problem with its file, key, value, and what is allowed; exit 1
                                 when there is one. An invalid spec is refused by the plan and
                                 implement skills, claim (past draft), pr, and auto run
-  next                          List what can be worked on now, and the command to run
+  next                          List what can be worked on now, and the command to run; a spec
+                                with invalid frontmatter is listed apart, with jsdd validate <ID>
 
   claim <ID>                    Claim a whole spec for this session (specify, plan, spike, verify)
   claim <ID> next               Claim the next task that can start now; prints its ID
@@ -1655,14 +1656,22 @@ board() {
 # reason, for "waiting" the specs it waits on (comma-separated), for "blocked"
 # why, then the spec's tickets (comma-separated, or "-"), then the skill the
 # line names, for a client that runs skills its own way ("-" when it names none). Kinds come in that order; within "ready", in the order to work on them.
+# A spec jsdd validate fails, unless it is done or dropped, is of no kind above:
+# it gets one row of the kind "invalid", after the ready rows, with "jsdd
+# validate <ID>" as what to run. Every spec is keyed by its folder number, never
+# its id key, which may be missing, wrong, or another spec's: for a valid spec
+# the two are the same.
 next_rows() {
-  records | sort | awk -F '\t' '
-    { id[NR] = $1; st[$1] = $3; deps[$1] = $5; title[$1] = $9; open[$1] = $8; type[$1] = $2; sclaim[$1] = $11; tnote[$1] = $12; parked[$1] = $13; tickets[$1] = ($14 == "" ? "-" : $14) }
+  local inv
+  inv=$(invalid_specs)
+  records | sort -t "$_tab" -k10,10 | awk -F '\t' -v inv="$inv" '
+    { k = substr($10, 1, 3); id[NR] = k; st[k] = $3; deps[k] = $5; title[k] = $9; open[k] = $8; type[k] = $2; sclaim[k] = $11; tnote[k] = $12; parked[k] = $13; tickets[k] = ($14 == "" ? "-" : $14)
+      bad[k] = (index(inv, " " k " ") && $3 != "done" && $3 != "dropped") }
     function row(kind, k, more, sk) { t = title[k]; gsub(/\t/, " ", t); printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", kind, k, type[k], st[k], t, more, tickets[k], (sk == "" ? "-" : sk) }
     END {
       rank["in-progress"] = 1; rank["planned"] = 2; rank["approved"] = 3; rank["draft"] = 4
       for (r = 1; r <= 4; r++) for (i = 1; i <= NR; i++) {
-        k = id[i]; if (rank[st[k]] != r) continue
+        k = id[i]; if (rank[st[k]] != r || bad[k]) continue
         waiting = ""
         if (deps[k] != "-") { m = split(deps[k], d, ","); for (j = 1; j <= m; j++) if (st[d[j]] != "done") waiting = waiting "," d[j] }
         if (waiting != "") { blockedby[k] = substr(waiting, 2); continue }
@@ -1683,9 +1692,11 @@ next_rows() {
         else { hint = "review spec, then /jsdd:plan " k; sk = "plan" }
         row("ready", k, hint, sk)
       }
-      for (i = 1; i <= NR; i++) if (parked[id[i]] != "-" && st[id[i]] != "done" && st[id[i]] != "dropped") row("parked", id[i], parked[id[i]])
+      for (i = 1; i <= NR; i++) if (bad[id[i]]) row("invalid", id[i], "jsdd validate " id[i])
+      for (i = 1; i <= NR; i++) if (!bad[id[i]] && parked[id[i]] != "-" && st[id[i]] != "done" && st[id[i]] != "dropped") row("parked", id[i], parked[id[i]])
       for (i = 1; i <= NR; i++) {
         k = id[i]
+        if (bad[k]) continue
         if (k in blockedby) row("waiting", k, blockedby[k])
         else if (st[k] == "blocked" && tnote[k] == "verify declined") row("blocked", k, "verification declined; resume with /jsdd:plan " k, "plan")
         else if (st[k] == "blocked") row("blocked", k, "see spec")
@@ -1697,14 +1708,17 @@ next_rows() {
 next_up() {
   next_rows | awk -F '\t' '
     $1 == "ready" { printf "  %-4s %-11s %-60s %s\n", $2, $4, substr($5, 1, 60), $6; shown++; next }
-    !done_ready { done_ready = 1; if (!shown) print "  (nothing actionable; create a spec with /jsdd:specify)" }
+    !done_ready { done_ready = 1; if (!shown && $1 != "invalid") print "  (nothing actionable; create a spec with /jsdd:specify)" }
+    $1 == "invalid" { if (!invshown++) print "Invalid frontmatter:"; printf "  %-4s %s\n", $2, $6 }
     $1 == "parked" { if (!waitshown++) print "Waiting for you:"; printf "  %-4s parked at %s; settle it, then: jsdd unpark %s\n", $2, $6, $2 }
     $1 == "waiting" { w = $6; gsub(/,/, " ", w); printf "  %-4s waiting on %s\n", $2, w }
     $1 == "blocked" { printf "  %-4s blocked%s\n", $2, ($6 == "see spec" ? " (see spec)" : ": " $6) }
     END { if (!done_ready && !shown) print "  (nothing actionable; create a spec with /jsdd:specify)" }'
 }
 
-# next_json: next's rows as { ready, parked, waiting, blocked }.
+# next_json: next's rows as { ready, invalid, parked, waiting, blocked }. An
+# invalid entry has the folder number as its id, and null for a type or status
+# that is not written.
 next_json() {
   next_rows | jq -R -s -c '
     split("\n") | map(select(length > 0) | split("\t")) as $r
@@ -1712,6 +1726,8 @@ next_json() {
                   tickets: (if (.[6] // "-") == "-" then [] else (.[6] | split(",")) end),
                   action: (if (.[7] // "-") == "-" then null else { skill: .[7], spec: .[1] } end) };
       { ready:   [$r[] | select(.[0] == "ready")   | base + { next: .[5] }],
+        invalid: [$r[] | select(.[0] == "invalid") | base + { next: .[5] }
+                   | .type |= (if . == "-" then null else . end) | .status |= (if . == "-" then null else . end)],
         parked:  [$r[] | select(.[0] == "parked")  | base + { gate: (.[5] | split(": ")[0]), reason: (.[5] | split(": ")[1:] | join(": ")) }],
         waiting: [$r[] | select(.[0] == "waiting") | base + { waiting_on: (.[5] | split(",")) }],
         blocked: [$r[] | select(.[0] == "blocked") | base + { reason: .[5] }] }'

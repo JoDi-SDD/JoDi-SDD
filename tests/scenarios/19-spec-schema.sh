@@ -337,3 +337,77 @@ valid "a spec with only the five mandatory keys"
 [ "$(jsdd validate 011)" = "1 spec valid" ] || fail "a spec with only the mandatory keys is reported: $(jsdd validate 011)"
 no_tickets_section
 mkspec 011 x
+
+step "jsdd next lists an invalid spec once, as invalid, and in no other list; done and dropped ones are left out"
+for n in 021 022 023 024 025 026 027 028 029; do mkspec $n s$n; done
+sp() { echo "specs/$1-s$1/spec.md"; }
+frontmatter "$(sp 021)" status planned
+edit "$(sp 023)" 's|^refs:|parked: "spec.clarify: which fields"\
+refs:|'
+frontmatter "$(sp 024)" depends_on '["002"]'
+frontmatter "$(sp 025)" status blocked
+frontmatter "$(sp 026)" status done
+frontmatter "$(sp 027)" status dropped
+frontmatter "$(sp 028)" depends_on '["002"]'
+edit "$(sp 029)" 's|^refs:|parked: "spec.clarify: which name"\
+refs:|'
+jsdd validate >/dev/null || fail "the specs are not valid before the step: $(jsdd validate)"
+before=$(jsdd next); before_json=$(jsdd next --json | jq -c .data)
+! has "$before" "Invalid frontmatter:" || fail "next has an Invalid section while every spec is valid: $before"
+[ "$(printf '%s' "$before_json" | jq -c '[keys, .invalid]')" = '[["blocked","invalid","parked","ready","waiting"],[]]' ] || fail "next --json has no empty invalid list: $before_json"
+bad="021 022 023 024 025"
+for n in 021 023 024 025 026 027; do frontmatter "$(sp $n)" phase one; done
+frontmatter "$(sp 022)" status banana
+out=$(jsdd next 2>/dev/null)
+for n in $bad; do
+  [ "$(lines "$out" "  $n ")" = 1 ] || fail "$n is not listed exactly once: $out"
+  has "$out" "  $n  jsdd validate $n" || fail "$n is not listed as invalid with the command to run: $out"
+done
+! has "$out" "026" && ! has "$out" "027" || fail "an invalid done or dropped spec is listed: $out"
+[ "$(lines "$out" "waiting on")" = 1 ] || fail "an invalid spec is still listed as waiting: $out"
+[ "$(lines "$out" "parked at")" = 1 ] || fail "an invalid spec is still listed as parked: $out"
+! has "$out" "025  blocked" || fail "an invalid spec is still listed as blocked: $out"
+[ "$(printf '%s\n' "$out" | grep -n '^Invalid frontmatter:$' | cut -d: -f1)" -lt "$(printf '%s\n' "$out" | grep -n '^Waiting for you:$' | cut -d: -f1)" ] || fail "the Invalid section is not before Waiting for you: $out"
+# The lines of the valid specs are the ones next printed before.
+for n in 001 002 003 011 028 029; do
+  [ "$(printf '%s\n' "$out" | grep "^  $n ")" = "$(printf '%s\n' "$before" | grep "^  $n ")" ] || fail "the line of the valid spec $n changed: $out"
+done
+st=$(jsdd status 2>/dev/null)
+has "${st#*Next up:}" "Invalid frontmatter:" && has "${st#*Next up:}" "  021  jsdd validate 021" || fail "Next up under the board does not list the invalid specs: $st"
+json=$(jsdd next --json 2>/dev/null | jq -c .data)
+[ "$(printf '%s' "$json" | jq -c '[.invalid[].id]')" = '["021","022","023","024","025"]' ] || fail "next --json does not list the invalid specs: $json"
+[ "$(printf '%s' "$json" | jq -c '.invalid[0] | [keys, .next, .action, .status, .type, .title]')" = '[["action","id","next","status","tickets","title","type"],"jsdd validate 021",null,"planned","feature","Spec s021"]' ] || fail "unexpected invalid entry: $json"
+[ "$(printf '%s' "$json" | jq -r '.invalid[1].status')" = banana ] || fail "the invalid entry does not keep the status as written: $json"
+# The other lists are the ones from before, without the invalid specs.
+[ "$(printf '%s' "$json" | jq -c 'del(.invalid)')" = "$(printf '%s' "$before_json" | jq -c 'del(.invalid) | map_values(map(select(.id | IN("021", "022", "023", "024", "025") | not)))')" ] || fail "another list of next --json changed: $json"
+[ "$(jsdd status --json 2>/dev/null | jq -c .data.next)" = "$json" ] || fail "status --json's next differs from next --json"
+grep -q '`invalid\[\]`' "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not document invalid[]"
+for n in 021 023 024 025 026 027; do frontmatter "$(sp $n)" phase ''; done
+frontmatter "$(sp 022)" status draft
+[ "$(jsdd next)" = "$before" ] || fail "next is not as before once the specs are fixed: $(jsdd next)"
+[ "$(jsdd next --json | jq -c .data)" = "$before_json" ] || fail "next --json is not as before once the specs are fixed"
+
+step "jsdd next reads a spec by its folder: a repeated or missing id touches no other spec's line"
+mkspec 031 dup; mkspec 032 bare
+frontmatter specs/031-dup/spec.md id 002
+edit specs/032-bare/spec.md '/^id:/d; /^type:/d; /^title:/d'
+out=$(jsdd next 2>/dev/null)
+has "$out" "  031  jsdd validate 031" && [ "$(lines "$out" "jsdd validate 031")" = 1 ] || fail "the spec in folder 031 is not listed once by its folder: $out"
+has "$out" "  032  jsdd validate 032" && [ "$(lines "$out" "jsdd validate 032")" = 1 ] || fail "the spec in folder 032 is not listed once by its folder: $out"
+[ "$(printf '%s\n' "$out" | grep "^  002 ")" = "$(printf '%s\n' "$before" | grep "^  002 ")" ] || fail "the line of 002 changed when another spec took its id: $out"
+[ "$(printf '%s\n' "$out" | grep "waiting on")" = "$(printf '%s\n' "$before" | grep "waiting on")" ] || fail "the waiting lines changed: $out"
+json=$(jsdd next --json 2>/dev/null | jq -c .data)
+[ "$(printf '%s' "$json" | jq -c '[.[][] | select((.id // "") == "")] | length')" = 0 ] || fail "an entry of next --json has no id: $json"
+[ "$(printf '%s' "$json" | jq -c '[.invalid[] | [.id, .type, .status, .title]]')" = '[["031","feature","draft","Spec dup"],["032",null,"draft",""]]' ] || fail "unexpected invalid entries: $json"
+[ "$(printf '%s' "$json" | jq -c 'del(.invalid)')" = "$(printf '%s' "$before_json" | jq -c 'del(.invalid)')" ] || fail "another list changed when a spec took 002's id: $json"
+rm -rf specs/02[1-9]-* specs/03[12]-*
+jsdd validate >/dev/null || fail "the specs are not valid after the step: $(jsdd validate)"
+
+step "with only invalid specs unfinished, next does not say there is nothing actionable"
+mkdir -p "$TMP/only/specs/001-a"
+printf '%s\n' '---' 'id: 001' 'title: "A"' 'type: feature' 'status: draft' 'phase: one' 'updated: 2026-12-19' '---' >"$TMP/only/specs/001-a/spec.md"
+out=$(SDD_ROOT="$TMP/only" jsdd next 2>/dev/null)
+has "$out" "  001  jsdd validate 001" || fail "the only spec is not listed as invalid: $out"
+! has "$out" "nothing actionable" || fail "next says nothing is actionable beside an invalid spec: $out"
+printf '%s\n' '---' 'id: 001' 'title: "A"' 'type: feature' 'status: done' 'updated: 2026-12-19' '---' >"$TMP/only/specs/001-a/spec.md"
+has "$(SDD_ROOT="$TMP/only" jsdd next 2>/dev/null)" "nothing actionable" || fail "next no longer says nothing is actionable when every spec is done"

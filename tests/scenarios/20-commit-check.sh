@@ -268,8 +268,10 @@ for want in 'jsdd init --commit-check' 'each clone installs its own' 'the specs 
   'goes through with a warning' 'delete `.git/hooks/pre-commit`' 'jsdd validate --staged' 'docs/checking-specs.md'; do
   has "$sec" "$want" || fail "the workflow guide's section does not say: $want"
 done
-out=$(jsdd starter readme)
-[ "$out" = "$(cat specs/README.md)" ] || fail "the project's specs/README.md is not the starter"
+# The kit's own copy of the guide is the starter, as jsdd init writes it there. A
+# checkout on Windows may hold either with CRLF line endings: compare without them.
+out=$(cd "$KIT" && jsdd starter readme | tr -d '\r')
+[ "$out" = "$(tr -d '\r' <"$KIT/specs/README.md")" ] || fail "the kit's specs/README.md is not its starter: run jsdd init in the kit"
 
 step "a pre-commit that is a symbolic link is not the kit's hook, whatever it points at"
 repo linked

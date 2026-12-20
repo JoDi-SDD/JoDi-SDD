@@ -9,6 +9,13 @@
   - `jsdd next` no longer offers an invalid spec as ready, waiting, parked, or blocked: it lists it once under "Invalid frontmatter:" with `jsdd validate <ID>`, and `next --json` (and `next` in `status --json`) gains the list `invalid[]`. A client that shows only the lists it knows stops showing such a spec until it reads `invalid[]`.
   - The board marks an invalid spec (`draft, invalid`) and counts them, `status --json` gains `valid` on each spec, and `claim --json` gains `problems[]` and the refusal reason `invalid_spec`. The post-edit hook reports the problems of a spec as it is written.
 
+- **Specs can be checked on commit and in CI, with no agent.** A spec edited by hand and committed passed none of the checks above.
+  - `jsdd init --commit-check` installs a git hook in this clone that checks the specs in each commit. It is off unless asked for, and `/jsdd:init` asks. Each clone installs its own. To remove it, delete `.git/hooks/pre-commit`.
+  - The hook runs the new `jsdd validate --staged`: the frontmatter of each spec whose `spec.md` the commit adds or changes, in its staged version. A commit that touches no `spec.md` is never checked. Its exit 1 means only that a spec is invalid; any other failure is exit 2.
+  - A commit with an invalid spec is stopped, with its problems. When `jsdd` cannot be run, the commit goes through with a warning.
+  - Over a `pre-commit` hook the kit did not write, or while `core.hooksPath` is set, `jsdd init --commit-check` changes nothing, exits 1, and prints the line to add to your own hook or hook manager.
+  - [Checking specs outside an agent](docs/checking-specs.md) has a CI example that checks every spec with the kit's core alone: a GitHub Actions job, and the plain steps for any other CI.
+
 ### Upgrading
 
 - Run `jsdd validate`. A project whose specs all pass has nothing to do. A clone with an invalid spec is told once at session start, and the board marks each one.

@@ -2,7 +2,7 @@
 id: 011
 title: "Spec frontmatter checked and enforced"
 type: feature
-status: in-progress
+status: draft
 phase: 1
 depends_on: []
 refs: ["FR-SPEC-03", "FR-SPEC-16", "FR-AUTO-08", "FR-ISSUE-02", "FR-SPEC-28", "FR-SPEC-29", "FR-SPEC-30", "FR-SPEC-31", "FR-SPEC-32"]
@@ -137,3 +137,4 @@ An agent writes a spec file with a bad value.
 - 2026-12-19 Planning (sdd-reviewer plan round 1): R10's JSON clause narrowed to the commands that have JSON output (`jsdd pr` has none, DEC-20), and an unattended loop skips an invalid spec; R5 tagged FR-ISSUE-02 and `tickets_read` accepted quoted or not; R12 tagged FR-SPEC-16; AC-13 shows the notice only while a spec is invalid; FR-SPEC-16, FR-AUTO-08, and FR-ISSUE-02 added as modifies.
 - 2026-12-19 Planned: plan.md and tasks.md (8 tasks), after one sdd-reviewer plan round.
 - 2026-12-19 Implementing (plan approved by running /jsdd:implement).
+- 2026-12-20 Verification round 1 found gaps; spec changes approved (G2, G4), see verify-report.md.

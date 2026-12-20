@@ -42,16 +42,16 @@
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |
 | --- | --- | --- |
-| AC-1 | | |
-| AC-2 | | |
-| AC-3 | | |
-| AC-4 | | |
-| AC-5 | | |
-| AC-6 | | |
-| AC-7 | | |
-| AC-8 | | |
-| AC-9 | | |
-| AC-10 | | |
-| AC-11 | | |
-| AC-12 | | |
-| AC-13 | | |
+| AC-1 | pass | `bash tests/scenarios/run.sh 19` (ok), step "a type and a status the kit does not know are reported with their allowed values, exit 1" |
+| AC-2 | pass | `bash tests/scenarios/run.sh 19` (ok), step "a missing key and an empty key are reported in every spec, when no ID is given" |
+| AC-3 | pass | `bash tests/scenarios/run.sh 19` (ok), step "an ID that differs from the folder's is reported; with an ID, only that spec is checked" |
+| AC-4 | pass | `bash tests/scenarios/run.sh 19` (ok), step s "updated must be a calendar date", "phase must be a whole number, or empty", "a block list is reported once…", "depends_on must be a one-line list of specs that exist", "with ticketing on, a tickets entry must be an issue reference…", "tickets_read must be a UTC time, quoted or not" |
+| AC-5 | pass | `bash tests/scenarios/run.sh 19` (ok), step "valid specs pass, and a key the kit does not know is accepted" |
+| AC-6 | pass | `bash tests/scenarios/run.sh 19` (ok), step "every spec of this repository is valid"; `jsdd validate` here prints `11 specs valid`, exit 0 |
+| AC-7 | pass | `bash tests/scenarios/run.sh 19` (ok), step s "validate --json prints a jsdd.validate/1 document with the same problems and exit code as the text" and "validate prints JSON only with --json, and docs/machine-output.md lists the schema" |
+| AC-8 | pass | `bash tests/scenarios/run.sh 19` (ok), step "the plan and implement skills run jsdd validate at their gate, before they claim anything"; manual run at verify (2026-12-19): a fresh-context helper ran the plan skill, then the implement skill, on a spec with `status: banana` and a block list in `refs` in a throwaway project; each stopped at the Gate's `jsdd validate 001` (exit 1), listed both problems, claimed nothing, and left `git status --short` empty |
+| AC-9 | pass | `bash tests/scenarios/run.sh 19` (ok), step s "past draft, a claim on an invalid spec is refused with its problems, for the spec and for a task", "jsdd pr refuses an invalid spec: the body, --title, and --ready", "jsdd auto run refuses an invalid spec before it starts anything, in text and in JSON", "the queue skips an invalid spec, so a loop never takes it"; scenario 14 step "an invalid entry makes the spec invalid: jsdd pr refuses it and names the entry" |
+| AC-10 | pass | `bash tests/scenarios/run.sh 19` (ok), step s "an invalid spec is still claimed while it is a draft, or its status is unknown, so it can be fixed" and "past draft, a claim on an invalid spec is refused…" |
+| AC-11 | pass | `bash tests/scenarios/run.sh 19` (ok), step s "the board marks an invalid spec on its row and counts it; status --json says which specs are valid" and "a spec whose id is wrong or missing is marked by its folder"; scenarios 14 and 16 pin the added `valid` key |
+| AC-12 | pass | `/bin/bash .github/scripts/smoke.sh` (`smoke: ok`), step "edit hook reports a spec written with invalid frontmatter": exit 2 naming `status 'banana'` |
+| AC-13 | pass | `bash tests/scenarios/run.sh 19` (ok), step s "the upgrade notice is shown once per clone, and only while a spec is invalid" and "the changelog entry has an Upgrading note, and the workflow guide lists the command" |

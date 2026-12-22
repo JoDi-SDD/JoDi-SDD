@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.1 (2026-12-22)
+
 - **Specs can be checked on commit and in CI, with no agent.** A spec edited by hand and committed passed none of the checks above.
   - `jsdd init --commit-check` installs a git hook in this clone that checks the specs in each commit. It is off unless asked for, and `/jsdd:init` asks. Each clone installs its own. To remove it, delete `.git/hooks/pre-commit`.
   - The hook runs the new `jsdd validate --staged`: the frontmatter of each spec whose `spec.md` the commit adds or changes, in its staged version. A commit that touches no `spec.md` is never checked. Its exit 1 means only that a spec is invalid; any other failure is exit 2.

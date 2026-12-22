@@ -40,7 +40,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - check: `bash tests/scenarios/run.sh 21 15 13`
   - Write the prompt, then run `sync-agents.sh` for the agent's body. Run `claude plugin validate .` too, as CI does.
 
-- [ ] **T7** Make the implement skill a coordinator when the context is fresh → AC-9, AC-10, AC-11, AC-12, AC-14, AC-15, AC-16, AC-25, AC-27
+- [x] **T7** Make the implement skill a coordinator when the context is fresh → AC-9, AC-10, AC-11, AC-12, AC-14, AC-15, AC-16, AC-25, AC-27
   - files: `skills/implement/SKILL.md`, `skills/auto/SKILL.md` (the Budgets rule), `tests/scenarios/21-fresh-contexts.sh`
   - refs: "The implement skill", D1, D8
   - check: `bash tests/scenarios/run.sh 21 15 19`

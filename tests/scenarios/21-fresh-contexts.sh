@@ -274,3 +274,29 @@ mkdir "$TMP/core" && tar -xzf "$TMP/core.tar.gz" -C "$TMP/core"
 cmp "$prompt" "$TMP/core/$prompt" || fail "the core does not ship the helper's prompt"
 out=$(bash .github/scripts/check-skills.sh --tarball "$TMP/core" skills/implement 2>&1) || fail "check-skills failed on the core: $out"
 cd "$PROJ"
+
+step "the implement skill asks jsdd context once, before it claims, and says which context applies"
+skill="$KIT/skills/implement/SKILL.md"
+# part <heading start>: that "## " section of the implement skill.
+part() { awk -v h="## $1" '/^## / { on = (index($0, h) == 1) } on' "$skill" >"$TMP/part.md"; [ -s "$TMP/part.md" ] || fail "the implement skill has no section '$1'"; }
+part "1. Gate"
+says "$TMP/part.md" 'Run `jsdd context <ID>` once, before claiming anything' 'tell the user its `context:` and `why:`' "Keep the answer until this skill stops, also when fewer tasks are left" \
+  'A task ID was given and `setting:` is not `fresh`' "Your client cannot start a helper in a fresh context: say so"
+
+step "in the session, it works as it did"
+part "2. Work the tasks"
+says "$TMP/part.md" 'Claim the task: `jsdd claim <ID> <Tn>`' "Do exactly that task, following the plan. Test first where the task calls for it." 'Run `jsdd done <ID> <Tn>`. It runs the task'"'"'s check and, only when it passes, ticks the task' \
+  'commit with a message starting `[<ID>] T<n>`' 'Continue from step 1 with `claim <ID> next`'
+grep -qi "helper" "$TMP/part.md" && fail "working in the session mentions a helper"
+
+step "in fresh contexts, it coordinates: one helper for each task, one at a time, and only it claims, ticks, and commits"
+part "2a. Hand the tasks out"
+says "$TMP/part.md" "Never edit the project's code yourself" "one task to one helper, one helper at a time" 'also for tasks marked `[P]`' 'jsdd claim <ID> next' \
+  "the task as written" "the notes above the task list" "the plan's Deviations so far" 'the paths of `specs/constitution.md`, `spec.md`, `plan.md`, and `tasks.md`' "Do not replace the documents with an excerpt" \
+  'No `refs:` line: tell it to read `plan.md` whole' "Wait for its report, and do nothing else meanwhile" "in the background" \
+  'Run `jsdd done <ID> <Tn>` yourself' 'a new helper' 'jsdd budget attempts_per_task' '(gate `implement.stuck`)' "before you hand out another task" \
+  '`check: manual:`' '(gate `task.manual_check`)' '(gate `commit`)'
+
+step "in a run, the budget is checked before each task is handed out"
+says "$TMP/part.md" 'While a run is open, run `jsdd run status <ID>` first' "hand out nothing more"
+says "$KIT/skills/auto/SKILL.md" "Check it between phases, and before each task handed to a helper"

@@ -228,6 +228,25 @@ Last changed: 011 (2026-12-20)
 
 **Proven by:** AC-13 (spec 011): `bash tests/scenarios/run.sh 19`
 
+## FR-SPEC-33 · `jsdd init` can install an optional git hook that checks, with the rules of `jsdd validate`, the specs each commit adds or changes, and the docs carry a CI example that checks every spec, so specs edited outside an agent are checked too.
+
+Last changed: 012 (2026-12-20)
+
+- When `jsdd init` is run with the option for the commit check, the kit shall install in this clone a git hook that runs the commit check (R5) on each commit, and report it in init's output.
+- When `jsdd init` is run without that option, the kit shall install no git hook and change none.
+- When `jsdd init` is run with that option while the kit's own hook is already installed, the kit shall leave it as it is when it is current, and replace it with the current one otherwise, reporting which.
+- If `jsdd init` is run with that option while the clone has a hook for the same git event that the kit did not install, or while the clone's git hooks are kept outside git's default hooks folder, then the kit shall change nothing, exit non-zero, say why, and print the command to add to the existing hook or hook manager. If the project is not a git repository, it shall change nothing, exit non-zero, and say why.
+- The kit shall offer the commit check as a `jsdd` command: it checks, by the rules of `jsdd validate` (FR-SPEC-28), the frontmatter of each spec whose `spec.md` the commit in progress adds or changes, in the version being committed and not the version on disk.
+- If the commit check finds a problem, then it shall list every problem as `jsdd validate` does (the file, the key, the bad value, and the allowed values or form), exit non-zero, and so stop the commit.
+- When the commit in progress adds or changes no `spec.md`, the commit check shall print nothing in its text output and exit 0, whatever the state of the other specs and whether or not the project has any spec.
+- If `jsdd` cannot be run when the kit's hook fires, then the hook shall let the commit through and print a warning that the specs were not checked, with how to make `jsdd` reachable.
+- When `jsdd init` is run with that option and its dry-run option, the kit shall say what it would do about the hook (install, update, keep, or refuse) and change nothing.
+- When the init skill sets up a project, it shall ask the person whether to install the commit check, and pass the option to `jsdd init` only when they say yes. While the commit check is already installed and current, it shall not ask, and shall keep the option, which then writes nothing. If `jsdd init` would refuse to install it, then the skill shall show the reason and the command to add in place of asking, and leave the option out.
+- The kit's documentation shall carry a CI example that runs `jsdd validate` on every spec and fails the job when one is invalid: one ready GitHub Actions job, and the plain steps for any other CI system.
+- The workflow guide shall describe the commit check: how to install it, that it is per clone, which specs it checks, what happens when `jsdd` cannot be run, which file to delete to remove it, and where the CI example is.
+
+**Proven by:** AC-1 to AC-13 (spec 012): `bash tests/scenarios/run.sh 20`
+
 ## History
 
 | Date | Spec | Row | Change |
@@ -263,3 +282,4 @@ Last changed: 011 (2026-12-20)
 | 2026-12-20 | 011 | FR-SPEC-30 | adds |
 | 2026-12-20 | 011 | FR-SPEC-31 | adds |
 | 2026-12-20 | 011 | FR-SPEC-32 | adds |
+| 2026-12-20 | 012 | FR-SPEC-33 | adds |

@@ -323,6 +323,25 @@ updated: 2026-10-07
 
 Other keys are yours to add. A spec that fails is marked `invalid` on the board, and `jsdd next` lists it under "Invalid frontmatter:" with `jsdd validate <ID>` in place of its next step. The plan and implement skills, `jsdd claim` (past `draft`), `jsdd pr`, and `jsdd auto run` refuse it until the frontmatter is fixed.
 
+### Checking specs outside an agent
+
+The checks above run in a session or a `jsdd` command. A spec edited by hand and committed passes none of them, so the kit has two checks that need no agent.
+
+**The commit check** is a git hook that checks the specs in each commit:
+
+```sh
+jsdd init --commit-check             # install it in this clone, or bring it up to date
+```
+
+- **It is per clone.** Git keeps hooks outside the repository's files, so each clone installs its own; nothing is committed.
+- **It checks the specs a commit adds or changes**, by their `spec.md`, in the staged version and not the one on disk. A commit that touches no `spec.md` is never checked, even while another spec is invalid.
+- **A commit with an invalid spec is stopped**, with the problems `jsdd validate` lists. Fix the file, stage it, and commit again. Git's `--no-verify` skips the hook, as it does any hook.
+- **When `jsdd` cannot be run**, the commit goes through with a warning that the specs were not checked. The hook looks for `jsdd` on the `PATH`, then where it was when it installed the hook; after a kit upgrade, run `jsdd init --commit-check` again.
+- **To remove it**, delete `.git/hooks/pre-commit`. Do not edit that file: `jsdd init --commit-check` replaces it.
+- **If the clone already has a `pre-commit` hook, or its hooks are kept elsewhere** (git's `core.hooksPath`, as hook managers set it), the kit changes nothing and prints the line to add to yours: `jsdd validate --staged`, which exits 1 when a spec in the commit is invalid.
+
+**In CI**, run `jsdd validate` on every spec from the kit's core, with no agent: the example, with a GitHub Actions job and the plain steps for any other CI system, is in [Checking specs outside an agent](https://github.com/JoDi-SDD/JoDi-SDD/blob/main/docs/checking-specs.md). It holds for everyone, and it catches what the commit check does not, such as a spec that another spec's deletion made invalid.
+
 ## Commands
 
 In Claude Code:
@@ -349,6 +368,8 @@ jsdd status                          # board + next up
 jsdd status --write                  # also regenerates specs/STATUS.md
 jsdd next                            # only what can be worked on now
 jsdd validate                        # check every spec's frontmatter; jsdd validate 003 checks one
+jsdd validate --staged               # the commit check: the specs the commit in progress adds or changes
+jsdd init --commit-check             # install the git hook that runs it on each commit, in this clone
 jsdd claim 003 next                  # claim the next free task of 003; prints its ID
 jsdd done 003 T4                     # run T4's check; only if it passes, tick T4 and mark it done
 jsdd done 004 AC-2                   # the same for a baseline's acceptance criterion

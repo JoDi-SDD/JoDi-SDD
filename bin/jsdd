@@ -224,14 +224,17 @@ usage() {
   cat <<EOF
 Usage: jsdd <command>
 
-  init [--migrate] [--dry-run] [--docs-dir <dir>]
+  init [--migrate] [--dry-run] [--docs-dir <dir>] [--commit-check]
                                 Set up this project for the kit: copy the starters
                                 where missing, refresh specs/README.md, and add the
                                 .gitignore lines; --migrate also removes a kit that
                                 install.sh copied into the project before the plugin.
                                 Also flags starter paths the project already uses in
                                 another format, lists documents elsewhere that may hold
-                                a starter's content, and reports existing code and test commands
+                                a starter's content, and reports existing code and test commands.
+                                --commit-check also installs a git hook in this clone that
+                                checks the specs in each commit (validate --staged); over a hook
+                                the kit did not write it changes nothing and exits 1
 
   new <feature|spike|baseline> <title>
                                 Create specs/NNN-slug/spec.md from a template
@@ -257,6 +260,10 @@ Usage: jsdd <command>
                                 problem with its file, key, value, and what is allowed; exit 1
                                 when there is one. An invalid spec is refused by the plan and
                                 implement skills, claim (past draft), pr, and auto run
+  validate --staged             The commit check: the same, for each spec whose spec.md the
+                                commit in progress adds or changes, in its staged version; silent
+                                when there is none. Exit 1 only for an invalid spec, 2 for any
+                                other failure. A git hook runs it
   next                          List what can be worked on now, and the command to run; a spec
                                 with invalid frontmatter is listed apart, with jsdd validate <ID>
 
@@ -593,15 +600,25 @@ spec_mds() {
 # be missing or wrong), the file from the repository root, the key, the bad
 # value ("-" when there is none), the allowed values or form, the message, and
 # whether there is a bad value (1 or 0). Nothing for a valid spec. Keys the kit
-# does not know pass.
+# does not know pass. The awk that holds the rules is in spec_problems_in.
 spec_problems() {
-  local ids=" " ton=0 d
-  ! tickets_on || ton=1
+  local ids=" " d
   for d in "$SPECS_DIR"/[0-9][0-9][0-9]-*/; do
     [ -d "$d" ] || continue
     d=${d%/}; d=${d##*/}; ids="$ids${d%"${d#???}"} "
   done
-  spec_mds "${1:-}" | (cd "$ROOT" && TYPES="$SPEC_TYPES" STATUSES="$STATUSES" IDS="$ids" TON=$ton awk '
+  spec_mds "${1:-}" | spec_problems_in "$ROOT" "$ids"
+}
+
+# spec_problems_in <dir> <ids>: spec_problems' lines for the spec.md files named
+# on stdin (specs/NNN-slug/spec.md, one per line), read under <dir>: the
+# checkout, or a folder holding the staged version of each (validate --staged).
+# <ids> is the folder numbers of the specs that exist, each between spaces. The
+# rules are here, and only here.
+spec_problems_in() {
+  local ton=0
+  ! tickets_on || ton=1
+  (cd "$1" && TYPES="$SPEC_TYPES" STATUSES="$STATUSES" IDS="$2" TON=$ton awk '
     function trim(v) { gsub(/^[ \t]+|[ \t]+$/, "", v); return v }
     function unq(v,   out, j, c) {
       if (length(v) >= 2 && v ~ /^".*"$/) {
@@ -4145,26 +4162,55 @@ cmd_pr() {
   return 0
 }
 
-# cmd_validate [<ID>]: check the frontmatter of one spec, or of every spec.
+# cmd_validate [<ID>] | --staged: check the frontmatter of one spec, or of every
+# spec; with --staged, of the specs the commit in progress adds or changes, in
+# their staged version (the commit check, which a git hook runs).
 # One line per problem, then a summary; exit 1 when there is a problem. In JSON
 # mode, the data of jsdd.validate/1: every spec checked, valid or not.
 cmd_validate() {
-  local id="" a probs checked invalid
+  local id="" a probs checked invalid staged="" files tmp ids
+  local use="usage: jsdd validate [<ID>] [--json] | jsdd validate --staged [--json]"
   for a do
     case $a in
-      -*) echo "usage: jsdd validate [<ID>] [--json]" >&2; exit 2 ;;
-      *) [ -z "$id" ] || { echo "usage: jsdd validate [<ID>] [--json]" >&2; exit 2; }; id=$(norm_id "$a") ;;
+      --staged) staged=1 ;;
+      -*) echo "$use" >&2; exit 2 ;;
+      *) [ -z "$id" ] || { echo "$use" >&2; exit 2; }; id=$(norm_id "$a") ;;
     esac
   done
-  if [ -n "$id" ]; then
-    a=$(spec_dir "$id") || exit 2
-    [ -f "$a/spec.md" ] || { echo "$id has no spec.md" >&2; exit 1; }
+  if [ -n "$staged" ]; then
+    # The commit check: the staged version of each spec.md the commit in progress
+    # adds or changes. Exit 1 means only "a spec is invalid", since a git hook
+    # stops the commit on it: every failure of its own exits 2.
+    [ -z "$id" ] || { echo "$use" >&2; exit 2; }
+    [ -n "$GIT_COMMON" ] || { echo "jsdd validate --staged needs a git repository" >&2; exit 2; }
+    files=$(cd "$ROOT" && git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR -- specs 2>/dev/null) \
+      || { echo "jsdd validate --staged: could not list the staged files" >&2; exit 2; }
+    files=$(printf '%s\n' "$files" | tr -d '\r' | awk '/^specs\/[0-9][0-9][0-9]-[^\/]+\/spec\.md$/') || exit 2
+    probs=""
+    if [ -n "$files" ]; then
+      tmp=$(mktemp -d "${TMPDIR:-/tmp}/jsdd.XXXXXX") || { echo "jsdd validate --staged: could not make a temporary folder" >&2; exit 2; }
+      printf '%s\n' "$files" | (cd "$ROOT" && git checkout-index --prefix="$tmp/" --stdin) \
+        || { rm -rf "$tmp"; echo "jsdd validate --staged: could not read the staged specs" >&2; exit 2; }
+      # The specs that exist are those of the index, so the whole check is of what is being committed.
+      ids=$(cd "$ROOT" && git -c core.quotePath=false ls-files -- 'specs/[0-9][0-9][0-9]-*/spec.md' \
+        | awk -F / 'BEGIN { printf " " } { printf "%s ", substr($2, 1, 3) }') || { rm -rf "$tmp"; exit 2; }
+      probs=$(printf '%s\n' "$files" | spec_problems_in "$tmp" "$ids") || { rm -rf "$tmp"; exit 2; }
+      rm -rf "$tmp"
+    elif [ -z "$JSON" ]; then
+      return 0
+    fi
+  else
+    if [ -n "$id" ]; then
+      a=$(spec_dir "$id") || exit 2
+      [ -f "$a/spec.md" ] || { echo "$id has no spec.md" >&2; exit 1; }
+    fi
+    files=$(spec_mds "$id")
+    probs=$(spec_problems "$id")
   fi
-  probs=$(spec_problems "$id")
-  checked=$(spec_mds "$id" | awk 'END { print NR }')
+  checked=$(printf '%s\n' "$files" | awk 'NF { n++ } END { print n + 0 }')
   invalid=$(printf '%s' "$probs" | awk -F '\t' '!($1 in seen) { seen[$1]; n++ } END { print n + 0 }')
   if [ -n "$JSON" ]; then
-    jq -n -c --arg files "$(spec_mds "$id")" --arg probs "$probs" '
+    jq -n -c --arg files "$files" --arg probs "$probs" '
       ($probs | split("\n") | map(select(length > 0) | split("\t"))) as $p
       | [ $files | split("\n")[] | select(length > 0) | . as $f
           | [ $p[] | select(.[1] == $f) | { key: .[2], value: (if .[6] == "1" then .[3] else null end), allowed: .[4], message: .[5] } ] as $pr
@@ -4439,12 +4485,81 @@ existing_code() {
   echo "  test commands found: ${tests:-none}"
 }
 
+# --- the commit check's git hook ---------------------------------------------
+# init --commit-check writes a pre-commit hook into the clone's hooks folder. It
+# holds no rule: it runs "jsdd validate --staged". The kit knows its own file by
+# the marker on its second line, and writes, updates, and replaces only that
+# one; any other hook, or hooks kept elsewhere (core.hooksPath), it leaves alone
+# and prints the command to add (DEC-24).
+HOOK_MARK="# jsdd commit check"
+
+# hook_jsdd: the path of this jsdd, as the inside of a single-quoted sh string.
+hook_jsdd() { printf '%s' "$PLUGIN_DIR/bin/jsdd" | sed "s/'/'\\\\''/g"; }
+
+# hook_text: the hook as init --commit-check writes it. It tries the jsdd on the
+# PATH, then the one that wrote it, since a terminal or an editor seldom has
+# jsdd on its PATH. Only exit 1 (a spec is invalid) stops the commit.
+hook_text() {
+  printf '%s\n' '#!/bin/sh' "$HOOK_MARK 1" \
+    '# Installed by `jsdd init --commit-check`. Checks the frontmatter of the specs in' \
+    '# a commit (`jsdd validate --staged`). To remove it, delete this file.' \
+    '# Do not edit it: `jsdd init --commit-check` replaces it. Put your own lines in' \
+    '# a hook of your own that also runs the command above.' \
+    'jsdd=jsdd' \
+    "command -v jsdd >/dev/null 2>&1 || jsdd='$(hook_jsdd)'" \
+    'out=$("$jsdd" validate --staged 2>&1); rc=$?' \
+    'case $rc in' \
+    '  0) exit 0 ;;' \
+    "  1) printf '%s\\n' \"\$out\" >&2" \
+    '     echo "jsdd: commit stopped. Fix the frontmatter, stage it (git add), and commit again." >&2' \
+    '     exit 1 ;;' \
+    '  *) echo "jsdd: the specs in this commit were not checked (jsdd could not run: exit $rc)." >&2' \
+    "     echo \"jsdd: put jsdd on your PATH, or run 'jsdd init --commit-check' again from a session where it runs.\" >&2" \
+    '     exit 0 ;;' \
+    'esac'
+}
+
+# hook_plan: what init --commit-check would do, into HOOK_ACTION (install, keep,
+# update, or refuse), with HOOK_FILE and, for a refusal, HOOK_WHY.
+HOOK_ACTION=""; HOOK_FILE=""; HOOK_WHY=""
+hook_plan() {
+  local hp
+  HOOK_FILE=""; HOOK_WHY=""; HOOK_ACTION=refuse
+  if [ -z "$GIT_COMMON" ]; then HOOK_WHY="$ROOT is not a git repository: a git hook needs one"; return 0; fi
+  HOOK_FILE="$GIT_COMMON/hooks/pre-commit"
+  hp=$(gitcfg core.hooksPath)
+  if [ -n "$hp" ]; then
+    HOOK_WHY="git's core.hooksPath is set to '$hp': this clone's hooks are kept there, by you or a hook manager"
+  elif [ -L "$HOOK_FILE" ]; then
+    # A link, dangling or not, was put there by a person or a hook manager: the
+    # kit writes a regular file, and never through a link to a file elsewhere.
+    HOOK_WHY="$(rel_path "$HOOK_FILE") is a symbolic link, not the kit's hook"
+  elif [ ! -e "$HOOK_FILE" ]; then
+    HOOK_ACTION=install
+  elif ! sed -n 2p "$HOOK_FILE" | grep -q "^$HOOK_MARK "; then
+    HOOK_WHY="$(rel_path "$HOOK_FILE") is not the kit's hook"
+  elif [ "$(hook_text)" = "$(tr -d '\r' <"$HOOK_FILE")" ]; then
+    HOOK_ACTION=keep
+  else
+    HOOK_ACTION=update
+  fi
+}
+
+# hook_by_hand: the line that runs the commit check from another hook.
+hook_by_hand() {
+  echo "To run the commit check from your own hook or hook manager, add this line (it exits 1 when a spec in the commit is invalid):"
+  echo "  '$(hook_jsdd)' validate --staged"
+  echo "Where jsdd is on the PATH, and in a file that is committed, use:"
+  echo "  jsdd validate --staged"
+}
+
 cmd_init() {
-  local migrate="" dry="" a f t old="" foreign sources settings="$ROOT/.claude/settings.json" json new docs="" problem
+  local migrate="" dry="" a f t old="" foreign sources settings="$ROOT/.claude/settings.json" json new docs="" problem hook=""
   while [ $# -gt 0 ]; do
     case $1 in
       --migrate) migrate=1 ;;
       --dry-run) dry=1 ;;
+      --commit-check) hook=1 ;;
       --docs-dir) [ $# -ge 2 ] || { echo "--docs-dir needs a folder, like docs or docs/product" >&2; exit 2; }; docs=$2; shift ;;
       --docs-dir=*) docs=${1#--docs-dir=} ;;
       *) echo "unknown option '$1'" >&2; usage >&2; exit 2 ;;
@@ -4452,6 +4567,17 @@ cmd_init() {
     shift
   done
   run() { [ -n "$dry" ] || "$@"; }
+
+  # The commit check: decided before anything is written, so a refusal changes
+  # nothing. A dry run reports it in its own section, below.
+  if [ -n "$hook" ]; then
+    hook_plan
+    if [ "$HOOK_ACTION" = refuse ] && [ -z "$dry" ]; then
+      echo "jsdd init --commit-check: $HOOK_WHY. Nothing changed." >&2
+      [ -z "$GIT_COMMON" ] || hook_by_hand >&2
+      exit 1
+    fi
+  fi
 
   # The docs folder: --docs-dir records the choice in specs/jsdd.yml before the
   # starters are copied, so they land there. A project already set up moves its
@@ -4542,6 +4668,21 @@ cmd_init() {
   if ! { tr -d '\r' <"$ROOT/.gitignore"; } 2>/dev/null | grep -qxF .claude/settings.local.json; then
     echo "  ignore   .claude/settings.local.json (.gitignore)"
     [ -n "$dry" ] || printf '%s\n' .claude/settings.local.json >> "$ROOT/.gitignore"
+  fi
+
+  if [ -n "$hook" ]; then
+    echo "Commit check:"
+    case $HOOK_ACTION in
+      install|update)
+        printf '  %-8s %s (the commit check: jsdd validate --staged on each commit)\n' "$HOOK_ACTION" "$(rel_path "$HOOK_FILE")"
+        if [ -z "$dry" ]; then
+          mkdir -p "${HOOK_FILE%/*}"; hook_text >"$HOOK_FILE"; chmod 755 "$HOOK_FILE"
+        fi ;;
+      keep) printf '  %-8s %s\n' keep "$(rel_path "$HOOK_FILE")" ;;
+      refuse)
+        printf '  %-8s %s\n' refuse "$HOOK_WHY"
+        [ -z "$GIT_COMMON" ] || hook_by_hand | sed 's/^/  /' ;;
+    esac
   fi
 
   echo
@@ -4833,7 +4974,13 @@ json_schema() {
 main() {
   case "${1:-}" in
     init|paths|version|template|starter|-h|--help|help|"") ;;
-    *) [ -d "$SPECS_DIR" ] || { echo "no specs/ folder in $ROOT: run 'jsdd init' first" >&2; exit 1; } ;;
+    *)
+      # validate --staged runs in a git hook, on every commit of the clone: a
+      # checkout with no specs/ has nothing to check, and exit 1 would stop the commit.
+      case " $* " in
+        " validate "*"--staged "*) ;;
+        *) [ -d "$SPECS_DIR" ] || { echo "no specs/ folder in $ROOT: run 'jsdd init' first" >&2; exit 1; } ;;
+      esac ;;
   esac
 
   # Remote claims: a write fetches first and stops when the remote is unreachable;

@@ -48,7 +48,7 @@ Tools and products built on the kit use it only at a pinned release, through `bi
 | Path | What |
 | --- | --- |
 | `skills/<name>/SKILL.md` | One skill each, run as `/jsdd:<name>` |
-| `skills/<name>/references/` | Helper prompts a skill owns: `sdd-reviewer` (verify), `sdd-product` (auto), `sdd-surveyor` (baseline), `spike-researcher` (spike) |
+| `skills/<name>/references/` | Helper prompts a skill owns: `sdd-reviewer` (verify), `sdd-product` (auto), `sdd-surveyor` (baseline), `spike-researcher` (spike), `sdd-implementer` (implement) |
 | `agents/` | The plugin's agents for those helpers: their own frontmatter, and a body copied from the prompt by `.github/scripts/sync-agents.sh` |
 | `hooks/` | Session-start board, `STATUS.md` regeneration, commit-message check, unreleased-claims warning. Registered in `hooks/hooks.json` |
 | `bin/jsdd` | The CLI (bash 3.2 and awk; jq for JSON output and the headless runner; never Python: README, Requirements). It works on the git checkout of the current directory, or `$SDD_ROOT` |

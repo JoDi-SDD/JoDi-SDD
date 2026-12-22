@@ -34,7 +34,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - check: `bash tests/scenarios/run.sh 21 06 08`
   - Test first: with a working helper, a repeat stop today prints "made no progress" and ends the run. AC-17 needs no code; its steps guard what holds today.
 
-- [ ] **T6** Add the implementer helper and its agent → AC-13, AC-29
+- [x] **T6** Add the implementer helper and its agent → AC-13, AC-29
   - files: `skills/implement/references/sdd-implementer.md` (new), `agents/sdd-implementer.md` (new), `.github/scripts/sync-agents.sh`, `.github/scripts/check-skills.sh` (the helper's name in its patterns), `CONTRIBUTING.md` (Layout), `GLOSSARY.md` (Agent), `tests/scenarios/21-fresh-contexts.sh`
   - refs: "The implementer helper", D5, D8, D9
   - check: `bash tests/scenarios/run.sh 21 15 13`

@@ -246,3 +246,31 @@ hook protect-run-files.sh "{$from,\"tool_input\":{\"file_path\":\"$PWD/src.txt\"
 expect "Nobody can answer during this run" hook pre-ask-park.sh "{$from}"
 refuses hook pre-ask-park.sh "{$from}"
 auto run end 001 >/dev/null
+
+step "the helper's prompt: what it gets, what it reads, what it never does, and what it reports"
+cd "$KIT"
+prompt=skills/implement/references/sdd-implementer.md
+[ -f "$prompt" ] || fail "no $prompt"
+# says <file> <text...>: the file has each text.
+says() { local f=$1 t; shift; for t in "$@"; do grep -qF -- "$t" "$f" || fail "$f does not say: $t"; done; }
+says "$prompt" "**The task**, as written" "**The notes above the task list**" "**The plan's Deviations so far:**" \
+  '`specs/constitution.md` and the spec'"'"'s `spec.md`, `plan.md`, and `tasks.md`' "**On a later attempt:** what failed"
+says "$prompt" 'What `refs:` names' '`refs: none` means the task'"'"'s own text is enough' 'no `refs:` line is from an older plan: read `plan.md` whole' \
+  "Open anything else in those documents only when you need it"
+says "$prompt" "Do exactly this task" 'Claim, release, or tick a task (`jsdd claim`, `jsdd release`, `jsdd done`), or commit' "Edit anything in the spec's folder" \
+  'Edit `specs/constitution.md`, `docs/intent.md`, or `specs/jsdd.yml` in a run' "Start another helper, or ask the person anything"
+says "$prompt" "Result: done | stopped" "Files changed:" "Tests:" "Differences from the plan:" "New work found:" "What stopped it:"
+
+step "the plugin's agent is that prompt, may use any tool but two, and the core ships the prompt"
+bash .github/scripts/sync-agents.sh --check "$KIT" || fail "the agents are out of step"
+says agents/sdd-implementer.md "model: inherit" 'disallowedTools: ["Agent", "AskUserQuestion"]'
+grep -q '^tools:' agents/sdd-implementer.md && fail "a tools list would shut out the client's other tools"
+out=$(bash .github/scripts/check-skills.sh skills/implement 2>&1) || fail "check-skills failed: $out"
+# The core as it is on disk: a commit made of the work tree, in an index of its own.
+idx="$TMP/idx"; cp "$(git rev-parse --git-path index)" "$idx"
+tree=$(GIT_INDEX_FILE=$idx sh -c 'git add -A skills bin templates starters LICENSE && git write-tree')
+bash .github/scripts/bundle.sh "$(git -c user.name=s -c user.email=s@example.com commit-tree -m core "$tree")" "$TMP/core.tar.gz"
+mkdir "$TMP/core" && tar -xzf "$TMP/core.tar.gz" -C "$TMP/core"
+cmp "$prompt" "$TMP/core/$prompt" || fail "the core does not ship the helper's prompt"
+out=$(bash .github/scripts/check-skills.sh --tarball "$TMP/core" skills/implement 2>&1) || fail "check-skills failed on the core: $out"
+cd "$PROJ"

@@ -299,6 +299,11 @@ says "$TMP/part.md" "Never edit the project's code yourself" "one task to one he
   'Run `jsdd done <ID> <Tn>` yourself' 'a new helper' 'jsdd budget attempts_per_task' '(gate `implement.stuck`)' "before you hand out another task" \
   '`check: manual:`' '(gate `task.manual_check`)' '(gate `commit`)'
 
+step "a later attempt gets what the first one got, and an early stop has two reasons only"
+says "$TMP/part.md" "On a later attempt, all of the above again" "Stop sooner only when the failure shows that no attempt could pass" \
+  "the check contradicts the plan or the spec, or asks for something neither has" "say why no attempt could pass, and follow the rule for what you found"
+says "$skill" "when no attempt could pass (step 2a says when), by the rule below that fits"
+
 step "in a run, the budget is checked before each task is handed out"
 says "$TMP/part.md" 'While a run is open, run `jsdd run status <ID>` first' "hand out nothing more"
 says "$KIT/skills/auto/SKILL.md" "Check it between phases, and before each task handed to a helper"

@@ -18,7 +18,7 @@ In `autopilot` and `autonomous` mode (see the auto skill, `/jsdd:auto`), these r
 
 - **Plan approval** (gate `plan.approve`): passes when the spec folder has `checks.lock` and the changelog says the current plan (or its newest amendment) was approved by `auto: plan.approve`. Otherwise, approve it as the plan skill's (`/jsdd:plan`) autopilot rule does (reviewer rounds, then `jsdd freeze <ID>`), or park. The changelog line for `in-progress` is "Implementing (auto: plan.approve)."
 - **Stuck** (gate `implement.stuck`):
-  - A check fails: fix the code, never the check or the assertions of the tests it runs. Up to `jsdd budget attempts_per_task` attempts (a change, then `jsdd done`). Still failing: release the task, park at `implement.stuck` with the failing output in one line. While tasks are handed out (step 2a), each attempt is a helper's, and you count them.
+  - A check fails: fix the code, never the check or the assertions of the tests it runs. Up to `jsdd budget attempts_per_task` attempts (a change, then `jsdd done`). Still failing: release the task, park at `implement.stuck` with the failing output in one line. While tasks are handed out (step 2a), each attempt is a helper's, and you count them; park after the last one. Stop sooner, when no attempt could pass (step 2a says when), by the rule below that fits.
   - The plan is wrong: add a Deviation row starting `auto: implement.stuck:` with what changed and why, and change the design or tasks. A changed or new check needs the reviewer helper in `plan` mode (as the plan skill's step 4 starts it), told which tasks changed and why, to raise no blocking finding; then `jsdd freeze <ID> --accept <Tn>` for a changed check, or `jsdd freeze <ID>` for a new task. Otherwise park.
   - A decision the plan lacks: decide it only when nothing in the spec, the constitution, or `docs/decisions.md` bears on it and a user of the product would not notice the difference (a name, an internal structure); record it as a Deviation starting `auto: implement.stuck:`. Anything else parks.
   - Something only a person can do (credentials, an account, a paid service, a device): park.
@@ -73,15 +73,15 @@ For each task:
    - the task as written, its whole block;
    - the notes above the task list, and the plan's Deviations so far, as written;
    - the paths of `specs/constitution.md`, `spec.md`, `plan.md`, and `tasks.md`. Do not replace the documents with an excerpt or a summary: the helper opens what `refs:` names. Only when the task has no `refs:` line, tell it to read `plan.md` whole;
-   - whether a run is open;
-   - on a later attempt, the failing output, and which changes to undo first.
+   - whether a run is open.
+   - On a later attempt, all of the above again, and also the failing output and which changes to undo first. The new helper knows nothing of the attempt before it.
 
    For the first attempt at a task `routine:` lists, ask for the light model, when one is set and your client accepted it. Every other task, and every later attempt, runs on this session's model: ask for none. When your client cannot choose a helper's model, all of them do.
 5. Wait for its report, and do nothing else meanwhile. While a run is open, always start the helper in the background, where your client has the choice (in Claude Code, `run_in_background: true`), and end your turn until the report arrives: the run's limit on waiting covers only that. With a person present, either way will do.
 6. Look at what changed (`git status`, `git diff`) against the task and the report. Changes that do not belong to the task, or that touch the spec's folder, count as a failed attempt.
 7. Record what the report says, before the check: a row in the plan's Deviations for each difference from the plan, and a new task for new work the spec needs.
 8. Run `jsdd done <ID> <Tn>` yourself. For a `check: manual:` task, do the check or ask the user to (gate `task.manual_check`), then run it with `--manual`, as in step 2.
-9. If the check fails, step 6 did, or the helper stopped because the check still fails and it does not know why, start a new helper for the same task with what failed, up to `jsdd budget attempts_per_task` attempts in all, in every mode. Still failing: stop as step 2 says (gate `implement.stuck`).
+9. If the check fails, step 6 did, or the helper stopped because the check still fails and it does not know why, start a new helper for the same task with what failed, up to `jsdd budget attempts_per_task` attempts in all, in every mode. Still failing: stop as step 2 says (gate `implement.stuck`). Stop sooner only when the failure shows that no attempt could pass: the check contradicts the plan or the spec, or asks for something neither has. Then say why no attempt could pass, and follow the rule for what you found: the plan is wrong, or a decision is missing. A requirement the plan has, but the task's `refs:` left out, is no such case: add it to the task's `refs:`, and hand the task out again.
 10. Commit by the rule of step 2 (gate `commit`), then go on with the next task, unless a task ID was given.
 
 A helper that stopped for another reason has found that the plan is wrong, that a decision is missing, or that a person must act. Handle it by the rules at the end of step 2 (gates `implement.stuck` and `spec.change`), and update the documents, before you hand out another task. Then give the same task to a new helper.

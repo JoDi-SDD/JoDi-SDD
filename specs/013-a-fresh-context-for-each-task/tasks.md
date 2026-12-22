@@ -84,7 +84,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - check: `bash tests/scenarios/run.sh 21`
   - Test first: today a 19-digit number passes `jsdd mode --check`, and `jsdd context` prints a negative limit.
 
-- [ ] **T14** Say when to stop before every attempt is used, and give a later attempt every input → AC-13, AC-15 (A1/G1, A1/G3)
+- [x] **T14** Say when to stop before every attempt is used, and give a later attempt every input → AC-13, AC-15 (A1/G1, A1/G3)
   - files: `skills/implement/SKILL.md` (the stuck rule for runs, step 2a items 4 and 9), `tests/scenarios/21-fresh-contexts.sh`
   - refs: "The implement skill", A1-1
   - check: `bash tests/scenarios/run.sh 21 15`

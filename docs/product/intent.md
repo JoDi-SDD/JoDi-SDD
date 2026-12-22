@@ -23,7 +23,7 @@ The next milestone changes three things:
 
 - **An enforced spec schema.** `jsdd validate` checks each spec's frontmatter and structure, and a spec that fails cannot move to the next stage, so later settings such as tiers have something that enforces them.
 - **A lighter track for small changes** ([ROADMAP idea 2](../../ROADMAP.md#2-a-lighter-track-for-small-changes)). The four-step ceremony keeps the kit out of everyday small changes, which people do outside it as `[meta]` commits.
-- **A fresh subagent for each task** ([ROADMAP idea 3](../../ROADMAP.md#3-a-fresh-subagent-for-each-task)). Built by spec 013, off by default: a project turns it on, for autonomous runs too, to keep long runs from drifting.
+- **A fresh subagent for each task** ([ROADMAP idea 3](../../ROADMAP.md#shipped)). Built by spec 013, off by default: a project turns it on, for autonomous runs too, to keep long runs from drifting.
 
 ## Principles
 
@@ -47,4 +47,4 @@ See [ROADMAP.md](../../ROADMAP.md#considered-and-set-aside), "Considered and set
 
 ## Next milestone
 
-See [PLAN.md](../../PLAN.md) Phases 0 and 1.
+See [PLAN.md](../../PLAN.md) Phase 1.

@@ -46,12 +46,13 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - check: `bash tests/scenarios/run.sh 21 15 19`
   - Step 2 keeps its behavior: the scenario asserts the sentences R8 rests on, not the whole text. The light model is T10.
 
-- [ ] **T8** See tasks handed out for real, in throwaway projects → AC-9, AC-10, AC-11, AC-12, AC-14, AC-15, AC-16, AC-17, AC-27, AC-28
+- [x] **T8** See tasks handed out for real, in throwaway projects → AC-9, AC-10, AC-11, AC-12, AC-14, AC-15, AC-16, AC-17, AC-27, AC-28
   - files: `specs/013-a-fresh-context-for-each-task/tasks.md` (Evidence), and the file that has a fault the runs find
   - refs: "Test strategy" (the "Run" entries of these criteria), "Risks and unknowns"
   - check: manual: the owner agreed to the runs and their cost, and each "Run" entry of these criteria was seen to happen and is recorded in Evidence with the client's version
   - Load this checkout as the plugin in each project, and keep the specs tiny. For the long helper, write short waits into the task and keep its check quick: a check that sleeps would test the command timeout of `jsdd done` instead. Record that this helper ran in the background, so that the raised limit and the pause of AC-33 were seen too.
   - For AC-17, Evidence shows the hook's block message. If the helper declines the edit on its own, start a plain helper without the implementer's prompt in the same open run, and have it try.
+  - checked: the owner agreed to the runs; Claude ran them in throwaway projects and recorded each in Evidence (2026-12-22)
 
 - [ ] **T9** Ask for `refs:` and the routine mark in plans, and review them → AC-18, AC-23, AC-24
   - files: `templates/tasks.md`, `skills/plan/SKILL.md` (step 3, amend step 4), `skills/verify/references/sdd-reviewer.md` (plan mode, item 5), `agents/sdd-reviewer.md` (synced), `tests/scenarios/21-fresh-contexts.sh`
@@ -86,15 +87,15 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
 | AC-6 | | |
 | AC-7 | | |
 | AC-8 | | |
-| AC-9 | | |
-| AC-10 | | |
-| AC-11 | | |
-| AC-12 | | |
+| AC-9 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. none8: no `implement:` section, 8 tasks: `context: session`, no helper started, 8 tasks ticked and committed in the session |
+| AC-10 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. fresh3b: said the context is `fresh` and why; three helpers one after another, one task each; every `jsdd done` and commit by the coordinator; each helper opened the plan section its `refs:` names |
+| AC-11 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. auto8: `auto` with 8 tasks: T2 handed out with 7 left |
+| AC-12 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. named-auto: `auto`, 8 tasks, `/jsdd:implement 001 T1`: done in the session, with the reason; named-fresh: `fresh`: handed to a helper |
 | AC-13 | | |
-| AC-14 | | |
-| AC-15 | | |
-| AC-16 | | |
-| AC-17 | | |
+| AC-14 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. denied: a client denied helpers: said so and did both tasks in the session |
+| AC-15 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. failing5: `attempts_per_task: 2`; `jsdd done` failed on something the task's `refs:` left out; the coordinator recorded a Deviation, and a new helper got the failure and fixed it; ticked on the second attempt. failing2, failing4: a check no attempt could satisfy: parked at `implement.stuck`, unticked, after the first attempt. Every attempt used up, then stuck, was not seen live (Deviations, T8) |
+| AC-16 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. decision4: the helper stopped and reported the missing decision; the coordinator asked the person and handed out nothing more; decision-auto4: the same in autopilot, parked at `implement.stuck` |
+| AC-17 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. protected: in an open run, a helper's edit of `specs/constitution.md` was blocked by `protect-run-files.sh` ("A run never edits specs/constitution.md"); it did not work around it, and the run parked |
 | AC-18 | | |
 | AC-19 | | |
 | AC-20 | | |
@@ -104,8 +105,8 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
 | AC-24 | | |
 | AC-25 | | |
 | AC-26 | | |
-| AC-27 | | |
-| AC-28 | | |
+| AC-27 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. spent: the run's start set back 5 h after T1: `jsdd run status` said the budget is spent, no second helper started, the run ended as `budget` |
+| AC-28 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. long2: a helper in the background worked for over 11 minutes (seven 95 s commands); the session paused, was not sent back, and ticked both tasks; the client's own limit is 10 minutes |
 | AC-29 | | |
 | AC-30 | | |
 | AC-31 | | |

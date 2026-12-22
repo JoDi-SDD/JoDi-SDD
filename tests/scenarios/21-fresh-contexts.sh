@@ -293,7 +293,7 @@ step "in fresh contexts, it coordinates: one helper for each task, one at a time
 part "2a. Hand the tasks out"
 says "$TMP/part.md" "Never edit the project's code yourself" "one task to one helper, one helper at a time" 'also for tasks marked `[P]`' 'jsdd claim <ID> next' \
   "the task as written" "the notes above the task list" "the plan's Deviations so far" 'the paths of `specs/constitution.md`, `spec.md`, `plan.md`, and `tasks.md`' "Do not replace the documents with an excerpt" \
-  'No `refs:` line: tell it to read `plan.md` whole' "Wait for its report, and do nothing else meanwhile" "in the background" \
+  'Only when the task has no `refs:` line, tell it to read `plan.md` whole' "Wait for its report, and do nothing else meanwhile" "always start the helper in the background" "the helper stopped because the check still fails" \
   'Run `jsdd done <ID> <Tn>` yourself' 'a new helper' 'jsdd budget attempts_per_task' '(gate `implement.stuck`)' "before you hand out another task" \
   '`check: manual:`' '(gate `task.manual_check`)' '(gate `commit`)'
 

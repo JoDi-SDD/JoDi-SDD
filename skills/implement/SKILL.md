@@ -69,17 +69,17 @@ For each task:
 4. Start the implementer helper in a fresh context (prompt: `references/sdd-implementer.md`; in Claude Code, the `sdd-implementer` agent) with:
    - the task as written, its whole block;
    - the notes above the task list, and the plan's Deviations so far, as written;
-   - the paths of `specs/constitution.md`, `spec.md`, `plan.md`, and `tasks.md`. Do not replace the documents with an excerpt or a summary: the helper opens what `refs:` names. No `refs:` line: tell it to read `plan.md` whole;
+   - the paths of `specs/constitution.md`, `spec.md`, `plan.md`, and `tasks.md`. Do not replace the documents with an excerpt or a summary: the helper opens what `refs:` names. Only when the task has no `refs:` line, tell it to read `plan.md` whole;
    - whether a run is open;
    - on a later attempt, the failing output, and which changes to undo first.
-5. Wait for its report, and do nothing else meanwhile. While a run is open and your client has the choice, start the helper in the background and pause until the report arrives, so the run's limit on waiting holds.
+5. Wait for its report, and do nothing else meanwhile. While a run is open, always start the helper in the background, where your client has the choice (in Claude Code, `run_in_background: true`), and end your turn until the report arrives: the run's limit on waiting covers only that. With a person present, either way will do.
 6. Look at what changed (`git status`, `git diff`) against the task and the report. Changes that do not belong to the task, or that touch the spec's folder, count as a failed attempt.
 7. Record what the report says, before the check: a row in the plan's Deviations for each difference from the plan, and a new task for new work the spec needs.
 8. Run `jsdd done <ID> <Tn>` yourself. For a `check: manual:` task, do the check or ask the user to (gate `task.manual_check`), then run it with `--manual`, as in step 2.
-9. If the check fails, or step 6 did, start a new helper for the same task with what failed, up to `jsdd budget attempts_per_task` attempts in all, in every mode. Still failing: stop as step 2 says (gate `implement.stuck`).
+9. If the check fails, step 6 did, or the helper stopped because the check still fails and it does not know why, start a new helper for the same task with what failed, up to `jsdd budget attempts_per_task` attempts in all, in every mode. Still failing: stop as step 2 says (gate `implement.stuck`).
 10. Commit by the rule of step 2 (gate `commit`), then go on with the next task, unless a task ID was given.
 
-A helper that stopped has found that the plan is wrong, that a decision is missing, or that a person must act. Handle it by the rules at the end of step 2 (gates `implement.stuck` and `spec.change`), and update the documents, before you hand out another task. Then give the same task to a new helper.
+A helper that stopped for another reason has found that the plan is wrong, that a decision is missing, or that a person must act. Handle it by the rules at the end of step 2 (gates `implement.stuck` and `spec.change`), and update the documents, before you hand out another task. Then give the same task to a new helper.
 
 ## 3. Finish
 

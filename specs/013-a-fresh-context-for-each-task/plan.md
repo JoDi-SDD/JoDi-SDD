@@ -221,7 +221,7 @@ Source: verify-report.md round 1, approved by JoDi27, in the session, 2026-12-22
 
 | # | Decision | Alternatives | Why |
 | --- | --- | --- | --- |
-| A1-1 | G1: write the early stop into the spec and the skill, with the two cases that allow it | Always use every attempt; keep only the Deviation | The owner chose it. An attempt that cannot pass costs tokens and hides that a person is needed |
+| A1-1 | G1: write the early stop into the spec and the skill, with the two cases that allow it | Always use every attempt; keep only the Deviation | The owner chose it. An attempt that cannot pass costs tokens and hides that a person is needed. An early stop then follows the rule for what it found: the plan is wrong, or a decision is missing. Work in the session is unchanged (R8) |
 | A1-2 | G2: refuse the value in `jsdd mode --check` | Cap it silently in `jsdd context` | Every other bad value is refused with its line. Leading zeros are not counted as digits: `008` is 8 |
 
 #### Constitution check
@@ -237,7 +237,7 @@ Source: verify-report.md round 1, approved by JoDi27, in the session, 2026-12-22
 | Acceptance criterion | Verified by |
 | --- | --- |
 | AC-8 | 21: 9 and 10 digits, a 19-digit number, and `000000000008` |
-| AC-13, AC-15 | 21, text: a later attempt gets the same inputs and the failure; the two cases of an early stop. Run (T16): `attempts_per_task: 2`, a check that fails twice on things the plan has, in sections the task's `refs:` leave out. The early stop was seen in failing2 and failing4 (T8) |
+| AC-13, AC-15 | 21, text: a later attempt gets the same inputs and the failure; the two cases of an early stop. Run (T16): `attempts_per_task: 2` and a check in stages, which reports only its first unmet requirement: the first attempt fails on one the plan has in a section the `refs:` leave out, the second meets it and fails on the next, in another such section. The second helper's start text has every input of the first. A second run has a check that asks for something the plan does not have, and stops early, saying why |
 | AC-22 | 21: the example task in `docs/first-feature.md` has a `refs:` line, and `ROADMAP.md` no longer lists idea 3 as open |
 
 #### Risks

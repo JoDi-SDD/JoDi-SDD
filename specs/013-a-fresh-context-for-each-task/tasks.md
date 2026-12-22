@@ -78,7 +78,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
 
 ### A1 · Follow-up from verify round 1
 
-- [ ] **T13** Refuse a `fresh_from` with more than 9 digits → AC-8 (A1/G2)
+- [x] **T13** Refuse a `fresh_from` with more than 9 digits → AC-2, AC-8 (A1/G2)
   - files: `bin/jsdd` (`config_errors`), `tests/scenarios/21-fresh-contexts.sh`
   - refs: "The `implement:` section", A1-2
   - check: `bash tests/scenarios/run.sh 21`
@@ -91,15 +91,15 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - Test first, on the skill's text.
 
 - [ ] **T15** Bring the roadmap and the first-feature guide up to date → AC-22 (A1/G4)
-  - files: `ROADMAP.md`, `docs/first-feature.md`, `tests/scenarios/21-fresh-contexts.sh`
+  - files: `ROADMAP.md` ("Built so far" of the autonomous mode, its M0 list, and "Suggested order"), `docs/first-feature.md`, `tests/scenarios/21-fresh-contexts.sh`
   - refs: none
   - check: `bash tests/scenarios/run.sh 21`
-  - Test first: the example task has a `refs:` line, and "Still open" does not list idea 3.
+  - Test first: the example task has a `refs:` line, and no list of the roadmap has idea 3 as open.
 
 - [ ] **T16** See every attempt used up in a live run → AC-15 (A1/G1)
   - files: `specs/013-a-fresh-context-for-each-task/tasks.md` (Evidence), and the file that has a fault the run finds
   - refs: "A1 · Verify round 1"
-  - check: manual: with `attempts_per_task: 2`, a live run was seen to make two attempts, the second with the failing output, and then follow `implement.stuck` with the task unticked; recorded in Evidence
+  - check: manual: with `attempts_per_task: 2`, a live run was seen to make two attempts, the second with the failing output, and then follow `implement.stuck` with the task unticked; a second one stopped early and said why no attempt could pass; both recorded in Evidence
 
 ## Evidence
 

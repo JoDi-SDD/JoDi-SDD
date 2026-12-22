@@ -19,7 +19,7 @@ config() {
 step "the implement: section: a valid one passes, whole or in part"
 config "context: auto         # when to use fresh contexts" "fresh_from: 3" 'light_model: "haiku"'
 expect "specs/jsdd.yml: ok" jsdd mode --check
-for l in "context: session" "context: fresh" "fresh_from: 1" "light_model: some-model-1.2"; do
+for l in "context: session" "context: fresh" "fresh_from: 1" "fresh_from: 999999999" "fresh_from: 000000000008" "light_model: some-model-1.2"; do
   config "$l"
   jsdd mode --check >/dev/null || fail "--check refused '$l': $(jsdd mode --check)"
 done
@@ -39,7 +39,7 @@ mistake() {
 }
 mistake "contexts: fresh" "unknown key 'contexts' in implement (its keys: context, fresh_from, light_model)"
 mistake "context: always" "implement.context: 'always' is not one of session, auto, fresh"
-for v in 0 00 -1 2.5 many; do mistake "fresh_from: $v" "implement.fresh_from: '$v' is not a whole number of 1 or more"; done
+for v in 0 00 -1 2.5 many 1000000000 9223372036854775808; do mistake "fresh_from: $v" "implement.fresh_from: '$v' is not a whole number from 1 to 999999999"; done
 mistake "light_model: two words" "implement.light_model: 'two words' must be one word"
 mistake "light_model:" "sections are one level deep: implement.light_model needs a value"
 mistake 'light_model: ""' "sections are one level deep: implement.light_model needs a value"
@@ -91,6 +91,8 @@ config "context: auto" "fresh_from: 3"
 tasks 2; context "context: session"
 tasks 3; context "context: fresh" "why: 3 unfinished tasks, and fresh contexts start at 3"
 tasks 1; context "why: 1 unfinished task, and fresh contexts start at 3"
+config "context: auto" "fresh_from: 999999999"; context "context: session" "why: 1 unfinished task, and fresh contexts start at 999999999"
+config "context: auto" "fresh_from: 000000000008"; context "context: session" "why: 1 unfinished task, and fresh contexts start at 8"
 
 step "a task done on another branch, not ticked here, does not count"
 tasks 3

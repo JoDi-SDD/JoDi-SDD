@@ -2725,7 +2725,10 @@ config_errors() {
         elif [ "$s" = implement ]; then
           case $k in
             context) is_context "$v" || echo "$f:$n: implement.context: '$v' is not one of session, auto, fresh" ;;
-            fresh_from) case $v in *[!0-9]*) false ;; *[1-9]*) ;; *) false ;; esac || echo "$f:$n: implement.fresh_from: '$v' is not a whole number of 1 or more" ;;
+            fresh_from)
+              # At most 9 digits after any leading zeros: more could overflow shell arithmetic.
+              m=${v#"${v%%[!0]*}"}
+              case $m in ""|*[!0-9]*|??????????*) echo "$f:$n: implement.fresh_from: '$v' is not a whole number from 1 to 999999999" ;; esac ;;
             light_model) case $v in *[[:space:]]*) echo "$f:$n: implement.light_model: '$v' must be one word, a model name your client knows" ;; esac ;;
             *) echo "$f:$n: unknown key '$k' in implement (its keys: context, fresh_from, light_model)" ;;
           esac

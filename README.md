@@ -105,7 +105,7 @@ Then follow [Your first feature](docs/first-feature.md) on a new project, or [Ex
 | `/jsdd:specify <idea, PLAN item, ID, or #n>` | Creates or refines a feature spec; with ticketing on, drafts one from a GitHub issue |
 | `/jsdd:spike <topic or ID> [notes]` | Runs a spike: research first, then questions for you |
 | `/jsdd:plan <ID>` | Approves the spec, then writes the plan and tasks; after a verification with gaps, plans the fixes as an amendment |
-| `/jsdd:implement <ID> [task]` | Works through the tasks |
+| `/jsdd:implement <ID> [task]` | Works through the tasks, in one session or [each in a fresh context](starters/specs/README.md#fresh-contexts-for-tasks) |
 | `/jsdd:baseline <area or ID>` | Records how an area of existing code works today, checked by its existing tests |
 | `/jsdd:verify <ID>` | Checks the acceptance criteria (or a spike's answers) and the code against the spec, then closes it, or reports gaps for your approval |
 | `/jsdd:auto <ID>` | In autopilot or autonomous mode: runs a spec through plan, implement, and verify to a pull request without asking you anything; parks what only you can decide |

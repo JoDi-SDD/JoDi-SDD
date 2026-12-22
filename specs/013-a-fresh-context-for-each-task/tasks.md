@@ -71,7 +71,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - Set up the projects as in T8.
   - checked: the owner agreed to the runs; Claude ran them in throwaway projects and recorded each in Evidence (2026-12-22)
 
-- [ ] **T12** Describe it in the workflow guide and the changelog → AC-22
+- [x] **T12** Describe it in the workflow guide and the changelog → AC-22
   - files: `starters/specs/README.md`, `specs/README.md` (refreshed with `jsdd init`), `README.md`, `CHANGELOG.md` (Unreleased, with the upgrade order), `docs/autonomous-mode.md`, `ROADMAP.md` (idea 3 built), `specs/constitution.md` (Project specifics: 21 scenarios), `tests/scenarios/21-fresh-contexts.sh`
   - refs: "Documentation", "Risks and unknowns"
   - check: `bash tests/scenarios/run.sh 21 12 20`

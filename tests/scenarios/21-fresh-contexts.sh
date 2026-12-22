@@ -326,3 +326,14 @@ says "$TMP/part.md" "**The light model.** Only when step 2a applies, \`light mod
 step "only the first attempt at a routine task asks for it"
 part "2a. Hand the tasks out"
 says "$TMP/part.md" 'the first attempt at a task `routine:` lists' "Every other task, and every later attempt, runs on this session's model: ask for none" "your client cannot choose a helper's model"
+
+step "the workflow guide and the changelog say how to turn it on, and to upgrade first"
+g="$KIT/starters/specs/README.md"
+says "$g" "## Fresh contexts for tasks" "**It is off by default.**" "context: auto         # session (default) | auto | fresh" "fresh_from: 8" "light_model: sonnet" \
+  "SDD_CONTEXT=fresh" '`jsdd context 003`' '`- routine: yes`' "git config jsdd.lightModel haiku" "SDD_LIGHT_MODEL=haiku" \
+  "must be a name your client accepts for a helper" "never your git config" "needs the new version before the section is committed"
+says "$KIT/CHANGELOG.md" "**Each task can run in a fresh context.**" "an older kit reports \`specs/jsdd.yml\` as invalid, and then every gate asks"
+# The guide's own example is a valid section.
+{ echo "version: 1"; awk '/^implement:/ { on = 1 } /^```/ { on = 0 } on' "$g"; } >specs/jsdd.yml
+expect "specs/jsdd.yml: ok" jsdd mode --check
+context "setting: auto (specs/jsdd.yml)" "light model: sonnet (specs/jsdd.yml)"

@@ -54,6 +54,8 @@ If most specs would park at the first open question, answer those with `/jsdd:sp
 
 **7. Read the results.** The loop writes `specs/runs/<date>-<n>.md` with what each spec ended as, what is waiting for you, every product decision it made, and a short digest. Start with "Waiting for you": each parked spec says what you need to decide. Settle it, run `jsdd unpark <ID>`, and the next run picks the spec up again. Then go through the **Assumed** section of `docs/decisions.md`: each `AS-nn` row is a product decision a run made, with its class, its basis, and what undoing it would cost. Confirm it (it becomes a DEC row, which later runs cite) or reject it (remove it, and add a BACKLOG item or a spec to undo it). Then review the pull requests, reading the product decisions and deviations first.
 
+**Long specs.** A run builds a spec's tasks in one session unless the project says otherwise. With `implement:` and `context: auto` in `specs/jsdd.yml`, a run hands each task of a long spec to a helper in a fresh context, so it does not drift as its context fills ([how it works](../starters/specs/README.md#fresh-contexts-for-tasks)). The run's budget is checked before each task is handed out, so a run can go over it by the task in progress. `jsdd auto run` lets the session wait for a helper as long as the run may last. If you start `claude -p "/jsdd:auto <ID>"` yourself, set `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` too: without it, Claude Code stops a helper after 10 minutes.
+
 ## What a run never does
 
 - Tick a task or criterion without its check passing, or change a check after the plan was approved, unless the reviewer accepts a recorded Deviation.

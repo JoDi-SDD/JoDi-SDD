@@ -36,6 +36,8 @@ It still cites requirements and shows in `jsdd coverage`.
 
 **Shape:** for each task, the main session gives an implementer subagent the spec, the relevant plan excerpt, and the acceptance criteria. The main session only coordinates: it claims tasks (`jsdd claim <ID> next`), hands them out, and runs `jsdd done`.
 
+**Built:** spec [013](specs/013-a-fresh-context-for-each-task/spec.md), off by default (`implement.context` in `specs/jsdd.yml`). The helper gets its task and follows its `refs:` instead of an excerpt. Helpers work one at a time; several at once is in [BACKLOG.md](BACKLOG.md).
+
 ### 4. Drift detection after `done`
 
 *From Kiro and Tessl.*

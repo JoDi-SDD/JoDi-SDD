@@ -37,7 +37,7 @@ In `config_errors`, `implement` is a known section next to `tickets` and the mod
 | Key | Accepted | Message otherwise |
 | --- | --- | --- |
 | `context` | `session`, `auto`, `fresh` | `implement.context: 'x' is not one of session, auto, fresh` |
-| `fresh_from` | a whole number of 1 or more | `implement.fresh_from: 'x' is not a whole number of 1 or more` |
+| `fresh_from` | a whole number from 1 to 999999999 (changed in A1) | `implement.fresh_from: 'x' is not a whole number from 1 to 999999999` |
 | `light_model` | one word | `implement.light_model: 'x' must be one word, a model name your client knows` |
 
 An unknown key names the three. `implement: x` on one line says that it is a section. An empty value is already refused by `config_lines`. The two messages that list the known sections and top-level keys name `implement` too.
@@ -91,7 +91,7 @@ Step 2 stays as it is, for the session. A new step 2a, "Hand the tasks out", rep
 4. Start the implementer helper with the inputs above, and wait for its report, doing nothing else meanwhile. With a person present, either way of waiting will do. In a run, start it in the background and pause until the report arrives, where the client has the choice: that is the wait the run's limit covers.
 5. Look at the changes: they belong to the task, and touch nothing the helper may not edit. Changes that do not are a failed attempt, and the next helper is told first which ones to undo.
 6. Record what the report says differs from the plan as Deviations, and new work as new tasks.
-7. `jsdd done`. On a failure, a new helper gets the output, up to `jsdd budget attempts_per_task` attempts; then gate `implement.stuck`.
+7. `jsdd done`. On a failure, a new helper gets the output, up to `jsdd budget attempts_per_task` attempts; then gate `implement.stuck`, or sooner when no attempt could pass (changed in A1).
 8. Commit by the rule of step 2, then take the next task.
 
 A helper that stopped is handled by the skill's existing rules (gates `implement.stuck` and `spec.change`) before the next task. The coordinator edits the spec's documents and never the project's code.
@@ -205,3 +205,41 @@ The workflow guide (`starters/specs/README.md`, then `jsdd init` for this projec
 | T11 | The reviewer's plan report gains a References table, one row for each task, and the plan skill fixes every entry it marks | With the rule alone, one review in three saw a missing reference; with the table, three in three |
 
 ## Amendments
+
+### A1 · Verify round 1 (2026-12-22)
+
+Source: verify-report.md round 1, approved by JoDi27, in the session, 2026-12-22.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Change the spec (option a), and see every attempt used up in a live run | spec.md R17 and AC-15 reworded; T14 (the skill's text), T16 (the run) |
+| G2 | Fix the code: refuse a `fresh_from` with more than 9 digits | spec.md R7 reworded; T13 |
+| G3 | Fix the skill's text: a later attempt gets every input of the first | T14 |
+| G4 | Fix the documents | T15 |
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A1-1 | G1: write the early stop into the spec and the skill, with the two cases that allow it | Always use every attempt; keep only the Deviation | The owner chose it. An attempt that cannot pass costs tokens and hides that a person is needed |
+| A1-2 | G2: refuse the value in `jsdd mode --check` | Cap it silently in `jsdd context` | Every other bad value is refused with its line. Leading zeros are not counted as digits: `008` is 8 |
+
+#### Constitution check
+
+| Article | How the amendment complies |
+| --- | --- |
+| P1 | An early stop never ticks a task: it leaves it unticked and goes to a gate |
+| Art. 2 | Each fix has a scenario step that fails on the code as it is now; the end of the attempts is a recorded live run |
+| Art. 4 | R7, R17, and AC-15 changed before the code |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-8 | 21: 9 and 10 digits, a 19-digit number, and `000000000008` |
+| AC-13, AC-15 | 21, text: a later attempt gets the same inputs and the failure; the two cases of an early stop. Run (T16): `attempts_per_task: 2`, a check that fails twice on things the plan has, in sections the task's `refs:` leave out. The early stop was seen in failing2 and failing4 (T8) |
+| AC-22 | 21: the example task in `docs/first-feature.md` has a `refs:` line, and `ROADMAP.md` no longer lists idea 3 as open |
+
+#### Risks
+
+- The second helper in T16 may read the whole plan and pass. Then the attempts are not used up: the run is repeated with the requirement in a place the failure does not point to.

@@ -2,7 +2,7 @@
 id: 013
 title: "A fresh context for each task"
 type: feature
-status: in-progress
+status: planned
 phase: 1
 depends_on: []
 refs: ["PLAN.md A fresh context for each task", "BACKLOG.md ND-03", "ROADMAP.md idea 3", "FR-SPEC-17", "FR-SPEC-24", "FR-SPEC-25", "FR-SPEC-38", "FR-SPEC-39", "FR-AUTO-02", "FR-AUTO-11"]
@@ -108,7 +108,7 @@ A team sets `light_model`. The plan marks two documentation tasks as routine, th
 - **R5** (FR-SPEC-38) If a spec has no task list, then `jsdd context` shall say so and exit non-zero.
 - **R6** (FR-SPEC-38) While the context setting is `session` and the project sets `fresh_from` or `light_model`, `jsdd context` shall say that those keys have no effect.
 - **R32** (FR-SPEC-38) `jsdd auto run` shall pass the context and light-model overrides of its environment on to the session it starts. The `cloud` profile shall set neither, so a cloud run follows the project's setting unless its environment says otherwise.
-- **R7** (FR-AUTO-02) When the `implement:` section has an unknown key, a `context` outside the three values, a `fresh_from` that is not a whole number of 1 or more, or a `light_model` that is empty or not a single word, the system shall treat `specs/jsdd.yml` as invalid, as for any other config rule: every gate asks, `jsdd mode --check` lists the problem with its line and exits 2, and the board says that the config is invalid.
+- **R7** (FR-AUTO-02) When the `implement:` section has an unknown key, a `context` outside the three values, a `fresh_from` that is not a whole number from 1 to 999999999, or a `light_model` that is empty or not a single word, the system shall treat `specs/jsdd.yml` as invalid, as for any other config rule: every gate asks, `jsdd mode --check` lists the problem with its line and exits 2, and the board says that the config is invalid.
 
 **Working through the tasks**
 
@@ -125,7 +125,7 @@ A team sets `light_model`. The plan marks two documentation tasks as routine, th
 - **R14** (FR-SPEC-25) While the context is `fresh`, the coordinating session shall claim each task, hand it out, look at the changes against the task, run `jsdd done`, record deviations and new tasks, and commit under the same rule as today. It shall not edit the project's code itself.
 - **R15** (FR-SPEC-25) A helper shall do only its task, and shall not claim, release, or tick a task, commit, edit the spec's documents, edit in an unattended run the files a run may not edit, start another helper, or ask the person anything.
 - **R16** (FR-SPEC-25) When a helper ends, it shall report the files it changed, the tests it added and ran with their results, every way the work differs from the plan, any new work it found, and what stopped it, if anything did.
-- **R17** (FR-SPEC-25) If `jsdd done` fails, then the coordinator shall give the failing output to a helper for another attempt, up to `jsdd budget attempts_per_task` attempts in every mode, and then treat the task as stuck (gate `implement.stuck`).
+- **R17** (FR-SPEC-25) If `jsdd done` fails, then the coordinator shall give the failing output to a new helper for another attempt, up to `jsdd budget attempts_per_task` attempts in every mode, and then treat the task as stuck (gate `implement.stuck`). It shall treat the task as stuck sooner only when the failure shows that no attempt could pass, because the check contradicts the plan or the spec, or asks for something neither has, and shall say so.
 - **R18** (FR-SPEC-25) If a helper reports that the plan is wrong, a decision is missing, or a person must act, then the coordinator shall handle it by the rule the skill already has for that case, before it hands out another task.
 - **R19** (FR-SPEC-25) While an unattended run is open, the protections on the session shall hold for its helpers too: the files a run may not edit, and the block on questions.
 - **R29** (FR-SPEC-25) While an unattended run is open, the coordinator shall check the run's budget before it hands out each task, and hand out none once it is spent.
@@ -162,7 +162,7 @@ A team sets `light_model`. The plan marks two documentation tasks as routine, th
 - **AC-12** Given `context: auto` and a spec with 8 unfinished tasks, when the skill is started for one named task, then it does it in the session; with `context: fresh`, it hands it over (R10).
 - **AC-13** Given the text a helper is started with, when it is read, then it holds the task, the notes above the task list, the Deviations, and the four paths; tells the helper to open what the task refers to first and the rest only when needed; states what R15 forbids; and asks for the report of R16 (R12, R15, R16).
 - **AC-14** Given a client with no fresh contexts, when the context is `fresh`, then the skill says so and works in the session (R13).
-- **AC-15** Given a task whose check keeps failing, when `attempts_per_task` is 2, then the second attempt gets the failing output, and after it the skill follows `implement.stuck` and leaves the task unticked (R17).
+- **AC-15** Given a task whose check keeps failing on things the plan asks for, when `attempts_per_task` is 2, then the second attempt gets the failing output, and after it the skill follows `implement.stuck` and leaves the task unticked. Given a check that contradicts the plan, or asks for something neither the plan nor the spec has, then the skill may follow `implement.stuck` after the first attempt, and says why no attempt could pass (R17).
 - **AC-16** Given a helper that reports a missing decision, when the mode is manual, then the coordinator asks the person before it hands out another task; in an unattended run it follows the gate (R18).
 - **AC-17** Given an open unattended run, when a helper tries to edit `specs/constitution.md` or to ask a question, then it is blocked as the session would be (R19).
 - **AC-18** Given a plan with a routine mark on a task that leaves a design choice open, when the reviewer reviews the plan, then it raises a finding on the mark; the plan skill and the task template say when a task may be marked (R20, R21).
@@ -233,3 +233,8 @@ ND-03 also leaves to the plan whether `claim` and `done` refuse a spec that is n
 - 2026-12-22 Planning (sdd-reviewer plan round 1): R30 bounds the wait for each helper, not the whole run; R15 names the files a run may not edit.
 - 2026-12-22 Planned: plan.md and tasks.md (12 tasks), after two sdd-reviewer plan rounds, the second with no blocking finding; DEC-25 (settles ND-03) and DEC-26 recorded.
 - 2026-12-22 Implementing (plan approved by running /jsdd:implement).
+- 2026-12-22 Verification round 1 found gaps; spec changes approved (G1, G2), see verify-report.md.
+- 2026-12-22 Verify round 1/G1: R17 and AC-15 say when the coordinator may stop before every attempt is used.
+- 2026-12-22 Verify round 1/G2: R7 gives `fresh_from` an upper limit, so that a very large number cannot turn negative.
+- 2026-12-22 Approved as revised (JoDi27, in the session, by approving the fixes).
+- 2026-12-22 Planned: amendment A1 in plan.md for verification round 1 (T13 to T16).

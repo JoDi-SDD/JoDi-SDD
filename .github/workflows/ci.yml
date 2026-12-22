@@ -1,14 +1,19 @@
-# Checks every pull request and push to main: the plugin manifests, shellcheck
+# Checks every pull request: the plugin manifests, shellcheck
 # on the scripts, and a smoke test and the scenario tests of jsdd and the hooks on Linux, on macOS,
 # whose stock bash is 3.2, and on Windows in Git Bash, as Claude Code runs them.
 # The required checks are lint and smoke (ubuntu-latest, macos-latest,
 # windows-latest); keep those names when changing the jobs.
 name: CI
 
+# Not on pushes to main: its ruleset requires these checks on a pull request that
+# is up to date with main, so a merge has already been tested.
 on:
   pull_request:
-  push:
-    branches: [main]
+
+# A new push to a pull request cancels its older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

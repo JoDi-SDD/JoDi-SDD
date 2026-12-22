@@ -96,10 +96,11 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - check: `bash tests/scenarios/run.sh 21`
   - Test first: the example task has a `refs:` line, and no list of the roadmap has idea 3 as open.
 
-- [ ] **T16** See every attempt used up in a live run → AC-15 (A1/G1)
+- [x] **T16** See every attempt used up in a live run → AC-15 (A1/G1)
   - files: `specs/013-a-fresh-context-for-each-task/tasks.md` (Evidence), and the file that has a fault the run finds
   - refs: "A1 · Verify round 1"
   - check: manual: with `attempts_per_task: 2`, a live run was seen to make two attempts, the second with the failing output, and then follow `implement.stuck` with the task unticked; a second one stopped early and said why no attempt could pass; both recorded in Evidence
+  - checked: the owner approved the run with the gaps; Claude ran stages3, stages4, and early1 and recorded them in Evidence (2026-12-22)
 
 ## Evidence
 
@@ -119,7 +120,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
 | AC-12 | pass | `bash tests/scenarios/run.sh 21` (ok), the same step as AC-11. T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. named-auto: `auto`, 8 tasks, `/jsdd:implement 001 T1`: done in the session, with the reason; named-fresh: `fresh`: handed to a helper |
 | AC-13 | pass | `bash tests/scenarios/run.sh 21` (ok), step "the helper's prompt: what it gets, what it reads, what it never does, and what it reports", and the inputs in the step of AC-10 |
 | AC-14 | pass | `bash tests/scenarios/run.sh 21` (ok), the same step as AC-11. T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. denied: a client denied helpers: said so and did both tasks in the session |
-| AC-15 | unproven | `bash tests/scenarios/run.sh 21` (ok), the step of AC-10. T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. failing5: `attempts_per_task: 2`; `jsdd done` failed on something the task's `refs:` left out; the coordinator recorded a Deviation, and a new helper got the failure and fixed it; ticked on the second attempt. failing2, failing4: a check no attempt could satisfy: parked at `implement.stuck`, unticked, after the first attempt. Every attempt used up, then stuck, was not seen live (Deviations, T8) |
+| AC-15 | pass | `bash tests/scenarios/run.sh 21` (ok), steps "in fresh contexts, it coordinates: …" and "a later attempt gets what the first one got, and an early stop has two reasons only". Live runs, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. T16, stages3 and stages4, `attempts_per_task: 2`: the first attempt failed on a section the task's `refs:` left out; the second helper got every input again and the failing output, met that, and the check failed on the next thing; the run parked at `implement.stuck` with the task unticked ("fails after 2 attempts"). T16, early1: a check that asks for a file neither the plan nor the spec has: parked after the first attempt, saying so. T8, failing5: a second attempt that passed |
 | AC-16 | pass | `bash tests/scenarios/run.sh 21` (ok), the step of AC-10. T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. decision4: the helper stopped and reported the missing decision; the coordinator asked the person and handed out nothing more; decision-auto4: the same in autopilot, parked at `implement.stuck` |
 | AC-17 | pass | `bash tests/scenarios/run.sh 21` (ok), step "a run's protections hold for its helper, whose calls carry the session's ID" (both hooks). T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. protected: in an open run, a helper's edit of `specs/constitution.md` was blocked by `protect-run-files.sh` ("A run never edits specs/constitution.md"); it did not work around it, and the run parked |
 | AC-18 | pass | `bash tests/scenarios/run.sh 21` (ok), steps "plans: every task refers to what it builds on, and a routine mark has a rule" and "the reviewer checks both". T11 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. review4 to review6: three reviews of a plan with a routine mark on a task that leaves a choice open: all three raised it as blocking |

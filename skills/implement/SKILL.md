@@ -62,7 +62,7 @@ When reality disagrees with the documents, update them before the code (Article 
 
 ## 2a. Hand the tasks out (fresh contexts)
 
-You coordinate: you give one task to one helper, one helper at a time, also for tasks marked `[P]`. You claim, check, record, and commit. Never edit the project's code yourself; you do edit the spec's documents. When the user has not asked for commits, suggest once, before the first task, a commit after each one: it keeps each helper's changes apart.
+You coordinate: you give one task to one helper, one helper at a time, also for tasks marked `[P]`. You claim, check, record, and commit. Never edit the project's code yourself, or change its files in any other way, however small the thing that is missing (a line, a name, a file's mode): it is the next attempt's work. You do edit the spec's documents. When the user has not asked for commits, suggest once, before the first task, a commit after each one: it keeps each helper's changes apart.
 
 For each task:
 

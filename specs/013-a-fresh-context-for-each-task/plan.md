@@ -203,6 +203,9 @@ The workflow guide (`starters/specs/README.md`, then `jsdd init` for this projec
 | T8 | In a run, the skill says always to start the helper in the background, and names the client's option as the Claude Code alternative | One run started it in the foreground, where the run's limit on waiting does not hold |
 | T8 | The coordinator may stop before `attempts_per_task` is used up when no attempt could pass (the check contradicts the plan) | It did so in every such run, and R17 says "up to". Using up every attempt was therefore never seen live; the number is asserted on the skill's text |
 | T11 | The reviewer's plan report gains a References table, one row for each task, and the plan skill fixes every entry it marks | With the rule alone, one review in three saw a missing reference; with the table, three in three |
+| T8 | Replaced by A1: using up every attempt was seen in T16, and the early stop is now in R17 and the skill | Verify round 1, G1 |
+| T14 | A requirement the plan has but the task's `refs:` left out is named as no reason to stop early: the coordinator adds it to the `refs:` and goes on with the next attempt | It is the likely mistake, and a run could take it for a wrong plan |
+| T16 | The skill also forbids the coordinator any other change to the project's files, such as a file's mode | In the first two runs of T16 (stages1, stages2) it set a mode itself, which R14 does not allow; in the two after the change it did not |
 
 ## Amendments
 

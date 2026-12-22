@@ -206,6 +206,7 @@ The workflow guide (`starters/specs/README.md`, then `jsdd init` for this projec
 | T8 | Replaced by A1: using up every attempt was seen in T16, and the early stop is now in R17 and the skill | Verify round 1, G1 |
 | T14 | A requirement the plan has but the task's `refs:` left out is named as no reason to stop early: the coordinator adds it to the `refs:` and goes on with the next attempt | It is the likely mistake, and a run could take it for a wrong plan |
 | T16 | The skill also forbids the coordinator any other change to the project's files, such as a file's mode | In the first two runs of T16 (stages1, stages2) it set a mode itself, which R14 does not allow; in the two after the change it did not |
+| A2/G5 | In T16, the second attempt did not fail on another section of the plan, as A1's test strategy has it. After stages1 and stages2 passed on their second attempt, the test's check was changed to end in a failure that nothing can fix, and stages3 and stages4 ran against that | A second helper that gets the failing output usually succeeds. What was to be seen is what follows the last attempt, and that was seen. In stages3 and stages4 the helper had set the file's mode, so the coordinator had no occasion to: the T16 rule on changing files rests on the skill's text and scenario 21 |
 
 ## Amendments
 
@@ -246,3 +247,11 @@ Source: verify-report.md round 1, approved by JoDi27, in the session, 2026-12-22
 #### Risks
 
 - The second helper in T16 may read the whole plan and pass. Then the attempts are not used up: the run is repeated with the requirement in a place the failure does not point to.
+
+### A2 · Verify round 2 (2026-12-22)
+
+Source: verify-report.md round 2, approved by JoDi27, in the session, 2026-12-22.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G5 | Record a Deviation (option a) | Deviations row A2/G5 |

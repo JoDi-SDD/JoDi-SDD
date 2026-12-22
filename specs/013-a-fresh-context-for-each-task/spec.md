@@ -2,7 +2,7 @@
 id: 013
 title: "A fresh context for each task"
 type: feature
-status: in-progress
+status: done
 phase: 1
 depends_on: []
 refs: ["PLAN.md A fresh context for each task", "BACKLOG.md ND-03", "ROADMAP.md idea 3", "FR-SPEC-17", "FR-SPEC-24", "FR-SPEC-25", "FR-SPEC-38", "FR-SPEC-39", "FR-AUTO-02", "FR-AUTO-11"]
@@ -239,3 +239,5 @@ ND-03 also leaves to the plan whether `claim` and `done` refuse a spec that is n
 - 2026-12-22 Approved as revised (JoDi27, in the session, by approving the fixes).
 - 2026-12-22 Planned: amendment A1 in plan.md for verification round 1 (T13 to T16).
 - 2026-12-22 Implementing amendment A1 (approved by JoDi27 with the fixes), after one sdd-reviewer plan round with no blocking finding.
+- 2026-12-22 Verification round 2 found one gap (G5, a record); a Deviation approved (JoDi27, in the session) and recorded as amendment A2.
+- 2026-12-22 Done: verification round 3 converged (33 acceptance criteria pass, the full suite passes on 80835ed); capability changes merged into docs/product/capabilities/spec.md and auto.md.

@@ -10,13 +10,14 @@ Last changed: 003 (2026-12-03)
 
 **Proven by:** AC-1: `bash tests/scenarios/run.sh 05 06 09`
 
-## FR-AUTO-02 · When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values, a `tickets:` section whose only key is `system: github`), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid.
+## FR-AUTO-02 · When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values, a `tickets:` section whose only key is `system: github`, the keys and values of an `implement:` section), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid.
 
-Last changed: 006 (2026-12-03)
+Last changed: 013 (2026-12-22)
 
 - When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values, and a `tickets:` section whose only key is `system` with the value `github`), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid. (`bin/jsdd config_lines, config_errors, cmd_mode`)
+- When the `implement:` section has an unknown key, a `context` outside the three values, a `fresh_from` that is not a whole number from 1 to 999999999, or a `light_model` that is empty or not a single word, the system shall treat `specs/jsdd.yml` as invalid, as for the rules above: every gate asks, `jsdd mode --check` lists the problem with its line and exits 2, and the board says that the config is invalid. (`bin/jsdd config_errors`)
 
-**Proven by:** AC-2 (spec 003): `bash tests/scenarios/run.sh 05 08 06 09`; AC-2 (spec 006): `bash tests/scenarios/run.sh 14`
+**Proven by:** AC-2 (spec 003): `bash tests/scenarios/run.sh 05 08 06 09`; AC-2 (spec 006): `bash tests/scenarios/run.sh 14`; AC-8 (spec 013): `bash tests/scenarios/run.sh 21`
 
 ## FR-AUTO-03 · When `jsdd gate <gate>` runs, the system shall print `ask`, `auto`, or `park`: always `ask` in manual; in autopilot the project's `autopilot:` override, else the built-in table; in autonomous the project's `autonomous:` override, else the preset, else the built-in table; an unknown gate exits 2, and `mode --explain` tags each gate the project or preset sets.
 
@@ -83,13 +84,14 @@ Last changed: 003 (2026-12-03)
 
 **Proven by:** AC-10: `bash tests/scenarios/run.sh 06 09`
 
-## FR-AUTO-11 · While this session's run or loop is open, `jsdd run stop-check` (called by `hooks/stop-autopilot.sh`) shall block the session from stopping with a message for its state, and shall let it stop on a repeat stop when nothing changed since the last block (same HEAD, status, and diff).
+## FR-AUTO-11 · While this session's run or loop is open, `jsdd run stop-check` (called by `hooks/stop-autopilot.sh`) shall block the session from stopping with a message for its state, and shall let it stop on a repeat stop when nothing changed since the last block (same HEAD, status, and diff); while a helper of the session is still working, the hook lets the session pause for it.
 
-Last changed: 003 (2026-12-03)
+Last changed: 013 (2026-12-22)
 
 - While this session's run or loop is open, `jsdd run stop-check` (called by `hooks/stop-autopilot.sh`) shall block the session from stopping with a message for its state, and shall let it stop on a repeat stop when nothing changed since the last block (same HEAD, status, and diff). (`bin/jsdd cmd_run stop-check, progress_mark`)
+- While a helper of the session is still working, the stop hook shall let the session pause for it, and the pause shall not count as a stop. (`hooks/stop-autopilot.sh`)
 
-**Proven by:** AC-11: `bash tests/scenarios/run.sh 06 08`
+**Proven by:** AC-11: `bash tests/scenarios/run.sh 06 08`; AC-33 (spec 013): `bash tests/scenarios/run.sh 21`
 
 ## FR-AUTO-12 · In autonomous mode, `jsdd run start --loop` shall allow one loop per clone; each `run next` shall start a run on the first queued spec this loop has not taken and print its ID, refuse while a run is open, and stop (exit 3) at `specs_per_run`, spent wall time, or an empty queue; `run end --loop` shall write the loop result and list the specs taken.
 
@@ -162,3 +164,5 @@ Last changed: 003 (2026-12-03)
 | 2026-12-03 | 003 | FR-AUTO-17 | adds |
 | 2026-12-03 | 006 | FR-AUTO-02 | modifies |
 | 2026-12-20 | 011 | FR-AUTO-08 | modifies |
+| 2026-12-22 | 013 | FR-AUTO-02 | modifies |
+| 2026-12-22 | 013 | FR-AUTO-11 | modifies |

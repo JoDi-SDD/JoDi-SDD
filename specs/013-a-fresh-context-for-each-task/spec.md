@@ -2,7 +2,7 @@
 id: 013
 title: "A fresh context for each task"
 type: feature
-status: planned
+status: in-progress
 phase: 1
 depends_on: []
 refs: ["PLAN.md A fresh context for each task", "BACKLOG.md ND-03", "ROADMAP.md idea 3", "FR-SPEC-17", "FR-SPEC-24", "FR-SPEC-25", "FR-SPEC-38", "FR-SPEC-39", "FR-AUTO-02", "FR-AUTO-11"]
@@ -232,3 +232,4 @@ ND-03 also leaves to the plan whether `claim` and `done` refuse a spec that is n
 - 2026-12-22 Planning: R35, AC-33, and FR-AUTO-11 added: the stop hook would have sent a waiting coordinator back to work, or ended the run, while a helper worked. R3 also lists the routine tasks; R30 bounded by the run's wall-time budget, so a helper that hangs cannot hold a run open for good.
 - 2026-12-22 Planning (sdd-reviewer plan round 1): R30 bounds the wait for each helper, not the whole run; R15 names the files a run may not edit.
 - 2026-12-22 Planned: plan.md and tasks.md (12 tasks), after two sdd-reviewer plan rounds, the second with no blocking finding; DEC-25 (settles ND-03) and DEC-26 recorded.
+- 2026-12-22 Implementing (plan approved by running /jsdd:implement).

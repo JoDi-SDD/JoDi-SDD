@@ -2670,6 +2670,10 @@ mode_allowed() {
   list_has "$1" "$REPLY"
 }
 
+# is_context <value>: a value of implement.context (and of $SDD_CONTEXT): where
+# the implement skill works on a spec's tasks (see resolve_context).
+is_context() { case $1 in session|auto|fresh) return 0 ;; esac; return 1; }
+
 # config_errors: one line per problem in specs/jsdd.yml; nothing when it is
 # valid or missing. Unknown keys and values are errors, never ignored.
 config_errors() {
@@ -2683,7 +2687,8 @@ config_errors() {
         case $seen in *"|$s|"*) echo "$f:$n: '$s' appears twice" ;; esac
         seen="$seen$s|"
         if [ "$s" = tickets ]; then tline=$n
-        elif [ -z "$(mode_field "$s" 2)" ]; then echo "$f:$n: unknown key '$s' (a section must be tickets or a mode: $(mode_names))"
+        elif [ "$s" = implement ]; then :
+        elif [ -z "$(mode_field "$s" 2)" ]; then echo "$f:$n: unknown key '$s' (a section must be tickets, implement, or a mode: $(mode_names))"
         elif [ "$s" = manual ]; then echo "$f:$n: manual cannot be changed: every gate in it asks"
         fi ;;
       K)
@@ -2706,13 +2711,21 @@ config_errors() {
             *)
               if [ -n "$(mode_field "$k" 2)" ]; then echo "$f:$n: '$k' is a section: put its gates on the lines below it"
               elif [ "$k" = tickets ]; then echo "$f:$n: tickets is a section: put system: github on the line below it"
-              else echo "$f:$n: unknown key '$k' (top-level keys: version, modes, default, claims, test_command, docs_dir, tickets, and one section per mode)"; fi ;;
+              elif [ "$k" = implement ]; then echo "$f:$n: implement is a section: put context: $v on the line below it"
+              else echo "$f:$n: unknown key '$k' (top-level keys: version, modes, default, claims, test_command, docs_dir, tickets, implement, and one section per mode)"; fi ;;
           esac
         elif [ "$s" = tickets ]; then
           if [ "$k" != system ]; then echo "$f:$n: unknown key '$k' in tickets (its only key is system)"
           elif [ "$v" = github ]; then tsys=$v
           else echo "$f:$n: tickets.system: '$v' is not supported (only github)"; tsys=$v
           fi
+        elif [ "$s" = implement ]; then
+          case $k in
+            context) is_context "$v" || echo "$f:$n: implement.context: '$v' is not one of session, auto, fresh" ;;
+            fresh_from) case $v in *[!0-9]*) false ;; *[1-9]*) ;; *) false ;; esac || echo "$f:$n: implement.fresh_from: '$v' is not a whole number of 1 or more" ;;
+            light_model) case $v in *[[:space:]]*) echo "$f:$n: implement.light_model: '$v' must be one word, a model name your client knows" ;; esac ;;
+            *) echo "$f:$n: unknown key '$k' in implement (its keys: context, fresh_from, light_model)" ;;
+          esac
         elif [ "$k" = preset ] || [ -n "$(scope_row "$k")" ]; then
           if [ "$s" != autonomous ]; then echo "$f:$n: $k belongs in the autonomous section only"
           elif [ "$k" = preset ]; then

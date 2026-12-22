@@ -4,7 +4,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
 
 ## Tasks
 
-- [ ] **T1** Accept and check the `implement:` section → AC-8
+- [x] **T1** Accept and check the `implement:` section → AC-8
   - files: `bin/jsdd` (`config_errors`), `tests/scenarios/21-fresh-contexts.sh` (new), `tests/scenarios/lib.sh` (unset `SDD_CONTEXT` and `SDD_LIGHT_MODEL`)
   - refs: "The `implement:` section"
   - check: `bash tests/scenarios/run.sh 21`

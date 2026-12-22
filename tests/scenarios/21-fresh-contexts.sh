@@ -344,3 +344,9 @@ says "$KIT/CHANGELOG.md" "**Each task can run in a fresh context.**" "an older k
 { echo "version: 1"; awk '/^implement:/ { on = 1 } /^```/ { on = 0 } on' "$g"; } >specs/jsdd.yml
 expect "specs/jsdd.yml: ok" jsdd mode --check
 context "setting: auto (specs/jsdd.yml)" "light model: sonnet (specs/jsdd.yml)"
+
+step "the first-feature guide shows a task with refs:, and the roadmap no longer calls this open"
+awk '/^```markdown/ { on = 1; next } /^```/ { on = 0 } on && /^- \[ \] \*\*T/ { task = 1 } on && task && /^  - refs: / { found = 1 } END { exit !found }' "$KIT/docs/first-feature.md" \
+  || fail "the example task in docs/first-feature.md has no refs: line"
+awk '/\*\*Built so far:\*\*/ { open = $0; sub(/.*Still open/, "", open); if (open ~ /idea 3|fresh subagent/) bad = 1 } /^- Idea 3, a fresh subagent for each task/ && !/built/ { bad = 1 } END { exit bad }' "$KIT/ROADMAP.md" \
+  || fail "ROADMAP.md still lists idea 3 as open"

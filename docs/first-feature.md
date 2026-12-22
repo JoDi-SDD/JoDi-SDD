@@ -22,11 +22,12 @@ In a Claude Code session in your project:
 
 Anything unknown is written as `[NEEDS CLARIFICATION: …]` rather than guessed, and the next step won't start until it's resolved.
 
-**4. Plan.** `/jsdd:plan 001` is your approval of the spec. Claude writes the design and a task list, and a reviewer agent in a fresh context checks both against the spec and your project's rules. Each task names what it touches, how it is checked, and the criterion it serves:
+**4. Plan.** `/jsdd:plan 001` is your approval of the spec. Claude writes the design and a task list, and a reviewer agent in a fresh context checks both against the spec and your project's rules. Each task names what it touches, the parts of the plan it builds on, how it is checked, and the criterion it serves:
 
 ```markdown
 - [ ] **T3** Reject expired reset tokens → AC-1
   - files: `auth/reset.py`, `tests/test_reset.py`
+  - refs: "Token lifetime", D2
   - check: `pytest tests/test_reset.py -k expired`
 ```
 

@@ -90,7 +90,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - check: `bash tests/scenarios/run.sh 21 15`
   - Test first, on the skill's text.
 
-- [ ] **T15** Bring the roadmap and the first-feature guide up to date → AC-22 (A1/G4)
+- [x] **T15** Bring the roadmap and the first-feature guide up to date → AC-22 (A1/G4)
   - files: `ROADMAP.md` ("Built so far" of the autonomous mode, its M0 list, and "Suggested order"), `docs/first-feature.md`, `tests/scenarios/21-fresh-contexts.sh`
   - refs: none
   - check: `bash tests/scenarios/run.sh 21`

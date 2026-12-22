@@ -30,6 +30,8 @@ The register of decisions. Settled choices get a `DEC-nn` row; open ones keep th
 | DEC-22 | Where an invalid spec is blocked | The plan and implement skills run `jsdd validate` first and stop on a failure, and `jsdd claim`, `jsdd pr`, and `jsdd auto run` refuse an invalid spec; the board still lists it, marked invalid | A run started outside the skills is blocked too; settles ND-05, decided by the owner for spec 011 | 2026-12-19 |
 | DEC-23 | Where the spec schema rules live | One awk in `bin/jsdd`, `spec_problems`, holds every frontmatter rule; `jsdd validate`, the board, `status --json`, `claim`, `pr`, `auto run`, the queue, and the post-edit hook all read it. A new frontmatter key adds its rule there | One rule source behind every caller (P2); a schema file would need a parser bash 3.2 and awk lack (spec 011 plan D1) | 2026-12-19 |
 | DEC-24 | How the kit installs a git hook | Only when asked, by an option of `jsdd init`, into the clone's default hooks folder, as a short script that carries a marker line and calls a `jsdd` command; the rule stays in `bin/jsdd`. The kit writes, updates, and recognises only a file with its marker: over any other hook, or while `core.hooksPath` is set, it changes nothing and prints the command to add. A hook that cannot run `jsdd` lets git go on, with a warning. A later git hook (the commit-message rule, ROADMAP idea 10) is installed the same way | Git hooks are per clone and often owned by another tool, so the kit never edits what it did not write; one rule source behind every caller (P2, DEC-23); a teammate without the kit is never locked out (spec 012, decided by the owner and plan D1, D4, D6) | 2026-12-20 |
+| DEC-25 | Unit of work for a fresh context, and who owns its claims | One task per helper, one helper at a time. The coordinating session owns every claim and is the only one that claims, runs `jsdd done`, records deviations, and commits. The helper gets its task, which refers to the parts of the documents it needs | `bin/jsdd` cannot tell a helper from its coordinator (they share a session ID), so the split rests on the helper's instructions, and `jsdd done` still ticks only on a passing check (P1). Settles ND-03 (spec 013) | 2026-12-22 |
+| DEC-26 | Fresh contexts and the light model | Off by default: `implement.context` is `session` unless a project or a person sets it. The kit keeps no list of models: it prints the light model as written, and the skill checks it with the client before the first task | Nothing changes for a project that sets nothing, decided by the owner; a list in the kit would name a client's models (P3) and go stale (spec 013) | 2026-12-22 |
 
 ## Still open
 
@@ -37,7 +39,6 @@ The register of decisions. Settled choices get a `DEC-nn` row; open ones keep th
 |---|---|---|---|---|
 | ND-01 | Name of the light-track spec type | `fix`; `chore`; both | `fix` only, adding `chore` if asked | ROADMAP idea 2 |
 | ND-02 | Review on a fix spec | No reviewer; a light reviewer pass; a reviewer only when the change touches a Must row | Checks plus the suite, with a reviewer when the diff touches a Must row | ROADMAP idea 2 |
-| ND-03 | Unit of work for a fresh context | One per task; one per wave of independent tasks | One per task | ROADMAP idea 3 |
 
 ## Assumed
 

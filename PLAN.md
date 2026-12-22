@@ -40,4 +40,4 @@ None: the repository, CI, and test command already exist.
 
 - [x] **An enforced spec schema.** `jsdd validate`, blocking from the release that ships it (DEC-21); the frontmatter check and the block land in one release. Its Musts (FR-SPEC-28, FR-SPEC-30, FR-SPEC-32) and FR-SPEC-29 and FR-SPEC-31 are done by spec [011](specs/011-spec-frontmatter-checked-and-enforced/spec.md); FR-SPEC-33 (a git hook and a CI example, for specs edited outside an agent) is done by spec [012](specs/012-specs-checked-on-commit-and-in-ci/spec.md); FR-SPEC-34 to FR-SPEC-37 (Should and Could) still need their specs. · FR-SPEC-28, FR-SPEC-29, FR-SPEC-30, FR-SPEC-31, FR-SPEC-32, FR-SPEC-33, FR-SPEC-34, FR-SPEC-35, FR-SPEC-36, FR-SPEC-37
 - [ ] **A light track for small changes** (ROADMAP idea 2). · FR-SPEC-20, FR-SPEC-21, FR-SPEC-22, FR-SPEC-23
-- [ ] **A fresh context for each task** (ROADMAP idea 3). · FR-SPEC-24, FR-SPEC-25
+- [ ] **A fresh context for each task** (ROADMAP idea 3). · FR-SPEC-24, FR-SPEC-25, FR-SPEC-38, FR-SPEC-39

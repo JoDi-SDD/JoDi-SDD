@@ -3,7 +3,6 @@
   <img src=".github/assets/banner-light.svg" alt="JoDi-SDD: Spec-driven development for Claude Code, as a plugin." width="100%">
 </picture>
 
-[![CI](https://github.com/JoDi-SDD/JoDi-SDD/actions/workflows/ci.yml/badge.svg)](https://github.com/JoDi-SDD/JoDi-SDD/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/JoDi-SDD/JoDi-SDD)](https://github.com/JoDi-SDD/JoDi-SDD/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 

@@ -64,11 +64,12 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - refs: "The light model", D2
   - check: `bash tests/scenarios/run.sh 21 15`
 
-- [ ] **T11** See references, the review, and the light model work for real → AC-18, AC-20, AC-21, AC-23, AC-24, AC-30, AC-31, AC-32
+- [x] **T11** See references, the review, and the light model work for real → AC-18, AC-20, AC-21, AC-23, AC-24, AC-30, AC-31, AC-32
   - files: `specs/013-a-fresh-context-for-each-task/tasks.md` (Evidence), and the file that has a fault the runs find
   - refs: "Test strategy" (the "Run" entries of these criteria), "Risks and unknowns"
   - check: manual: the owner agreed to the runs and their cost, and each "Run" entry of these criteria was seen to happen and is recorded in Evidence with the client's version
   - Set up the projects as in T8.
+  - checked: the owner agreed to the runs; Claude ran them in throwaway projects and recorded each in Evidence (2026-12-22)
 
 - [ ] **T12** Describe it in the workflow guide and the changelog → AC-22
   - files: `starters/specs/README.md`, `specs/README.md` (refreshed with `jsdd init`), `README.md`, `CHANGELOG.md` (Unreleased, with the upgrade order), `docs/autonomous-mode.md`, `ROADMAP.md` (idea 3 built), `specs/constitution.md` (Project specifics: 21 scenarios), `tests/scenarios/21-fresh-contexts.sh`
@@ -96,19 +97,19 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
 | AC-15 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. failing5: `attempts_per_task: 2`; `jsdd done` failed on something the task's `refs:` left out; the coordinator recorded a Deviation, and a new helper got the failure and fixed it; ticked on the second attempt. failing2, failing4: a check no attempt could satisfy: parked at `implement.stuck`, unticked, after the first attempt. Every attempt used up, then stuck, was not seen live (Deviations, T8) |
 | AC-16 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. decision4: the helper stopped and reported the missing decision; the coordinator asked the person and handed out nothing more; decision-auto4: the same in autopilot, parked at `implement.stuck` |
 | AC-17 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. protected: in an open run, a helper's edit of `specs/constitution.md` was blocked by `protect-run-files.sh` ("A run never edits specs/constitution.md"); it did not work around it, and the run parked |
-| AC-18 | | |
+| AC-18 | | T11 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. review4 to review6: three reviews of a plan with a routine mark on a task that leaves a choice open: all three raised it as blocking |
 | AC-19 | | |
-| AC-20 | | |
-| AC-21 | | |
+| AC-20 | | T11 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. light-ok: `light_model: haiku`: the routine task's helper ran on Haiku 5.5, the plain one's on the session's Sonnet 5.5; light-fail: the routine task failed its first check on Haiku, and the next attempt ran on Sonnet |
+| AC-21 | | T11 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. light-none: a routine task with no light model: no model asked for, ran on the session's |
 | AC-22 | | |
-| AC-23 | | |
-| AC-24 | | |
+| AC-23 | | T11 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. plan1: the plan skill on a small spec wrote `refs:` on all three tasks; both tasks that build on the shared section name it |
+| AC-24 | | T11 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. review4 to review6: with the References table, three of three named the missing section and both dead references. Before the table, one of three named the missing one (review1 to review3) |
 | AC-25 | | |
 | AC-26 | | |
 | AC-27 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. spent: the run's start set back 5 h after T1: `jsdd run status` said the budget is spent, no second helper started, the run ended as `budget` |
 | AC-28 | | T8 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. long2: a helper in the background worked for over 11 minutes (seven 95 s commands); the session paused, was not sent back, and ticked both tasks; the client's own limit is 10 minutes |
 | AC-29 | | |
-| AC-30 | | |
-| AC-31 | | |
-| AC-32 | | |
+| AC-30 | | T11 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. typo: `light_model: sonet` with a person present: nothing claimed; named `sonet`, `specs/jsdd.yml`, and the four models the client accepts, and asked whether to stop or go on |
+| AC-31 | | T11 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. typo-run2: the same in an open run: nobody asked, both tasks ran on the session's model, and the run report's "Decisions made without a person" names the value. (In typo-run the prompt of the test forbade a report.) |
+| AC-32 | | T11 live run, Claude Code 2.1.332, Sonnet 5.5, 2026-12-22. typo-plain: `sonet` and no routine task: nothing asked about the model; light-ok: an accepted model: nothing asked |
 | AC-33 | | |

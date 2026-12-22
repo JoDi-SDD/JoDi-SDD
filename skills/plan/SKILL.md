@@ -55,7 +55,7 @@ In `autopilot` and `autonomous` mode (see the auto skill, `/jsdd:auto`), these r
 ## 4. Review
 
 - Start the reviewer helper in `plan` mode with the spec folder, in a fresh context where available, else follow its prompt in this session (prompt: `references/sdd-reviewer.md` in the verify skill; in Claude Code, the `sdd-reviewer` agent).
-- Fix the blocking findings and the ones you agree with in the plan or tasks. Keep the others for the report, with a line on why you left each.
+- Fix the blocking findings and the ones you agree with in the plan or tasks, and every entry under "Missing or dead" in its References table. Keep the others for the report, with a line on why you left each.
 
 ## 5. Finish
 

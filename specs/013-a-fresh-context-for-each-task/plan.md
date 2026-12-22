@@ -202,5 +202,6 @@ The workflow guide (`starters/specs/README.md`, then `jsdd init` for this projec
 | T8 | A helper that stops because the check still fails, and it does not know why, counts as a failed attempt | The first runs showed that step 2a gave no rule for it |
 | T8 | In a run, the skill says always to start the helper in the background, and names the client's option as the Claude Code alternative | One run started it in the foreground, where the run's limit on waiting does not hold |
 | T8 | The coordinator may stop before `attempts_per_task` is used up when no attempt could pass (the check contradicts the plan) | It did so in every such run, and R17 says "up to". Using up every attempt was therefore never seen live; the number is asserted on the skill's text |
+| T11 | The reviewer's plan report gains a References table, one row for each task, and the plan skill fixes every entry it marks | With the rule alone, one review in three saw a missing reference; with the table, three in three |
 
 ## Amendments

@@ -303,7 +303,8 @@ says "$KIT/skills/auto/SKILL.md" "Check it between phases, and before each task 
 
 step "plans: every task refers to what it builds on, and a routine mark has a rule"
 says "$KIT/templates/tasks.md" '  - refs: "<plan section>", D1' '"- refs:"' '"refs: none"' '"- routine: yes"'
-says "$KIT/skills/plan/SKILL.md" '`- refs: …`' '`- refs: none`' "by its heading or ID" '`- routine: yes`' "leaves no design choice in it and its check would catch a wrong result"
+says "$KIT/skills/plan/SKILL.md" '`- refs: …`' '`- refs: none`' "by its heading or ID" '`- routine: yes`' "leaves no design choice in it and its check would catch a wrong result" \
+  'every entry under "Missing or dead" in its References table'
 awk '/^## 6\. Amend mode/ { on = 1 } on' "$KIT/skills/plan/SKILL.md" | grep -q 'follow-up tasks.*`refs:`' || fail "the plan skill's amend mode does not ask for refs:"
 # The template's example is a comment and a placeholder: jsdd reads neither as a routine task.
 config   # local claims again
@@ -312,7 +313,8 @@ context "unfinished: 1" "routine: none"
 
 step "the reviewer checks both"
 says "$KIT/skills/verify/references/sdd-reviewer.md" 'a task that cannot be done from its own text and what its `refs:` name' "a reference that names nothing in the plan" \
-  'a `- routine: yes` on a task that leaves a design choice open' 'A plan with no `refs:` at all'
+  'a `- routine: yes` on a task that leaves a design choice open' 'A plan with no `refs:` at all' \
+  "| Task | Depends on (plan sections and decisions) | Its \`refs:\` | Missing or dead |"
 
 step "the light model is checked with the client before a task is claimed, and only when a routine task would use it"
 part "1. Gate"

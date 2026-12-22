@@ -8,6 +8,11 @@ Rules:
 - Each task is a block: a head line with the checkbox, the ID, a short imperative title, and the acceptance
   criteria it serves (→ AC-n), then sub-bullets indented under it for the files or modules it touches
   ("- files:"), how it is checked ("- check:"), and any notes. Leave a blank line between tasks.
+  "- refs:" names what the task builds on, by heading or ID: the plan's sections and decisions. The task may be
+  done by someone who opens only those and the acceptance criteria, so leave nothing out. "refs: none" when the
+  task's own text is enough.
+  "- routine: yes" marks a task a smaller model can do: the plan leaves no design choice in it, and its check would
+  catch a wrong result. Leave the line out otherwise.
   A short task can still be one line: - [ ] **T1** <title> · `path` · check: `<command>` → AC-1
 - Write the check as a command in backticks after "check:", which `jsdd done <ID> <Tn>` runs from the
   repository root, or as "check: manual: <what a person checks>" when no command can prove it.
@@ -24,6 +29,7 @@ Rules:
 
 - [ ] **T1** <imperative title> → AC-1
   - files: `path/or/module`
+  - refs: "<plan section>", D1
   - check: `<command>`
 
 ## Evidence

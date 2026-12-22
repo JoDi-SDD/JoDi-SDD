@@ -300,3 +300,16 @@ says "$TMP/part.md" "Never edit the project's code yourself" "one task to one he
 step "in a run, the budget is checked before each task is handed out"
 says "$TMP/part.md" 'While a run is open, run `jsdd run status <ID>` first' "hand out nothing more"
 says "$KIT/skills/auto/SKILL.md" "Check it between phases, and before each task handed to a helper"
+
+step "plans: every task refers to what it builds on, and a routine mark has a rule"
+says "$KIT/templates/tasks.md" '  - refs: "<plan section>", D1' '"- refs:"' '"refs: none"' '"- routine: yes"'
+says "$KIT/skills/plan/SKILL.md" '`- refs: …`' '`- refs: none`' "by its heading or ID" '`- routine: yes`' "leaves no design choice in it and its check would catch a wrong result"
+awk '/^## 6\. Amend mode/ { on = 1 } on' "$KIT/skills/plan/SKILL.md" | grep -q 'follow-up tasks.*`refs:`' || fail "the plan skill's amend mode does not ask for refs:"
+# The template's example is a comment and a placeholder: jsdd reads neither as a routine task.
+config   # local claims again
+jsdd template tasks | sed 's/{{ID}}/001/; s/{{TITLE}}/Notes/' >"$dir/tasks.md"
+context "unfinished: 1" "routine: none"
+
+step "the reviewer checks both"
+says "$KIT/skills/verify/references/sdd-reviewer.md" 'a task that cannot be done from its own text and what its `refs:` name' "a reference that names nothing in the plan" \
+  'a `- routine: yes` on a task that leaves a design choice open' 'A plan with no `refs:` at all'

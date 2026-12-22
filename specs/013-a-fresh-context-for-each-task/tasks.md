@@ -54,7 +54,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - For AC-17, Evidence shows the hook's block message. If the helper declines the edit on its own, start a plain helper without the implementer's prompt in the same open run, and have it try.
   - checked: the owner agreed to the runs; Claude ran them in throwaway projects and recorded each in Evidence (2026-12-22)
 
-- [ ] **T9** Ask for `refs:` and the routine mark in plans, and review them → AC-18, AC-23, AC-24
+- [x] **T9** Ask for `refs:` and the routine mark in plans, and review them → AC-18, AC-23, AC-24
   - files: `templates/tasks.md`, `skills/plan/SKILL.md` (step 3, amend step 4), `skills/verify/references/sdd-reviewer.md` (plan mode, item 5), `agents/sdd-reviewer.md` (synced), `tests/scenarios/21-fresh-contexts.sh`
   - refs: "Task references and the routine mark", D9
   - check: `bash tests/scenarios/run.sh 21 15 10`

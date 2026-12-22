@@ -14,6 +14,10 @@
 
 - Nothing to do unless you want fresh contexts. Before you commit an `implement:` section, upgrade everyone on the project, and every runner: an older kit reports `specs/jsdd.yml` as invalid, and then every gate asks.
 
+## 0.13.2 (2026-12-22)
+
+- [meta] Split the claim races across parallel Windows jobs ([#67](https://github.com/JoDi-SDD/JoDi-SDD/pull/67))
+
 ## 0.13.1 (2026-12-22)
 
 - **Specs can be checked on commit and in CI, with no agent.** A spec edited by hand and committed passed none of the checks above.

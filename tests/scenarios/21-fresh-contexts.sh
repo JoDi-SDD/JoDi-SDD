@@ -313,3 +313,14 @@ context "unfinished: 1" "routine: none"
 step "the reviewer checks both"
 says "$KIT/skills/verify/references/sdd-reviewer.md" 'a task that cannot be done from its own text and what its `refs:` name' "a reference that names nothing in the plan" \
   'a `- routine: yes` on a task that leaves a design choice open' 'A plan with no `refs:` at all'
+
+step "the light model is checked with the client before a task is claimed, and only when a routine task would use it"
+part "1. Gate"
+says "$TMP/part.md" "**The light model.** Only when step 2a applies, \`light model:\` is not \`none\`, and \`routine:\` is not \`none\`" "before claiming anything" \
+  "your client's own list of models for helpers" 'answers "ready"' "Never judge the name from memory" \
+  "name the value, where it was set, and the models your client accepts" "stop and fix the setting, or go on with this session's model" '(gate `implement.stuck`)' \
+  "go on with this session's model" "Decisions made without a person"
+
+step "only the first attempt at a routine task asks for it"
+part "2a. Hand the tasks out"
+says "$TMP/part.md" 'the first attempt at a task `routine:` lists' "Every other task, and every later attempt, runs on this session's model: ask for none" "your client cannot choose a helper's model"

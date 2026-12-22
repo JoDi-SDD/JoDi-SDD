@@ -59,7 +59,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - refs: "Task references and the routine mark", D9
   - check: `bash tests/scenarios/run.sh 21 15 10`
 
-- [ ] **T10** Check the light model, and use it for routine tasks → AC-20, AC-21, AC-30, AC-31, AC-32
+- [x] **T10** Check the light model, and use it for routine tasks → AC-20, AC-21, AC-30, AC-31, AC-32
   - files: `skills/implement/SKILL.md`, `tests/scenarios/21-fresh-contexts.sh`
   - refs: "The light model", D2
   - check: `bash tests/scenarios/run.sh 21 15`

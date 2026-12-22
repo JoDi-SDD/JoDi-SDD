@@ -38,6 +38,9 @@ In `autopilot` and `autonomous` mode (see the auto skill, `/jsdd:auto`), these r
 - **Where the tasks run.** Run `jsdd context <ID>` once, before claiming anything, and tell the user its `context:` and `why:`, and any `note:`. Keep the answer until this skill stops, also when fewer tasks are left later. `session`: follow step 2. `fresh`: follow step 2a, with two exceptions that follow step 2:
   - A task ID was given and `setting:` is not `fresh`: one task does not fill this session.
   - Your client cannot start a helper in a fresh context: say so.
+- **The light model.** Only when step 2a applies, `light model:` is not `none`, and `routine:` is not `none`: check, before claiming anything, that your client can start a helper on that model. Use your client's own list of models for helpers; where it has none, start a helper on it that only answers "ready". Never judge the name from memory. If the client does not accept it, name the value, where it was set, and the models your client accepts when it lists them. Then, by the gate (gate `implement.stuck`):
+  - `ask`: ask the user, as a multiple-choice question (your client's question tool where it has one): stop and fix the setting, or go on with this session's model.
+  - `auto` or `park`: go on with this session's model, and say so in your final message and, when the run has a run report, under its "Decisions made without a person". A light model only saves cost, so the run does not park for it.
 
 ## 2. Work the tasks
 
@@ -72,6 +75,8 @@ For each task:
    - the paths of `specs/constitution.md`, `spec.md`, `plan.md`, and `tasks.md`. Do not replace the documents with an excerpt or a summary: the helper opens what `refs:` names. Only when the task has no `refs:` line, tell it to read `plan.md` whole;
    - whether a run is open;
    - on a later attempt, the failing output, and which changes to undo first.
+
+   For the first attempt at a task `routine:` lists, ask for the light model, when one is set and your client accepted it. Every other task, and every later attempt, runs on this session's model: ask for none. When your client cannot choose a helper's model, all of them do.
 5. Wait for its report, and do nothing else meanwhile. While a run is open, always start the helper in the background, where your client has the choice (in Claude Code, `run_in_background: true`), and end your turn until the report arrives: the run's limit on waiting covers only that. With a person present, either way will do.
 6. Look at what changed (`git status`, `git diff`) against the task and the report. Changes that do not belong to the task, or that touch the spec's folder, count as a failed attempt.
 7. Record what the report says, before the check: a row in the plan's Deviations for each difference from the plan, and a new task for new work the spec needs.

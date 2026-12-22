@@ -60,12 +60,21 @@ tasks() {
     for ((i = 0; i < $1; i++)); do n=$((n + 1)); printf -- '- [ ] **T%d** To do\n  - check: `true`\n\n' $n; done
   } >"$dir/tasks.md"
 }
-# context <line...>: jsdd context 001 must succeed and print each of these whole lines.
+# context <line...>: jsdd context 001 must succeed and print each of these
+# whole lines, and say the same with --json (built back into the text here).
 context() {
-  local out l
+  local out l json
   out=$(jsdd context 001 2>&1) || fail "jsdd context failed: $out"
   for l in "$@"; do printf '%s\n' "$out" | grep -qxF -- "$l" || fail "jsdd context did not print the line '$l'. Got:
 $out"; done
+  json=$(jsdd context 001 --json | jq -r 'select(.schema == "jsdd.context/1" and .ok) | .data
+    | "context: \(.context)", "setting: \(.setting) (\(.source))", "why: \(.reason)", "unfinished: \(.unfinished)",
+      "routine: \(if .routine == [] then "none" else .routine | join(", ") end)",
+      "light model: \(if .light_model == null then "none" else "\(.light_model) (\(.light_model_source))" end)", (.notes[] | "note: \(.)")' | tr -d '\r')
+  [ "$json" = "$out" ] || fail "--json says something else than the text. Text:
+$out
+JSON:
+$json"
 }
 
 step "with nothing set, tasks run in the session, however many there are"
@@ -152,3 +161,11 @@ mv "$TMP/tasks.md" "$dir/tasks.md"
 expect "no spec 009" jsdd context 009
 refuses jsdd context
 expect "usage: jsdd context <ID>" jsdd context
+
+step "JSON only with --json; a refusal is a document too; the contract lists the schema and the settings"
+has "$(JSDD_OUTPUT=json jsdd context 001)" "context: fresh" || fail "JSDD_OUTPUT=json changed the text a skill reads"
+[ "$(jsdd context 001 --json | jq -c '[.data.spec, .data.fresh_from, .data.routine]')" = '["001",8,["T2","T4"]]' ] || fail "wrong document: $(jsdd context 001 --json)"
+[ "$(jsdd context 009 --json | jq -c '[.ok, .exit]' || true)" = '[false,1]' ] || fail "a refusal is not a document: $(jsdd context 009 --json)"
+for want in '| `jsdd.context/1` |' '`jsdd context`' 'SDD_CONTEXT' 'SDD_LIGHT_MODEL'; do
+  grep -qF -- "$want" "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not name $want"
+done

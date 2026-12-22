@@ -17,7 +17,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - check: `bash tests/scenarios/run.sh 21 07`
   - Test first. Cover a task claimed done on another branch, and a `routine: yes` inside an HTML comment, which does not count.
 
-- [ ] **T3** Add `jsdd context --json` and document it → AC-4
+- [x] **T3** Add `jsdd context --json` and document it → AC-4
   - files: `bin/jsdd` (`json_schema`: flag only, `cmd_context`), `docs/machine-output.md` (the schema row, the flag-only list, the two settings), `tests/scenarios/21-fresh-contexts.sh`
   - refs: "`jsdd context <ID>`"
   - check: `bash tests/scenarios/run.sh 21 16`

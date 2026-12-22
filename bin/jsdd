@@ -3094,6 +3094,14 @@ cmd_context() {
   id=$(norm_id "$1"); dir=$(spec_dir "$id") || exit 1
   [ -f "$dir/tasks.md" ] || { echo "$id has no tasks.md: plan it first" >&2; exit 1; }
   resolve_context "$id" "$dir/tasks.md"
+  if [ -n "$JSON" ]; then
+    jq -n -c --arg id "$id" --arg c "$CTX" --arg set "$CTX_SETTING" --arg src "$CTX_SOURCE" --arg why "$CTX_WHY" --argjson left "$CTX_LEFT" \
+      --argjson from "$CTX_FROM" --arg routine "$CTX_ROUTINE" --arg light "$CTX_LIGHT" --arg lsrc "$CTX_LIGHT_SOURCE" --arg notes "$CTX_NOTES" '
+      { spec: $id, context: $c, setting: $set, source: $src, reason: $why, unfinished: $left, fresh_from: $from,
+        routine: ($routine | split(", ")), light_model: (if $light == "" then null else $light end),
+        light_model_source: (if $lsrc == "" then null else $lsrc end), notes: ($notes | split("\n")) }'
+    return
+  fi
   echo "context: $CTX"
   echo "setting: $CTX_SETTING ($CTX_SOURCE)"
   echo "why: $CTX_WHY"
@@ -5039,7 +5047,7 @@ cmd_starter() {
 # nothing when it has none, into SCHEMA. The commands skills, hooks, and GitHub
 # read as text (pr, gate, budget, run next, stop-check, charter get) never
 # print JSON. Those whose text skills or hooks read but that also have JSON
-# (coverage, claims, claim, release, done, validate) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
+# (coverage, claims, claim, release, done, validate, context) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
 # $JSDD_OUTPUT=json (DEC-20).
 json_schema() {
   SCHEMA=""; SCHEMA_FLAG_ONLY=""
@@ -5050,6 +5058,7 @@ json_schema() {
     release) SCHEMA="jsdd.release/1"; SCHEMA_FLAG_ONLY=1 ;;
     done) SCHEMA="jsdd.done/1"; SCHEMA_FLAG_ONLY=1 ;;
     validate) SCHEMA="jsdd.validate/1"; SCHEMA_FLAG_ONLY=1 ;;
+    context) SCHEMA="jsdd.context/1"; SCHEMA_FLAG_ONLY=1 ;;
     next|status|mode|profile|paths|version) SCHEMA="jsdd.$1/1" ;;
     charter) [ -n "$2" ] || SCHEMA="jsdd.charter/1" ;;
     auto) case $2 in queue|dry-run|doctor) SCHEMA="jsdd.$2/1" ;; run) SCHEMA="jsdd.auto-run/1" ;; esac ;;

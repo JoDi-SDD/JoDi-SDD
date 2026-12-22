@@ -41,6 +41,8 @@ A profile never widens what the project allows. The mode it picks must still be 
 | Mode | `SDD_MODE`, else the `specs/jsdd.yml` default, else manual | autopilot (`SDD_MODE=autopilot`) |
 | Output | text | JSON from the commands below (`JSDD_OUTPUT=json`) |
 | Claims | `SDD_CLAIMS`, else `git config jsdd.claims`, else `claims:` in `specs/jsdd.yml`, else local | remote (`SDD_CLAIMS=remote`) |
+| Context for tasks (`jsdd context`) | `SDD_CONTEXT`, else `implement.context` in `specs/jsdd.yml`, else session | as `local` |
+| Light model | `SDD_LIGHT_MODEL`, else `git config jsdd.lightModel`, else `implement.light_model` in `specs/jsdd.yml`, else none | as `local`; a fresh clone has no git config of yours |
 | `auto doctor` | the checks for a session someone watches | adds the unattended checks, as FIX (`JSDD_UNATTENDED=1`) |
 
 `SDD_PROFILE=cloud SDD_MODE=autonomous` is a hands-off loop in the cloud. `jsdd profile` prints each setting with where it came from, and `jsdd profile --explain` lists the profiles. An unknown profile exits 2.
@@ -62,8 +64,9 @@ These print JSON only with `--json`, because skills and hooks read their text, s
 - `coverage`, `claims` (without `--mine` or `--prune`)
 - `claim`, `release`, `done`
 - `validate`
+- `context`
 
-Other commands refuse `--json` (exit 2). `JSDD_OUTPUT` never changes the commands that skills, hooks, or GitHub read as text: `pr`, `gate`, `budget`, `charter get`, `run next`, `run stop-check`, `claims --mine`, and the six above. `jsdd auto run` also gives the session it starts `JSDD_OUTPUT=text`.
+Other commands refuse `--json` (exit 2). `JSDD_OUTPUT` never changes the commands that skills, hooks, or GitHub read as text: `pr`, `gate`, `budget`, `charter get`, `run next`, `run stop-check`, `claims --mine`, and the seven above. `jsdd auto run` also gives the session it starts `JSDD_OUTPUT=text`.
 
 Every JSON command prints exactly one document on stdout, also when it fails. stderr becomes `warnings` on success, or the error message on failure.
 
@@ -88,6 +91,7 @@ On failure, `ok` is false, `exit` is the exit code, `errors` is `[{ "code": "<ex
 | `jsdd.release/1` | `outcome` (`released`, `no_claim`, `held_by_other`), `spec`, `task`, `mode`, `claim` (the released one, or the holder's), `lock` (the claim lock `--force` cleared, as in `locks[]`, else null; `released` with `claim` null when only a lock was there); exit 0 (`released`, `no_claim`) or 1 (`held_by_other`, or a remote push that failed, with the message in `errors`), as the text command |
 | `jsdd.done/1` | `spec`, `item` (`T3` or `AC-2`), `ticked`, `already_ticked` (it only marked the claim done), `check` (`kind`: `command`, `manual`, or `none`; `command`; `note`), `exit_code`, `output` (null when nothing ran, else `tail`: the last 200 lines, cut to their last 64 KB, `bytes` and `lines` of all of it, `truncated`). A manual check, or none, without `--manual` runs nothing and exits 1 with `ticked: false`. A refusal before the check (no claim, no such task, ticked, two checks, a changed frozen check, or `--manual` on a task that has a check command) has `data: null` |
 | `jsdd.validate/1` | `valid` (every spec checked is valid), `checked`, `invalid` (how many specs have a problem), `specs[]`: one entry per spec checked (every spec, or the one given), valid ones included: `id` (the number its folder starts with), `file` (from the repository root), `valid`, `problems[]` (`key`: the frontmatter key, or `frontmatter` when the block itself is missing or not closed; `value`: the bad value, null when the key is missing, empty, or a block list; `allowed`: the allowed values or form, in words; `message`: the line the text command prints after the file). Exit 0 when every spec is valid, 1 when one is not (`data` still lists them), 2 for an unknown ID, as the text command. With `--staged` (the commit check): one entry per spec whose `spec.md` the commit in progress adds or changes, checked in its staged version, so `checked` is 0 and `specs[]` is empty when there is none (the text command then prints nothing). Its exit 1 means only that a spec is invalid; every other failure (no git repository, an ID given as well, git failing) is exit 2 |
+| `jsdd.context/1` | `spec`, `context` (`session`: the implement skill works on the tasks in its session; `fresh`: it hands each one to a helper in a fresh context), `setting` (`session`, `auto`, or `fresh`) and its `source`, `reason`, `unfinished` (tasks not ticked, nor done on another branch), `fresh_from`, `routine[]` (the unfinished tasks marked `routine: yes`), `light_model` and `light_model_source` (null when none is set), `notes[]` (settings that have no effect); exit 1 when the spec has no `tasks.md` |
 | `jsdd.mode/1` | `mode`, `source`, `warning`, `profile`, `tickets` (`github` when `specs/jsdd.yml` turns issue linking on, else null), `config` (`exists`, `valid`, `errors[]`), `allowed_modes[]`; with `--explain`: `gates[]` (`gate`, `policy`, `source`, `decides`), `budgets[]` |
 | `jsdd.charter/1` | `charter` (has an autonomous section), `autonomous_allowed`, `preset`, `product`, `types[]`, `phases[]` (null: every phase), `exclude_groups[]`, `budgets`, `gates` |
 | `jsdd.version/1` | `version`: the kit release this `bin/jsdd` belongs to, stamped into it at release, so it needs no plugin manifest or project |

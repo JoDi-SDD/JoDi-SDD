@@ -169,3 +169,50 @@ has "$(JSDD_OUTPUT=json jsdd context 001)" "context: fresh" || fail "JSDD_OUTPUT
 for want in '| `jsdd.context/1` |' '`jsdd context`' 'SDD_CONTEXT' 'SDD_LIGHT_MODEL'; do
   grep -qF -- "$want" "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not name $want"
 done
+
+step "an unattended run in a fresh clone: the project's setting reaches the session, and the runner's environment wins"
+printf 'version: 1\nmodes: [manual, autopilot]\nclaims: remote\ntest_command: "true"\nimplement:\n  context: fresh\n' >specs/jsdd.yml
+jsdd mode --check >/dev/null || fail "the run's config is invalid: $(jsdd mode --check)"
+frontmatter "$spec" status planned
+frontmatter "$spec" refs '["FR-NOTE-01"]'
+printf '# Plan\n\n## Deviations\n\n## Amendments\n' >"$dir/plan.md"
+git add -A && git commit -qm "[001] Plan"
+git clone -q --bare . "$TMP/origin.git"
+# The stub claude: notes what its session sees, then parks.
+cat >"$TMP/bin/claude" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+id=${2#/jsdd:auto }
+"$KIT/bin/jsdd" context "$id" >"$SEEN"
+echo "wait: ${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-unset}" >>"$SEEN"
+"$KIT/bin/jsdd" run start "$id" >/dev/null
+git switch -q -c "autopilot/$RUN_BRANCH"
+"$KIT/bin/jsdd" park "$id" spec.clarify "a person decides" >/dev/null
+git add -A && git commit -qm "[$id] Park"
+"$KIT/bin/jsdd" run end "$id" >/dev/null
+echo '{"type":"result","is_error":false}'
+STUB
+printf '#!/usr/bin/env bash\nexit 0\n' >"$TMP/bin/gh"
+chmod +x "$TMP/bin/claude" "$TMP/bin/gh"
+export KIT SEEN="$TMP/seen"
+# cloud <clone> [VAR=value...]: a run on 001 in a new clone under the cloud profile; it parks (exit 4).
+cloud() {
+  local c="$TMP/$1" b=$1 rc=0; shift
+  git clone -q "$TMP/origin.git" "$c"
+  git -C "$c" config user.name scenario; git -C "$c" config user.email scenario@example.com
+  : >"$SEEN"
+  (cd "$c" && env PATH="$TMP/bin:$PATH" RUN_BRANCH="$b" CLAUDE_CODE_OAUTH_TOKEN=test-token SDD_PROFILE=cloud "$@" \
+    "$KIT/bin/jsdd" auto run 001 -- --permission-mode bypassPermissions) >"$TMP/run.out" 2>&1 || rc=$?
+  [ $rc -eq 4 ] || fail "the run in $c exited $rc, not 4: $(cat "$TMP/run.out")"
+}
+cloud one
+grep -qx "context: fresh" "$SEEN" && grep -qx "setting: fresh (specs/jsdd.yml)" "$SEEN" || fail "the session did not see the project's setting: $(cat "$SEEN")"
+cloud two SDD_CONTEXT=session SDD_LIGHT_MODEL=model-env CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=5000
+grep -qx "setting: session (SDD_CONTEXT)" "$SEEN" || fail "SDD_CONTEXT did not reach the session: $(cat "$SEEN")"
+grep -qx "light model: model-env (SDD_LIGHT_MODEL)" "$SEEN" || fail "SDD_LIGHT_MODEL did not reach the session: $(cat "$SEEN")"
+cp "$SEEN" "$TMP/seen-two"
+
+step "the session may wait for a helper as long as the run may last, unless the caller says otherwise"
+grep -qx "wait: 5000" "$TMP/seen-two" || fail "the runner replaced a waiting limit the caller set: $(cat "$TMP/seen-two")"
+cloud three
+grep -qx "wait: 14400000" "$SEEN" || fail "the waiting limit is not the 4 h budget: $(cat "$SEEN")"

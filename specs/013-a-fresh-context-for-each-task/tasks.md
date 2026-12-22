@@ -22,7 +22,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - refs: "`jsdd context <ID>`"
   - check: `bash tests/scenarios/run.sh 21 16`
 
-- [ ] **T4** Let a headless run wait for its helper, and prove the settings reach it → AC-26, AC-28
+- [x] **T4** Let a headless run wait for its helper, and prove the settings reach it → AC-26, AC-28
   - files: `bin/jsdd` (`auto_run`), `docs/machine-output.md` (what the runner sets), `tests/scenarios/21-fresh-contexts.sh`
   - refs: "Unattended runs", D6
   - check: `bash tests/scenarios/run.sh 21 09`

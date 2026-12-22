@@ -3892,6 +3892,10 @@ auto_run() {
   resolve_mode
   # The session sees the same settings, and prints text: JSON is for this caller.
   export SDD_MODE="$MODE" SDD_CLAIMS="$CLAIMS_MODE" JSDD_OUTPUT=text
+  # When the implement skill hands tasks out, the session waits for a helper
+  # working in the background. claude -p stops one after 10 minutes unless told
+  # otherwise: give each wait the run's whole wall time.
+  export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-$(( $(budget_value wall_time_hours) * 3600000 ))}"
 
   # Fetch first: the queue leaves out specs whose run branch is open on the remote.
   if git -C "$ROOT" remote get-url origin >/dev/null 2>&1; then

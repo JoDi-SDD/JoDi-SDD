@@ -48,3 +48,107 @@ expect "specs/jsdd.yml:2: implement is a section" jsdd mode --check
 printf 'version: 1\nbuild:\n  context: fresh\n' >specs/jsdd.yml
 expect "a section must be tickets, implement, or a mode" jsdd mode --check
 config
+
+spec=$(jsdd new feature "Notes"); dir=$(dirname "$spec")
+frontmatter "$spec" status in-progress
+# tasks <unfinished> [<ticked>]: a tasks.md with that many ticked tasks, then unfinished ones.
+tasks() {
+  local i n=0
+  {
+    printf '# 001 · Tasks: Notes\n\n## Tasks\n\n'
+    for ((i = 0; i < ${2:-0}; i++)); do n=$((n + 1)); printf -- '- [x] **T%d** Done\n  - check: `true`\n\n' $n; done
+    for ((i = 0; i < $1; i++)); do n=$((n + 1)); printf -- '- [ ] **T%d** To do\n  - check: `true`\n\n' $n; done
+  } >"$dir/tasks.md"
+}
+# context <line...>: jsdd context 001 must succeed and print each of these whole lines.
+context() {
+  local out l
+  out=$(jsdd context 001 2>&1) || fail "jsdd context failed: $out"
+  for l in "$@"; do printf '%s\n' "$out" | grep -qxF -- "$l" || fail "jsdd context did not print the line '$l'. Got:
+$out"; done
+}
+
+step "with nothing set, tasks run in the session, however many there are"
+tasks 26
+context "context: session" "setting: session (built-in default)" "unfinished: 26" "routine: none" "light model: none"
+config "fresh_from: 2"
+context "context: session" "setting: session (built-in default)"
+
+step "auto: fresh contexts from fresh_from unfinished tasks, 8 unless set; ticked tasks do not count"
+config "context: auto"
+tasks 7 20; context "context: session" "setting: auto (specs/jsdd.yml)" "why: 7 unfinished tasks, and fresh contexts start at 8"
+tasks 8 20; context "context: fresh" "why: 8 unfinished tasks, and fresh contexts start at 8"
+config "context: auto" "fresh_from: 3"
+tasks 2; context "context: session"
+tasks 3; context "context: fresh" "why: 3 unfinished tasks, and fresh contexts start at 3"
+tasks 1; context "why: 1 unfinished task, and fresh contexts start at 3"
+
+step "a task done on another branch, not ticked here, does not count"
+tasks 3
+jsdd claim 001 next >/dev/null && jsdd done 001 T1 >/dev/null
+tasks 3
+context "context: session" "unfinished: 2"
+jsdd release 001 T1 >/dev/null
+
+step "session and fresh apply as they are, and SDD_CONTEXT wins over the project"
+config "context: fresh"; tasks 1
+context "context: fresh" "setting: fresh (specs/jsdd.yml)"
+export SDD_CONTEXT=session; context "context: session" "setting: session (SDD_CONTEXT)"
+config "context: session"; tasks 26
+SDD_CONTEXT=fresh; context "context: fresh" "setting: fresh (SDD_CONTEXT)"
+SDD_CONTEXT=auto; context "context: fresh" "setting: auto (SDD_CONTEXT)"
+
+step "a bad SDD_CONTEXT, or an invalid config, means the session, and says why"
+config "context: fresh"
+SDD_CONTEXT=banana; context "context: session" "why: SDD_CONTEXT=banana is not one of session, auto, fresh"
+SDD_CONTEXT=fresh; config "context: fresh" "fresh_from: none"
+context "context: session" "why: specs/jsdd.yml is invalid (jsdd mode --check)"
+unset SDD_CONTEXT
+context "context: session" "why: specs/jsdd.yml is invalid (jsdd mode --check)"
+
+step "keys that do nothing while the setting is session are named"
+config "fresh_from: 3" "light_model: haiku"
+context "note: fresh_from has no effect while the context setting is session" "note: light_model has no effect while the context setting is session"
+config "context: fresh" "fresh_from: 3" "light_model: haiku"
+has "$(jsdd context 001)" "note:" && fail "a note although fresh contexts are on: $(jsdd context 001)"
+
+step "the light model: SDD_LIGHT_MODEL, then git config, then the project"
+git config jsdd.lightModel model-git
+export SDD_LIGHT_MODEL=model-env; context "light model: model-env (SDD_LIGHT_MODEL)"
+unset SDD_LIGHT_MODEL; context "light model: model-git (git config jsdd.lightModel)"
+git config --unset jsdd.lightModel; context "light model: haiku (specs/jsdd.yml)"
+config "context: fresh"; context "light model: none"
+
+step "routine tasks: the unfinished ones with a routine: yes line of their own"
+cat >"$dir/tasks.md" <<'TASKS'
+# 001 · Tasks: Notes
+
+## Tasks
+
+- [x] **T1** Done
+  - check: `true`
+  - routine: yes
+
+- [ ] **T2** Docs
+  - check: `true`
+  - routine: yes
+
+- [ ] **T3** Hard, not routine: yes
+  - check: `true`
+  - routine: no
+  <!-- - routine: yes -->
+
+- [ ] **T4** More docs
+  - routine: yes
+  - check: `true`
+TASKS
+context "unfinished: 3" "routine: T2, T4"
+
+step "a spec with no tasks.md, no such spec, and no ID are refused"
+mv "$dir/tasks.md" "$TMP/tasks.md"
+refuses jsdd context 001
+expect "001 has no tasks.md" jsdd context 001
+mv "$TMP/tasks.md" "$dir/tasks.md"
+expect "no spec 009" jsdd context 009
+refuses jsdd context
+expect "usage: jsdd context <ID>" jsdd context

@@ -11,7 +11,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - Also run scenario 05. (`run.sh` ignores a name that matches no scenario when another one matches, so 05 beside 21 would pass before the new scenario exists.)
   - Test first: each mistake of R7 with its line and exit 2, `jsdd gate` asking while the section is invalid in autopilot, and a valid section passing.
 
-- [ ] **T2** Add `jsdd context <ID>`, text output → AC-1, AC-2, AC-3, AC-5, AC-6, AC-7, AC-19
+- [x] **T2** Add `jsdd context <ID>`, text output → AC-1, AC-2, AC-3, AC-5, AC-6, AC-7, AC-19
   - files: `bin/jsdd` (`resolve_context`, `cmd_context`, `usage`, `main`), `tests/scenarios/21-fresh-contexts.sh`
   - refs: "`jsdd context <ID>`", D3, D4
   - check: `bash tests/scenarios/run.sh 21 07`

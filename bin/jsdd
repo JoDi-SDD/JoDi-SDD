@@ -296,6 +296,9 @@ Usage: jsdd <command>
   profile [--explain]           The profile (\$SDD_PROFILE: local, or cloud for unattended
                                 runs) and each setting it fills in, with where it came from
   gate <gate>                   Print a gate's policy in the current mode: ask, auto, or park
+  context <ID>                  Where the implement skill works on the spec's tasks: in its session,
+                                or each in a fresh context, and why (implement: in
+                                specs/jsdd.yml; \$SDD_CONTEXT for one session)
   budget <name>                 Print a run budget in the current mode (attempts_per_task,
                                 wall_time_hours, specs_per_run)
 
@@ -3029,6 +3032,77 @@ cmd_budget() {
   budget_value "$1"
 }
 
+# --- the context tasks run in ----------------------------------------------
+# The implement skill works through a spec's tasks in its own session, or hands
+# each one to a helper in a fresh context. The implement: section of
+# specs/jsdd.yml says which; this is the only place that reads it.
+
+# resolve_context <ID> <tasks.md>: sets CTX (session or fresh), CTX_SETTING
+# (session, auto, or fresh) and CTX_SOURCE (where it came from), CTX_WHY,
+# CTX_LEFT (unfinished tasks: not ticked, nor done on another branch),
+# CTX_FROM, CTX_ROUTINE (the unfinished routine tasks, "T2, T4"), CTX_LIGHT and
+# CTX_LIGHT_SOURCE (empty when there is no light model), and CTX_NOTES (one per line).
+resolve_context() {
+  local t ticked state k
+  resolve_mode
+  CTX_LEFT=0; CTX_ROUTINE=""; CTX_NOTES=""
+  while read -r t ticked _ state; do
+    [ "$ticked" = 0 ] && [ "$state" != done ] || continue
+    CTX_LEFT=$((CTX_LEFT + 1))
+    ! task_routine "$2" "$t" || CTX_ROUTINE="$CTX_ROUTINE${CTX_ROUTINE:+, }$t"
+  done <<EOF
+$(task_rows "$1" "$2")
+EOF
+  REPLY=""; [ -n "$CONFIG_ERRORS" ] || config_lookup implement fresh_from
+  CTX_FROM=$((10#${REPLY:-8}))
+
+  CTX_SETTING=session; CTX_SOURCE="built-in default"; CTX_WHY="nothing sets a context"
+  if [ -n "$CONFIG_ERRORS" ]; then CTX_WHY="$MODES_REL is invalid (jsdd mode --check)"
+  elif [ -n "${SDD_CONTEXT:-}" ]; then
+    if is_context "$SDD_CONTEXT"; then CTX_SETTING=$SDD_CONTEXT; CTX_SOURCE=SDD_CONTEXT; CTX_WHY="SDD_CONTEXT says so"
+    else CTX_WHY="SDD_CONTEXT=$SDD_CONTEXT is not one of session, auto, fresh"; fi
+  else
+    config_lookup implement context
+    [ -z "$REPLY" ] || { CTX_SETTING=$REPLY; CTX_SOURCE=$MODES_REL; CTX_WHY="$MODES_REL says so"; }
+  fi
+  CTX=$CTX_SETTING
+  if [ "$CTX_SETTING" = auto ]; then
+    CTX=session; [ "$CTX_LEFT" -lt "$CTX_FROM" ] || CTX=fresh
+    CTX_WHY="$CTX_LEFT unfinished task$([ "$CTX_LEFT" -eq 1 ] || echo s), and fresh contexts start at $CTX_FROM"
+  fi
+
+  CTX_LIGHT=${SDD_LIGHT_MODEL:-}; CTX_LIGHT_SOURCE=SDD_LIGHT_MODEL
+  if [ -z "$CTX_LIGHT" ]; then gitcfg_jsdd jsdd.lightmodel; CTX_LIGHT=$REPLY; CTX_LIGHT_SOURCE="git config jsdd.lightModel"; fi
+  if [ -z "$CTX_LIGHT" ] && [ -z "$CONFIG_ERRORS" ]; then config_lookup implement light_model; CTX_LIGHT=$REPLY; CTX_LIGHT_SOURCE=$MODES_REL; fi
+  [ -n "$CTX_LIGHT" ] || CTX_LIGHT_SOURCE=""
+
+  [ "$CTX_SETTING" = session ] && [ -z "$CONFIG_ERRORS" ] || return 0
+  for k in fresh_from light_model; do
+    config_lookup implement "$k"
+    [ -z "$REPLY" ] || CTX_NOTES="$CTX_NOTES${CTX_NOTES:+$_nl}$k has no effect while the context setting is session"
+  done
+}
+
+# task_routine <tasks.md> <Tn>: the task has a "- routine: yes" sub-bullet.
+task_routine() {
+  task_body "$1" "$2" | awk 'NR > 1 && /^[[:space:]]*[-*+][[:space:]]+routine:[[:space:]]*yes[[:space:]]*$/ { y = 1 } END { exit !y }'
+}
+
+cmd_context() {
+  local id dir
+  [ $# -eq 1 ] || { echo "usage: jsdd context <ID>" >&2; exit 2; }
+  id=$(norm_id "$1"); dir=$(spec_dir "$id") || exit 1
+  [ -f "$dir/tasks.md" ] || { echo "$id has no tasks.md: plan it first" >&2; exit 1; }
+  resolve_context "$id" "$dir/tasks.md"
+  echo "context: $CTX"
+  echo "setting: $CTX_SETTING ($CTX_SOURCE)"
+  echo "why: $CTX_WHY"
+  echo "unfinished: $CTX_LEFT"
+  echo "routine: ${CTX_ROUTINE:-none}"
+  echo "light model: ${CTX_LIGHT:-none}${CTX_LIGHT:+ ($CTX_LIGHT_SOURCE)}"
+  [ -z "$CTX_NOTES" ] || printf '%s\n' "$CTX_NOTES" | sed 's/^/note: /'
+}
+
 # --- frontmatter and changelog edits -----------------------------------------
 
 # fm_set <file> <key> [value]: set a flat frontmatter key to a quoted value, or
@@ -5002,7 +5076,7 @@ main() {
     claim|release|done) claims_snapshot "$(norm_id "${2:-}" 2>/dev/null || true)" ;;
     new) claims_sync write ;;
     claims) if [ "${2:-}" = --prune ]; then claims_sync write; claims_snapshot; else claims_sync; fi ;;   # prune needs main too
-    status|next) claims_sync ;;
+    status|next|context) claims_sync ;;
     auto) case ${2:-} in queue|dry-run) claims_sync ;; esac ;;
   esac
 
@@ -5028,6 +5102,7 @@ main() {
     mode) shift; cmd_mode "$@" ;;
     gate) shift; cmd_gate "$@" ;;
     budget) shift; cmd_budget "$@" ;;
+    context) shift; cmd_context "$@" ;;
     park) shift; cmd_park "$@" ;;
     unpark) shift; cmd_unpark "$@" ;;
     run) shift; cmd_run "$@" ;;

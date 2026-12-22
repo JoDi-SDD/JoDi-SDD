@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.13.4 (2026-12-22)
+
+- [meta] Separate open work from finished work in the roadmap, plan, and backlog ([#69](https://github.com/JoDi-SDD/JoDi-SDD/pull/69))
+
 ## 0.13.3 (2026-12-22)
 
 - **Each task can run in a fresh context.** On a long task list, `/jsdd:implement` fills its session with what the next task does not need. It can now hand each task to a helper and only coordinate: claim, check, record, commit. Off by default: a project that sets nothing works as before.

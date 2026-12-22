@@ -216,3 +216,33 @@ step "the session may wait for a helper as long as the run may last, unless the 
 grep -qx "wait: 5000" "$TMP/seen-two" || fail "the runner replaced a waiting limit the caller set: $(cat "$TMP/seen-two")"
 cloud three
 grep -qx "wait: 14400000" "$SEEN" || fail "the waiting limit is not the 4 h budget: $(cat "$SEEN")"
+
+hook() { printf '%s' "$2" | SDD_MODE=autopilot bash "$KIT/hooks/$1"; }
+# stop <again> [<background_tasks>]: the Stop hook's output for this session.
+stop() { hook stop-autopilot.sh '{"session_id":"session-a","cwd":"'"$PWD"'","stop_hook_active":'"$1${2:+,\"background_tasks\":$2}"'}'; }
+# helper <status>: a background_tasks list with a helper in that state.
+helper() { printf '[{"id":"b1","type":"shell","status":"running"},{"id":"a1","type":"subagent","status":"%s","description":"T1"}]' "$1"; }
+
+step "a run's session may pause while a helper works, and the pause does not count as a stop"
+auto run start 001 >/dev/null
+[ -z "$(stop false "$(helper running)")" ] || fail "a session waiting for its helper was sent back: $(stop false "$(helper running)")"
+[ -z "$(stop true "$(helper running)")" ] || fail "a second pause ended the run: $(stop true "$(helper running)")"
+[ "$(auto run active)" = 001 ] || fail "the run is no longer open"
+has "$(stop true "$(helper completed)")" '"decision": "block"' || fail "the first real stop after the pauses was let through"
+has "$(stop true "$(helper completed)")" "made no progress" || fail "a repeat stop with no progress was not let through"
+
+step "with no helper at work, it is sent back as before"
+for s in completed failed killed stopped; do has "$(stop false "$(helper $s)")" '"decision": "block"' || fail "a $s helper held the session"; done
+for l in "" "[]" '[{"id":"b1","type":"shell","status":"running"}]' null; do
+  has "$(stop false "$l")" '"decision": "block"' || fail "not sent back with background_tasks '$l'"
+done
+
+step "a run's protections hold for its helper, whose calls carry the session's ID"
+from='"session_id":"session-a","agent_id":"a1","agent_type":"jsdd:sdd-implementer","cwd":"'"$PWD"'"'
+for f in specs/constitution.md specs/jsdd.yml docs/intent.md; do
+  expect "A run never edits $f" hook protect-run-files.sh "{$from,\"tool_input\":{\"file_path\":\"$PWD/$f\"}}"
+done
+hook protect-run-files.sh "{$from,\"tool_input\":{\"file_path\":\"$PWD/src.txt\"}}" || fail "a helper could not edit the project's code"
+expect "Nobody can answer during this run" hook pre-ask-park.sh "{$from}"
+refuses hook pre-ask-park.sh "{$from}"
+auto run end 001 >/dev/null

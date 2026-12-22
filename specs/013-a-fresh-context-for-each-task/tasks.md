@@ -28,7 +28,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - check: `bash tests/scenarios/run.sh 21 09`
   - Use a stub client as scenario 09 does. The part of AC-28 that needs a real client is T8.
 
-- [ ] **T5** Let a run's session pause while a helper works → AC-17, AC-33
+- [x] **T5** Let a run's session pause while a helper works → AC-17, AC-33
   - files: `hooks/stop-autopilot.sh`, `tests/scenarios/21-fresh-contexts.sh`
   - refs: "Unattended runs", D7
   - check: `bash tests/scenarios/run.sh 21 06 08`

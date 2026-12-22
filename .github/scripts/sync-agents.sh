@@ -14,7 +14,7 @@ check=""
 kit=${1:-$(cd "$(dirname "$0")/../.." && pwd)}
 
 # helper:owner skill
-HELPERS="sdd-reviewer:verify sdd-product:auto sdd-surveyor:baseline spike-researcher:spike"
+HELPERS="sdd-reviewer:verify sdd-product:auto sdd-surveyor:baseline spike-researcher:spike sdd-implementer:implement"
 
 # agent_text <agent file> <prompt file>: the agent's frontmatter, a blank line, the prompt.
 agent_text() {

@@ -1,6 +1,6 @@
 # Specs: how work gets done here
 
-A lightweight spec-driven development (SDD) kit. Every piece of work, spike, feature, or baseline, starts as a spec in this folder, moves through a few reviewed steps, and is tracked here until it is done. The kit is a Claude Code plugin (`jsdd`): plain Markdown, one shell script, nine skills, three subagents, and six hooks. The terms used here are defined in the plugin's [glossary](https://github.com/JoDi-SDD/JoDi-SDD/blob/main/GLOSSARY.md).
+A lightweight spec-driven development (SDD) kit. Every piece of work, spike, feature, or baseline, starts as a spec in this folder, moves through a few reviewed steps, and is tracked here until it is done. The kit is a Claude Code plugin (`jsdd`): plain Markdown, one shell script, nine skills, five subagents, and seven hooks. The terms used here are defined in the plugin's [glossary](https://github.com/JoDi-SDD/JoDi-SDD/blob/main/GLOSSARY.md).
 
 ## Where things live
 
@@ -163,6 +163,34 @@ Each claim then becomes a ref on the remote, `refs/sdd-claims/003-T4` for exampl
 - **`jsdd claims --prune`** reads the specs on the remote's `main` branch, not your checkout. A task done on your branch keeps its claim until its tick is merged, so nobody else picks it up in the meantime.
 - A plain `git clone` fetches none of these refs, and they are not branches. GitHub accepts them. Other hosts, Gerrit in particular, may refuse custom ref namespaces.
 - The refs coordinate people who cooperate. They enforce nothing: anyone with push access can delete them.
+
+## Fresh contexts for tasks
+
+`/jsdd:implement` works through a spec's tasks in one session. On a long task list that session fills up with files and test output the next task does not need. A project can have each task done in a fresh context instead: the session hands the task to a helper (the `sdd-implementer` agent), waits for its report, looks at the changes, runs `jsdd done`, records any deviation, and commits. The helper only builds and tests; it never ticks a task. It starts from its task and opens the plan sections the task's `refs:` line names.
+
+**It is off by default.** Without an `implement:` section in `specs/jsdd.yml`, tasks run in the session, however many there are. To turn it on:
+
+```yaml
+implement:
+  context: auto         # session (default) | auto | fresh
+  fresh_from: 8         # auto only: fresh contexts from this many unfinished tasks (default 8)
+  light_model: sonnet   # optional: the model for tasks marked "routine: yes"
+```
+
+- `session` works in one session, `fresh` always hands tasks out, and `auto` decides by the number of unfinished tasks when `/jsdd:implement` starts. A single named task (`/jsdd:implement 003 T4`) stays in the session unless the setting is `fresh`.
+- `SDD_CONTEXT=fresh` (or `session`, or `auto`) overrides the project for one session, which is a way to try it.
+- `jsdd context 003` says which applies to a spec, and why.
+- Each helper starts from nothing, so handing a task out costs more tokens than doing it in a session that is still small. It pays off on long task lists.
+- Helpers work one at a time. A failed check goes to a new helper with the failing output, up to `attempts_per_task` tries (3 unless the mode's section sets it).
+
+**A smaller model for simple tasks.** `/jsdd:plan` marks a task `- routine: yes` when the plan leaves no design choice in it and its check would catch a wrong result, and the `sdd-reviewer` checks the mark. You see the marks when you review the plan. With a light model set, the first attempt at such a task runs on it; every other task, and every later attempt, runs on the session's own model. With none set, the mark changes nothing.
+
+- Set it for the project with `light_model`, for yourself with `git config jsdd.lightModel haiku`, or for one session with `SDD_LIGHT_MODEL=haiku`. The last of these wins over the others, then your git config.
+- The value must be a name your client accepts for a helper. In Claude Code that is a short name, such as `sonnet` or `haiku`, not a full model ID. The kit keeps no list of models: `/jsdd:implement` checks the name with the client before the first task, and asks you when it is not accepted. In a run it goes on with the session's own model and says so in the run report.
+
+A run in a fresh clone, such as one in CI or a container, sees `specs/jsdd.yml` and its environment variables, never your git config.
+
+**Upgrade first.** A kit older than this feature reads the `implement:` section as an error, and then every gate asks. Everyone on the project, and every runner, needs the new version before the section is committed.
 
 ## Runtime modes
 
@@ -351,7 +379,7 @@ In Claude Code:
 | `/jsdd:spike <ID, PLAN spike number, or topic> [notes]` | Runs a spike as an interview; with notes, records them first |
 | `/jsdd:specify <idea, PLAN item, spec ID, or #n>` | Creates a feature spec (or refines an existing one) and asks the questions that block it; with ticketing on, drafts one from a GitHub issue |
 | `/jsdd:plan <ID>` | Approves the spec, then writes `plan.md` and `tasks.md` |
-| `/jsdd:implement <ID> [task]` | Works through the tasks in order, ticking each when its check passes |
+| `/jsdd:implement <ID> [task]` | Works through the tasks in order, ticking each when its check passes; can hand each one to a [fresh context](#fresh-contexts-for-tasks) |
 | `/jsdd:baseline <area or ID> [what is about to change]` | Records how an area of existing code works today: rows in `docs/requirements.md` and a baseline spec checked by the existing tests |
 | `/jsdd:verify <ID>` | Checks every acceptance criterion (or a spike's answers), records evidence, closes the spec, updates PLAN and BACKLOG |
 | `/jsdd:auto <ID>` | In autopilot or autonomous mode: plans, implements, and verifies a spec, then opens a pull request, without asking anything; parks what only a person can decide |
@@ -367,6 +395,7 @@ jsdd new feature "User invites"      # or: new spike "...", new baseline "..."
 jsdd status                          # board + next up
 jsdd status --write                  # also regenerates specs/STATUS.md
 jsdd next                            # only what can be worked on now
+jsdd context 003                     # whether 003's tasks run in the session or in fresh contexts, and why
 jsdd validate                        # check every spec's frontmatter; jsdd validate 003 checks one
 jsdd validate --staged               # the commit check: the specs the commit in progress adds or changes
 jsdd init --commit-check             # install the git hook that runs it on each commit, in this clone

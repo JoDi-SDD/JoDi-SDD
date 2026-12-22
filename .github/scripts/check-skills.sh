@@ -59,11 +59,11 @@ for d in $dirs; do
           if (!index(tolower(done substr(rest, 1, RSTART - 1)), "the " name " skill")) problem("/jsdd:" name " without \"the " name " skill\" before it")
           done = done substr(rest, 1, RSTART + RLENGTH - 1); rest = substr(rest, RSTART + RLENGTH)
         }
-        if (l ~ /(sdd-reviewer|sdd-product|sdd-surveyor|spike-researcher)`? agent/ && !index(l, "references/"))
+        if (l ~ /(sdd-reviewer|sdd-product|sdd-surveyor|spike-researcher|sdd-implementer)`? agent/ && !index(l, "references/"))
           problem("a plugin agent named without its prompt (references/<helper>.md)")
         # A backticked helper name only as the plugin alternative (A1/G1).
         rest = l
-        while (match(rest, /`(sdd-reviewer|sdd-product|sdd-surveyor|spike-researcher)`/)) {
+        while (match(rest, /`(sdd-reviewer|sdd-product|sdd-surveyor|spike-researcher|sdd-implementer)`/)) {
           pre = substr(rest, 1, RSTART - 1); after = substr(rest, RSTART + RLENGTH)
           if (!(pre ~ /in Claude Code, (the|one) $/ && after ~ /^ agent/))
             problem("a plugin agent'"'"'s name as the actor: name the helper (\"the reviewer helper\"), and the agent only as \"in Claude Code, the `x` agent\"")

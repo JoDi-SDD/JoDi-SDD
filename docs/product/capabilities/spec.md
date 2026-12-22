@@ -138,13 +138,13 @@ Last changed: 011 (2026-12-20)
 
 **Proven by:** AC-16 (spec 001): `bash tests/scenarios/run.sh 09`; AC-8 (spec 006): `bash tests/scenarios/run.sh 14`; AC-10, AC-11 (spec 009): `bash tests/scenarios/run.sh 16 14`; AC-11, AC-15 (spec 011): `bash tests/scenarios/run.sh 19 16 14`
 
-## FR-SPEC-17 · `/jsdd:implement` works through the tasks in one session: claim the next task, do it, run `jsdd done`, commit when asked, and take the next.
+## FR-SPEC-17 · Unless fresh contexts apply (FR-SPEC-38), `/jsdd:implement` works through the tasks in one session: claim the next task, do it, run `jsdd done`, commit when asked, and take the next.
 
-Last changed: 001 (2026-12-03)
+Last changed: 013 (2026-12-22)
 
-- When `/jsdd:implement` runs, the session shall set the spec in-progress and, task by task, claim the next task, do it, run `jsdd done`, and commit when the user asks. (`skills/implement/SKILL.md`)
+- While the context for tasks is `session` (FR-SPEC-38), the implement skill shall work through the tasks in one session: set the spec in-progress and, task by task, claim the next task, do it, run `jsdd done`, and commit when the user asks. (`skills/implement/SKILL.md`)
 
-**Proven by:** AC-17: manual check, recorded in spec 001 Evidence
+**Proven by:** AC-17 (spec 001): manual check, recorded in spec 001 Evidence; AC-9 (spec 013): `bash tests/scenarios/run.sh 21`, and the live runs recorded in spec 013 Evidence
 
 ## FR-SPEC-18 · `/jsdd:verify` on a feature runs the `sdd-reviewer` in a fresh context beside its own checks, fills the Evidence table, runs `jsdd suite`, and writes `verify-report.md` with an outcome and a decision.
 
@@ -153,6 +153,37 @@ Last changed: 001 (2026-12-03)
 - When `/jsdd:verify` runs on a feature, it shall run the `sdd-reviewer` in a fresh context beside its own checks, fill the Evidence table, run `jsdd suite`, and write `verify-report.md` with an outcome and a decision. (`skills/verify/SKILL.md, agents/sdd-reviewer.md`)
 
 **Proven by:** AC-18: manual check, recorded in spec 001 Evidence
+
+## FR-SPEC-24 · When fresh contexts apply (FR-SPEC-38), `/jsdd:implement` hands each task to a fresh context of its own, given the task, which refers to the parts of the plan and spec it needs, so the helper opens those itself (unit per ND-03, wording per DEC-19).
+
+Last changed: 013 (2026-12-22)
+
+- When the implement skill starts on a spec, it shall read the context once with `jsdd context`, tell the person which one applies and why, and keep it until it stops, even when the number of unfinished tasks falls below `fresh_from` on the way. (`skills/implement/SKILL.md`)
+- When the skill is started for one named task, it shall do that task in the session unless the setting is `fresh`, since one task does not fill a context. (`skills/implement/SKILL.md`)
+- While the context is `fresh`, the skill shall give each task to a new helper in a context of its own, one task per helper and one helper at a time. (`skills/implement/SKILL.md`)
+- The skill shall give the helper its task as written, the notes above the task list, the plan's Deviations so far, and the paths of the constitution, `spec.md`, `plan.md`, and `tasks.md`. It shall tell the helper to open what the task refers to before it starts, and anything else in those documents only when it needs it. (`skills/implement/SKILL.md`)
+- The plan skill shall give each task, amendment tasks included, a `refs:` line naming the plan sections and decisions it builds on, by their heading or ID, or `none` when its own text is enough. The acceptance criteria stay where they are, on the task's head line. (`skills/plan/SKILL.md`)
+- When the reviewer reviews a plan, it shall raise a finding on a task that cannot be done from its own text and what it refers to, and on a reference that names nothing in the plan. (`skills/verify/references/sdd-reviewer.md`)
+- If a task has no `refs:` line, then the skill shall tell its helper to read `plan.md` whole, so plans written before this version still work. (`skills/implement/SKILL.md`)
+- The helper's instructions shall ship among the implement skill's files and name no client's feature without a neutral alternative, so every client that gets the skill gets them. (`skills/implement/references/sdd-implementer.md`)
+- If the client cannot start a fresh context, then the skill shall say so and work through the tasks in the session. (`skills/implement/SKILL.md`)
+
+**Proven by:** AC-10 to AC-14, AC-23 to AC-25, AC-29 (spec 013): `bash tests/scenarios/run.sh 21`, and the live runs recorded in spec 013 Evidence
+
+## FR-SPEC-25 · When fresh contexts apply (FR-SPEC-38), the coordinating session claims tasks, hands them out, runs `jsdd done`, records deviations, and commits; it does not edit code itself, and a helper does only its task and reports back.
+
+Last changed: 013 (2026-12-22)
+
+- While the context is `fresh`, the coordinating session shall claim each task, hand it out, look at the changes against the task, run `jsdd done`, record deviations and new tasks, and commit when the user asks, or in a run after each task. It shall not edit the project's code itself. (`skills/implement/SKILL.md`)
+- A helper shall do only its task, and shall not claim, release, or tick a task, commit, edit the spec's documents, edit in an unattended run the files a run may not edit, start another helper, or ask the person anything. (`skills/implement/references/sdd-implementer.md`)
+- When a helper ends, it shall report the files it changed, the tests it added and ran with their results, every way the work differs from the plan, any new work it found, and what stopped it, if anything did. (`skills/implement/references/sdd-implementer.md`)
+- If `jsdd done` fails, then the coordinator shall give the failing output to a new helper for another attempt, up to `jsdd budget attempts_per_task` attempts in every mode, and then treat the task as stuck (gate `implement.stuck`). It shall treat the task as stuck sooner only when the failure shows that no attempt could pass, because the check contradicts the plan or the spec, or asks for something neither has, and shall say so. (`skills/implement/SKILL.md`)
+- If a helper reports that the plan is wrong, a decision is missing, or a person must act, then the coordinator shall handle it by the rule the skill already has for that case, before it hands out another task. (`skills/implement/SKILL.md`)
+- While an unattended run is open, the protections on the session shall hold for its helpers too: the files a run may not edit, and the block on questions. (`hooks/protect-run-files.sh, hooks/pre-ask-park.sh`)
+- While an unattended run is open, the coordinator shall check the run's budget before it hands out each task, and hand out none once it is spent. (`skills/implement/SKILL.md`)
+- While an unattended run is open, the coordinator shall wait for its helper's report before it does anything else, for up to the run's wall-time budget for each helper, so the run never ends with a helper still working and no shorter limit of the client on background work stops a helper. (`bin/jsdd auto_run`)
+
+**Proven by:** AC-10, AC-13, AC-15 to AC-17, AC-27, AC-28 (spec 013): `bash tests/scenarios/run.sh 21`, and the live runs recorded in spec 013 Evidence
 
 ## FR-SPEC-26 · `jsdd coverage --json` prints a `jsdd.coverage/1` document: one entry per requirement in scope (ID, priority, text, covering specs, done) and the per-priority counts, matching the text output for the same filters.
 
@@ -247,6 +278,35 @@ Last changed: 012 (2026-12-20)
 
 **Proven by:** AC-1 to AC-13 (spec 012): `bash tests/scenarios/run.sh 20`
 
+## FR-SPEC-38 · A project chooses how `/jsdd:implement` runs tasks with `implement.context` in `specs/jsdd.yml`: `session` (the default), `fresh`, or `auto`, which means fresh contexts from `implement.fresh_from` unfinished tasks (default 8). `$SDD_CONTEXT` overrides it, and `jsdd context <ID>` says which applies and why, also with `--json`.
+
+Last changed: 013 (2026-12-22)
+
+- While neither the project nor the environment sets a context, the system shall use `session`, whatever the number of tasks and also when the `implement:` section has other keys. (`bin/jsdd resolve_context, cmd_context`)
+- The system shall take the context from `$SDD_CONTEXT`, else `implement.context` in `specs/jsdd.yml`, else `session`. `session` and `fresh` apply as they are; `auto` means `fresh` when the spec has at least `fresh_from` unfinished tasks, else `session`. (`bin/jsdd resolve_context, cmd_context`)
+- When `jsdd context <ID>` runs, the system shall print whether the spec's tasks run in `session` or `fresh`, the setting that decided it and where it came from, the number of unfinished tasks, which of them are routine, and the light model with where it came from, or that there is none. With `--json` it shall print the same as a documented `jsdd.context/1` document. (`bin/jsdd resolve_context, cmd_context`)
+- If `$SDD_CONTEXT` has a value that is not `session`, `auto`, or `fresh`, or `specs/jsdd.yml` is invalid, then the system shall use `session` and say why. (`bin/jsdd resolve_context, cmd_context`)
+- If a spec has no task list, then `jsdd context` shall say so and exit non-zero. (`bin/jsdd resolve_context, cmd_context`)
+- While the context setting is `session` and the project sets `fresh_from` or `light_model`, `jsdd context` shall say that those keys have no effect. (`bin/jsdd resolve_context, cmd_context`)
+- `jsdd auto run` shall pass the context and light-model overrides of its environment on to the session it starts. The `cloud` profile shall set neither, so a cloud run follows the project's setting unless its environment says otherwise. (`bin/jsdd auto_run`)
+- The workflow guide shall describe the section, its defaults, the overrides, and the routine mark, say that the light model must be a name the client accepts for a helper, and say which settings reach a run in a fresh clone. The changelog shall say that everyone on a project needs the new version before the section is committed, because an older one reports the config as invalid. (`starters/specs/README.md, CHANGELOG.md`)
+
+**Proven by:** AC-1 to AC-7, AC-22, AC-26 (spec 013): `bash tests/scenarios/run.sh 21`
+
+## FR-SPEC-39 · A plan can mark a task `routine: yes`, and when fresh contexts apply, the first attempt at such a task runs on the light model, when one is set (`$SDD_LIGHT_MODEL`, `git config jsdd.lightModel`, or `implement.light_model`); every other attempt runs on the session's own model. Before the first task, the skill checks that the client accepts the light model, and says so when it does not.
+
+Last changed: 013 (2026-12-22)
+
+- A task may carry the line `routine: yes`. A task without it is not routine. (`bin/jsdd task_routine`)
+- The plan skill shall mark a task routine only when the plan leaves no design choice in it and its check would catch a wrong result, and the reviewer shall raise a finding on a mark that does not meet this. (`skills/plan/SKILL.md, skills/verify/references/sdd-reviewer.md`)
+- The system shall take the light model from `$SDD_LIGHT_MODEL`, else `git config jsdd.lightModel`, else `implement.light_model` in `specs/jsdd.yml`, else none, and print it as written: the kit keeps no list of models, since each client has its own. (`bin/jsdd resolve_context, cmd_context`)
+- While the context is `fresh` and a light model is set, the skill shall ask for that model for the first attempt at a routine task. Every other task, and every later attempt, shall use the session's own model. (`skills/implement/SKILL.md`)
+- If no light model is set, or the client cannot choose a helper's model, then routine tasks shall run on the session's own model. (`skills/implement/SKILL.md`)
+- While the context is `fresh`, a light model is set, and an unfinished task is routine, the skill shall check, before it claims a task, that the client can start a helper on that model: against the client's own list of models for helpers, or, where it has none, by starting a helper on it that does nothing. It shall not judge the name from memory. (`skills/implement/SKILL.md`)
+- If that check fails, then the skill shall name the value, where it was set, and the models the client accepts when it lists them. With a person present it shall ask whether to stop and fix the setting or go on with the session's own model; in an unattended run it shall go on with the session's own model and say so in the run's report. (`skills/implement/SKILL.md`)
+
+**Proven by:** AC-18 to AC-21, AC-30 to AC-32 (spec 013): `bash tests/scenarios/run.sh 21`, and the live runs recorded in spec 013 Evidence
+
 ## History
 
 | Date | Spec | Row | Change |
@@ -283,3 +343,8 @@ Last changed: 012 (2026-12-20)
 | 2026-12-20 | 011 | FR-SPEC-31 | adds |
 | 2026-12-20 | 011 | FR-SPEC-32 | adds |
 | 2026-12-20 | 012 | FR-SPEC-33 | adds |
+| 2026-12-22 | 013 | FR-SPEC-17 | modifies |
+| 2026-12-22 | 013 | FR-SPEC-24 | adds |
+| 2026-12-22 | 013 | FR-SPEC-25 | adds |
+| 2026-12-22 | 013 | FR-SPEC-38 | adds |
+| 2026-12-22 | 013 | FR-SPEC-39 | adds |

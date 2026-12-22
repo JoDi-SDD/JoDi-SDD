@@ -296,6 +296,9 @@ Usage: jsdd <command>
   profile [--explain]           The profile (\$SDD_PROFILE: local, or cloud for unattended
                                 runs) and each setting it fills in, with where it came from
   gate <gate>                   Print a gate's policy in the current mode: ask, auto, or park
+  context <ID>                  Where the implement skill works on the spec's tasks: in its session,
+                                or each in a fresh context, and why (implement: in
+                                specs/jsdd.yml; \$SDD_CONTEXT for one session)
   budget <name>                 Print a run budget in the current mode (attempts_per_task,
                                 wall_time_hours, specs_per_run)
 
@@ -2670,6 +2673,10 @@ mode_allowed() {
   list_has "$1" "$REPLY"
 }
 
+# is_context <value>: a value of implement.context (and of $SDD_CONTEXT): where
+# the implement skill works on a spec's tasks (see resolve_context).
+is_context() { case $1 in session|auto|fresh) return 0 ;; esac; return 1; }
+
 # config_errors: one line per problem in specs/jsdd.yml; nothing when it is
 # valid or missing. Unknown keys and values are errors, never ignored.
 config_errors() {
@@ -2683,7 +2690,8 @@ config_errors() {
         case $seen in *"|$s|"*) echo "$f:$n: '$s' appears twice" ;; esac
         seen="$seen$s|"
         if [ "$s" = tickets ]; then tline=$n
-        elif [ -z "$(mode_field "$s" 2)" ]; then echo "$f:$n: unknown key '$s' (a section must be tickets or a mode: $(mode_names))"
+        elif [ "$s" = implement ]; then :
+        elif [ -z "$(mode_field "$s" 2)" ]; then echo "$f:$n: unknown key '$s' (a section must be tickets, implement, or a mode: $(mode_names))"
         elif [ "$s" = manual ]; then echo "$f:$n: manual cannot be changed: every gate in it asks"
         fi ;;
       K)
@@ -2706,13 +2714,24 @@ config_errors() {
             *)
               if [ -n "$(mode_field "$k" 2)" ]; then echo "$f:$n: '$k' is a section: put its gates on the lines below it"
               elif [ "$k" = tickets ]; then echo "$f:$n: tickets is a section: put system: github on the line below it"
-              else echo "$f:$n: unknown key '$k' (top-level keys: version, modes, default, claims, test_command, docs_dir, tickets, and one section per mode)"; fi ;;
+              elif [ "$k" = implement ]; then echo "$f:$n: implement is a section: put context: $v on the line below it"
+              else echo "$f:$n: unknown key '$k' (top-level keys: version, modes, default, claims, test_command, docs_dir, tickets, implement, and one section per mode)"; fi ;;
           esac
         elif [ "$s" = tickets ]; then
           if [ "$k" != system ]; then echo "$f:$n: unknown key '$k' in tickets (its only key is system)"
           elif [ "$v" = github ]; then tsys=$v
           else echo "$f:$n: tickets.system: '$v' is not supported (only github)"; tsys=$v
           fi
+        elif [ "$s" = implement ]; then
+          case $k in
+            context) is_context "$v" || echo "$f:$n: implement.context: '$v' is not one of session, auto, fresh" ;;
+            fresh_from)
+              # At most 9 digits after any leading zeros: more could overflow shell arithmetic.
+              m=${v#"${v%%[!0]*}"}
+              case $m in ""|*[!0-9]*|??????????*) echo "$f:$n: implement.fresh_from: '$v' is not a whole number from 1 to 999999999" ;; esac ;;
+            light_model) case $v in *[[:space:]]*) echo "$f:$n: implement.light_model: '$v' must be one word, a model name your client knows" ;; esac ;;
+            *) echo "$f:$n: unknown key '$k' in implement (its keys: context, fresh_from, light_model)" ;;
+          esac
         elif [ "$k" = preset ] || [ -n "$(scope_row "$k")" ]; then
           if [ "$s" != autonomous ]; then echo "$f:$n: $k belongs in the autonomous section only"
           elif [ "$k" = preset ]; then
@@ -3014,6 +3033,85 @@ cmd_budget() {
     || { echo "usage: jsdd budget <$(printf '%s\n' "$BUDGETS" | awk '{ printf "%s%s", (NR > 1 ? "|" : ""), $1 }')>" >&2; exit 2; }
   resolve_mode
   budget_value "$1"
+}
+
+# --- the context tasks run in ----------------------------------------------
+# The implement skill works through a spec's tasks in its own session, or hands
+# each one to a helper in a fresh context. The implement: section of
+# specs/jsdd.yml says which; this is the only place that reads it.
+
+# resolve_context <ID> <tasks.md>: sets CTX (session or fresh), CTX_SETTING
+# (session, auto, or fresh) and CTX_SOURCE (where it came from), CTX_WHY,
+# CTX_LEFT (unfinished tasks: not ticked, nor done on another branch),
+# CTX_FROM, CTX_ROUTINE (the unfinished routine tasks, "T2, T4"), CTX_LIGHT and
+# CTX_LIGHT_SOURCE (empty when there is no light model), and CTX_NOTES (one per line).
+resolve_context() {
+  local t ticked state k
+  resolve_mode
+  CTX_LEFT=0; CTX_ROUTINE=""; CTX_NOTES=""
+  while read -r t ticked _ state; do
+    [ "$ticked" = 0 ] && [ "$state" != done ] || continue
+    CTX_LEFT=$((CTX_LEFT + 1))
+    ! task_routine "$2" "$t" || CTX_ROUTINE="$CTX_ROUTINE${CTX_ROUTINE:+, }$t"
+  done <<EOF
+$(task_rows "$1" "$2")
+EOF
+  REPLY=""; [ -n "$CONFIG_ERRORS" ] || config_lookup implement fresh_from
+  CTX_FROM=$((10#${REPLY:-8}))
+
+  CTX_SETTING=session; CTX_SOURCE="built-in default"; CTX_WHY="nothing sets a context"
+  if [ -n "$CONFIG_ERRORS" ]; then CTX_WHY="$MODES_REL is invalid (jsdd mode --check)"
+  elif [ -n "${SDD_CONTEXT:-}" ]; then
+    if is_context "$SDD_CONTEXT"; then CTX_SETTING=$SDD_CONTEXT; CTX_SOURCE=SDD_CONTEXT; CTX_WHY="SDD_CONTEXT says so"
+    else CTX_WHY="SDD_CONTEXT=$SDD_CONTEXT is not one of session, auto, fresh"; fi
+  else
+    config_lookup implement context
+    [ -z "$REPLY" ] || { CTX_SETTING=$REPLY; CTX_SOURCE=$MODES_REL; CTX_WHY="$MODES_REL says so"; }
+  fi
+  CTX=$CTX_SETTING
+  if [ "$CTX_SETTING" = auto ]; then
+    CTX=session; [ "$CTX_LEFT" -lt "$CTX_FROM" ] || CTX=fresh
+    CTX_WHY="$CTX_LEFT unfinished task$([ "$CTX_LEFT" -eq 1 ] || echo s), and fresh contexts start at $CTX_FROM"
+  fi
+
+  CTX_LIGHT=${SDD_LIGHT_MODEL:-}; CTX_LIGHT_SOURCE=SDD_LIGHT_MODEL
+  if [ -z "$CTX_LIGHT" ]; then gitcfg_jsdd jsdd.lightmodel; CTX_LIGHT=$REPLY; CTX_LIGHT_SOURCE="git config jsdd.lightModel"; fi
+  if [ -z "$CTX_LIGHT" ] && [ -z "$CONFIG_ERRORS" ]; then config_lookup implement light_model; CTX_LIGHT=$REPLY; CTX_LIGHT_SOURCE=$MODES_REL; fi
+  [ -n "$CTX_LIGHT" ] || CTX_LIGHT_SOURCE=""
+
+  [ "$CTX_SETTING" = session ] && [ -z "$CONFIG_ERRORS" ] || return 0
+  for k in fresh_from light_model; do
+    config_lookup implement "$k"
+    [ -z "$REPLY" ] || CTX_NOTES="$CTX_NOTES${CTX_NOTES:+$_nl}$k has no effect while the context setting is session"
+  done
+}
+
+# task_routine <tasks.md> <Tn>: the task has a "- routine: yes" sub-bullet.
+task_routine() {
+  task_body "$1" "$2" | awk 'NR > 1 && /^[[:space:]]*[-*+][[:space:]]+routine:[[:space:]]*yes[[:space:]]*$/ { y = 1 } END { exit !y }'
+}
+
+cmd_context() {
+  local id dir
+  [ $# -eq 1 ] || { echo "usage: jsdd context <ID>" >&2; exit 2; }
+  id=$(norm_id "$1"); dir=$(spec_dir "$id") || exit 1
+  [ -f "$dir/tasks.md" ] || { echo "$id has no tasks.md: plan it first" >&2; exit 1; }
+  resolve_context "$id" "$dir/tasks.md"
+  if [ -n "$JSON" ]; then
+    jq -n -c --arg id "$id" --arg c "$CTX" --arg set "$CTX_SETTING" --arg src "$CTX_SOURCE" --arg why "$CTX_WHY" --argjson left "$CTX_LEFT" \
+      --argjson from "$CTX_FROM" --arg routine "$CTX_ROUTINE" --arg light "$CTX_LIGHT" --arg lsrc "$CTX_LIGHT_SOURCE" --arg notes "$CTX_NOTES" '
+      { spec: $id, context: $c, setting: $set, source: $src, reason: $why, unfinished: $left, fresh_from: $from,
+        routine: ($routine | split(", ")), light_model: (if $light == "" then null else $light end),
+        light_model_source: (if $lsrc == "" then null else $lsrc end), notes: ($notes | split("\n")) }'
+    return
+  fi
+  echo "context: $CTX"
+  echo "setting: $CTX_SETTING ($CTX_SOURCE)"
+  echo "why: $CTX_WHY"
+  echo "unfinished: $CTX_LEFT"
+  echo "routine: ${CTX_ROUTINE:-none}"
+  echo "light model: ${CTX_LIGHT:-none}${CTX_LIGHT:+ ($CTX_LIGHT_SOURCE)}"
+  [ -z "$CTX_NOTES" ] || printf '%s\n' "$CTX_NOTES" | sed 's/^/note: /'
 }
 
 # --- frontmatter and changelog edits -----------------------------------------
@@ -3797,6 +3895,10 @@ auto_run() {
   resolve_mode
   # The session sees the same settings, and prints text: JSON is for this caller.
   export SDD_MODE="$MODE" SDD_CLAIMS="$CLAIMS_MODE" JSDD_OUTPUT=text
+  # When the implement skill hands tasks out, the session waits for a helper
+  # working in the background. claude -p stops one after 10 minutes unless told
+  # otherwise: give each wait the run's whole wall time.
+  export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-$(( $(budget_value wall_time_hours) * 3600000 ))}"
 
   # Fetch first: the queue leaves out specs whose run branch is open on the remote.
   if git -C "$ROOT" remote get-url origin >/dev/null 2>&1; then
@@ -4952,7 +5054,7 @@ cmd_starter() {
 # nothing when it has none, into SCHEMA. The commands skills, hooks, and GitHub
 # read as text (pr, gate, budget, run next, stop-check, charter get) never
 # print JSON. Those whose text skills or hooks read but that also have JSON
-# (coverage, claims, claim, release, done, validate) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
+# (coverage, claims, claim, release, done, validate, context) set SCHEMA_FLAG_ONLY: they print JSON only with --json, never for
 # $JSDD_OUTPUT=json (DEC-20).
 json_schema() {
   SCHEMA=""; SCHEMA_FLAG_ONLY=""
@@ -4963,6 +5065,7 @@ json_schema() {
     release) SCHEMA="jsdd.release/1"; SCHEMA_FLAG_ONLY=1 ;;
     done) SCHEMA="jsdd.done/1"; SCHEMA_FLAG_ONLY=1 ;;
     validate) SCHEMA="jsdd.validate/1"; SCHEMA_FLAG_ONLY=1 ;;
+    context) SCHEMA="jsdd.context/1"; SCHEMA_FLAG_ONLY=1 ;;
     next|status|mode|profile|paths|version) SCHEMA="jsdd.$1/1" ;;
     charter) [ -n "$2" ] || SCHEMA="jsdd.charter/1" ;;
     auto) case $2 in queue|dry-run|doctor) SCHEMA="jsdd.$2/1" ;; run) SCHEMA="jsdd.auto-run/1" ;; esac ;;
@@ -4989,7 +5092,7 @@ main() {
     claim|release|done) claims_snapshot "$(norm_id "${2:-}" 2>/dev/null || true)" ;;
     new) claims_sync write ;;
     claims) if [ "${2:-}" = --prune ]; then claims_sync write; claims_snapshot; else claims_sync; fi ;;   # prune needs main too
-    status|next) claims_sync ;;
+    status|next|context) claims_sync ;;
     auto) case ${2:-} in queue|dry-run) claims_sync ;; esac ;;
   esac
 
@@ -5015,6 +5118,7 @@ main() {
     mode) shift; cmd_mode "$@" ;;
     gate) shift; cmd_gate "$@" ;;
     budget) shift; cmd_budget "$@" ;;
+    context) shift; cmd_context "$@" ;;
     park) shift; cmd_park "$@" ;;
     unpark) shift; cmd_unpark "$@" ;;
     run) shift; cmd_run "$@" ;;

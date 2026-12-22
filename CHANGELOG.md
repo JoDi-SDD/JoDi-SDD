@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Each task can run in a fresh context.** On a long task list, `/jsdd:implement` fills its session with what the next task does not need. It can now hand each task to a helper and only coordinate: claim, check, record, commit. Off by default: a project that sets nothing works as before.
+  - `implement:` in `specs/jsdd.yml` turns it on: `context` is `session` (the default), `fresh`, or `auto`, which means fresh contexts from `fresh_from` unfinished tasks (8 unless set). `SDD_CONTEXT` overrides it for one session.
+  - `jsdd context <ID>` says which applies to a spec, and why; `--json` prints it as `jsdd.context/1`.
+  - A plan's tasks have a `refs:` line naming the plan sections and decisions they build on, and the `sdd-reviewer` checks that none is missing. A helper opens those instead of every document. For a task with no `refs:`, from an older plan, it reads the whole plan.
+  - The new `sdd-implementer` agent does one task and reports. It never claims, ticks, or commits.
+  - A plan can mark a task `routine: yes`. With a light model set (`light_model`, `git config jsdd.lightModel`, or `SDD_LIGHT_MODEL`), the first attempt at such a task runs on it. The implement skill checks the name with the client before the first task.
+  - In an unattended run, the Stop hook lets the session pause while a helper works, and `jsdd auto run` lets it wait as long as the run may last; `claude -p` alone stops a helper after 10 minutes.
+
+### Upgrading
+
+- Nothing to do unless you want fresh contexts. Before you commit an `implement:` section, upgrade everyone on the project, and every runner: an older kit reports `specs/jsdd.yml` as invalid, and then every gate asks.
+
 ## 0.13.2 (2026-12-22)
 
 - [meta] Split the claim races across parallel Windows jobs ([#67](https://github.com/JoDi-SDD/JoDi-SDD/pull/67))

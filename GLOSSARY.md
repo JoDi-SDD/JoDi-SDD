@@ -5,7 +5,7 @@ One line per term, alphabetical. The full reference for statuses, IDs, and file 
 | Term | Meaning |
 | --- | --- |
 | Acceptance criterion (AC-1, AC-2, …) | A testable condition in a spec that proves a requirement is met. Verify checks every one. |
-| Agent | A subagent that runs in its own context: `sdd-reviewer` checks specs, plans, and verdicts, `spike-researcher` writes briefings, `sdd-surveyor` reads existing code, `sdd-product` decides product questions in autonomous runs. |
+| Agent | A subagent that runs in its own context: `sdd-reviewer` checks specs, plans, and verdicts, `spike-researcher` writes briefings, `sdd-surveyor` reads existing code, `sdd-product` decides product questions in autonomous runs, `sdd-implementer` does one task when tasks run in fresh contexts. |
 | Amendment (A1, A2, …) | A section added to `plan.md` after verification found gaps, saying what each gap became. |
 | Approval | Running the next command. There is no separate approve action. |
 | Assumed decision (AS-nn) | A product decision the `sdd-product` agent made in an autonomous run, in the Assumed section of `docs/decisions.md` with its class, basis, and reversal cost, until the owner confirms it (it becomes a DEC row) or rejects it. |

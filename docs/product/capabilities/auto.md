@@ -10,14 +10,15 @@ Last changed: 003 (2026-12-03)
 
 **Proven by:** AC-1: `bash tests/scenarios/run.sh 05 06 09`
 
-## FR-AUTO-02 · When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values, a `tickets:` section whose only key is `system: github`, the keys and values of an `implement:` section), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid.
+## FR-AUTO-02 · When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values, a `tickets:` section whose only key is `system: github`, the keys and values of an `implement:` section, the value of `session_names`), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid.
 
-Last changed: 013 (2026-12-22)
+Last changed: 014 (2026-12-28)
 
 - When `specs/jsdd.yml` breaks a config rule (version, `modes` list, known keys, manual not editable, known gates and allowed policies, budget ranges, charter values, and a `tickets:` section whose only key is `system` with the value `github`), the system shall make every gate ask, list each problem with its line in `jsdd mode --check` (exit 2), and say on the board that the config is invalid. (`bin/jsdd config_lines, config_errors, cmd_mode`)
 - When the `implement:` section has an unknown key, a `context` outside the three values, a `fresh_from` that is not a whole number from 1 to 999999999, or a `light_model` that is empty or not a single word, the system shall treat `specs/jsdd.yml` as invalid, as for the rules above: every gate asks, `jsdd mode --check` lists the problem with its line and exits 2, and the board says that the config is invalid. (`bin/jsdd config_errors`)
+- When `session_names` has a value other than `on` and `off`, the system shall treat `specs/jsdd.yml` as invalid in the same way, naming the line, the value, and the allowed values. (`bin/jsdd config_errors`)
 
-**Proven by:** AC-2 (spec 003): `bash tests/scenarios/run.sh 05 08 06 09`; AC-2 (spec 006): `bash tests/scenarios/run.sh 14`; AC-8 (spec 013): `bash tests/scenarios/run.sh 21`
+**Proven by:** AC-2 (spec 003): `bash tests/scenarios/run.sh 05 08 06 09`; AC-2 (spec 006): `bash tests/scenarios/run.sh 14`; AC-8 (spec 013): `bash tests/scenarios/run.sh 21`; AC-12 (spec 014): `bash tests/scenarios/run.sh 22`
 
 ## FR-AUTO-03 · When `jsdd gate <gate>` runs, the system shall print `ask`, `auto`, or `park`: always `ask` in manual; in autopilot the project's `autopilot:` override, else the built-in table; in autonomous the project's `autonomous:` override, else the preset, else the built-in table; an unknown gate exits 2, and `mode --explain` tags each gate the project or preset sets.
 
@@ -166,3 +167,4 @@ Last changed: 003 (2026-12-03)
 | 2026-12-20 | 011 | FR-AUTO-08 | modifies |
 | 2026-12-22 | 013 | FR-AUTO-02 | modifies |
 | 2026-12-22 | 013 | FR-AUTO-11 | modifies |
+| 2026-12-28 | 014 | FR-AUTO-02 | modifies |

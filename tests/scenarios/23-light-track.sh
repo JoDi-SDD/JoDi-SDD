@@ -238,6 +238,8 @@ step "the verify skill holds a fix to its criteria and the full suite, and start
 part verify "Fix specs"
 says "$TMP/part.md" "Start the reviewer helper only when the Capability changes table has a line" "say in the report that no reviewer ran, and why" "is a gap" \
   'as in `manual` mode' "unattended runs do not take fixes yet" 'There is no `plan.md`' "suggest the implement skill" "never the plan skill"
+grep -F -- "- **Two rounds.**" "$TMP/part.md" >"$TMP/rounds.md" || fail "Fix specs has no rule on repeated gaps"
+says "$TMP/rounds.md" "in any earlier round" "### Repairs from verify round <n>" "the same problem" "a repair built before the spec changed that AC or R does not count"
 part verify "2a. Feature or fix"
 says "$TMP/part.md" '`jsdd suite <ID>`' "Fill one row of the Evidence table"
 part verify "3. Close"
@@ -284,6 +286,18 @@ never "not yet a good fit for a one-line fix" "$KIT/README.md"
 never "do small fixes outside the kit" "$KIT/README.md"
 never "such as a quick fix, is committed as" "$KIT/README.md"
 says "$KIT/README.md" "### Small changes"
+# gap_line <file> <line start> <text...>: the file's one line that starts so has each text.
+gap_line() {
+  local f=$1 start=$2; shift 2
+  awk -v s="$start" 'index($0, s) == 1' "$f" >"$TMP/line.md"
+  [ -s "$TMP/line.md" ] || fail "$f has no line that starts: $start"
+  says "$TMP/line.md" "$@"
+}
+gap_line "$KIT/README.md" "**Verify found gaps. What now?**" 'On a fix, `/jsdd:implement <ID>` also resumes a declined verification' "make it a feature"
+gap_line "$KIT/GLOSSARY.md" "| Two rounds |" "make it a feature"
+for f in "$KIT/starters/specs/README.md" "$KIT/specs/README.md"; do
+  gap_line "$f" "When verification finds gaps, the repairs" "A gap that comes back after its repair was built" "make it a feature"
+done
 says "$KIT/GLOSSARY.md" "| Fix |" "feature, fix, spike, or baseline"
 says "$KIT/docs/first-feature.md" "A fix skips the plan too"
 says "$KIT/docs/autonomous-mode.md" "does not take fixes"

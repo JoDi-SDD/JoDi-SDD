@@ -99,7 +99,7 @@ Fixes go `draft → in-progress → done`.
 2. `/jsdd:implement <ID>` is your approval of both, and works through the tasks. Deviations are recorded in `tasks.md`.
 3. `/jsdd:verify <ID>` checks every criterion and runs the whole suite. The `sdd-reviewer` joins only when the fix changes what a requirement row does, that is, when its Capability changes table has a line.
 
-When verification finds gaps, the repairs you approve become tasks of the same fix, which `/jsdd:implement` writes and builds; it also resumes a fix you had declined to repair. When the work turns out to break a limit in the table, `/jsdd:implement` stops and asks. If you make it a feature, it keeps its ID, text, and finished tasks, and goes back to `draft` for `/jsdd:specify` and `/jsdd:plan`.
+When verification finds gaps, the repairs you approve become tasks of the same fix, which `/jsdd:implement` writes and builds; it also resumes a fix you had declined to repair. A gap that comes back after its repair was built gets no second repair: change the spec, make it a feature, or drop the gap. When the work turns out to break a limit in the table, `/jsdd:implement` stops and asks. If you make it a feature, it keeps its ID, text, and finished tasks, and goes back to `draft` for `/jsdd:specify` and `/jsdd:plan`.
 
 Unattended runs do not take fixes yet: autopilot and autonomous mode skip them, and say so.
 

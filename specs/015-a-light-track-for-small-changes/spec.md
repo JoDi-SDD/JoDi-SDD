@@ -166,3 +166,6 @@ Proposed while drafting, and confirmed by the owner's approval of the spec (2026
 - 2026-12-28 Approved by the owner.
 - 2026-12-28 Planned: plan.md and tasks.md (10 tasks), after two sdd-reviewer plan rounds, the second with no blocking finding; DEC-28 (settles ND-01), DEC-29 (settles ND-02), and DEC-30 recorded.
 - 2026-12-28 Plan approved by the owner; implementing.
+- 2026-12-28 Verification round 1 found gaps; fixes approved, see verify-report.md.
+- 2026-12-28 Amendment A1 planned: G2 and G3 as T11 and T12, G1 and G4 as Deviations, after one sdd-reviewer plan round with no blocking finding.
+- 2026-12-28 Amendment A1 approved by the owner; implementing.

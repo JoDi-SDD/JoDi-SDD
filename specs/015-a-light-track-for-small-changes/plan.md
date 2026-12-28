@@ -90,7 +90,7 @@ The implementer's prompt (`references/sdd-implementer.md`) says that a fix has n
 - **Step 2a on a fix.** Every check of a feature but the plan's: the AC checks come from the tasks and the spec, since there is no test strategy. Fill the Evidence table, run `jsdd suite <ID>`, and compare each R with the code as today.
 - **Reviewer.** Start it only when the Capability changes table has a line. Tell it that the spec is a fix. With no line, say in the report that no reviewer ran, and why. If the code turns out to change a behavior that a row or its entry records while the table is empty, that is a gap: the table is wrong, or the code is.
 - **Step 2d on a fix.** The same report and questions. Approved with no spec change: `approved`, and the next step is the implement skill. With a spec change: `draft`, then the specify skill, then the implement skill. Declined: `blocked`, resumed by the implement skill.
-- **Two rounds.** A repeated gap on a fix offers (a) change the spec, (b) make it a feature, (c) drop the gap.
+- **Two rounds.** A repeated gap on a fix offers (a) change the spec, (b) make it a feature, (c) drop the gap. On a fix, a gap is repeated when a repair for the same problem on the same AC or R was built in any earlier round, not only the one just before. Another problem on that AC or R is a new gap and can get a repair, and a repair built before the spec changed that AC or R does not count. The record is `tasks.md`: the ticked tasks under its "### Repairs from verify round <n>" headings, because each round overwrites the report. For other types the rule stays as it is. (changed in A1)
 - **Step 3** closes a fix as it closes a feature, `jsdd suite <ID> --check` included.
 
 The reviewer's prompt gets a paragraph in Verify mode: a fix has no `plan.md`; judge the ACs (item 2), the requirements against the code (item 3), and unrequested behavior (item 4); skip plan drift and the architecture checklist. `sync-agents.sh` copies it. The comments in `templates/verify-report.md` name the implement skill for a fix.
@@ -108,7 +108,7 @@ The plan skill also stops on a spec that is still a fix: "a fix has no plan", an
 ### Documents
 
 - `starters/specs/README.md`, and the same edits in this project's `specs/README.md`: a "Fixes" part under Lifecycle with a small flowchart, the table of when to use a fix, a feature, or `[meta]`, how a fix grows; the status table; the Artifacts table (a Fix column); the `type` values; the command lines for specify, plan, and implement.
-- `README.md`: "Is this for me?" describes the light track instead of sending small fixes away, "How it works" mentions it, and the "My commit was blocked" answer no longer names a quick fix as work outside the kit.
+- `README.md`: "Is this for me?" describes the light track instead of sending small fixes away, "How it works" mentions it, and the "My commit was blocked" answer no longer names a quick fix as work outside the kit. The "Verify found gaps" answer says that on a fix the implement skill also resumes a declined verification, and that a repeated gap has a third option, becoming a feature; the "Two rounds" entry of `GLOSSARY.md` and the "Fixes" part of both `specs/README.md` files name that option too. (changed in A1)
 - `GLOSSARY.md`: a Fix entry, and Deviation, Spec, Converged, and Full suite mention it.
 - `docs/first-feature.md` says that a fix skips the plan too, and `docs/autonomous-mode.md` that a run does not take fixes yet.
 - `docs/product/requirements.md`, "Open questions": already updated with this plan.
@@ -190,5 +190,50 @@ Scenario 23, `tests/scenarios/23-light-track.sh`, drives `jsdd` on fix specs and
 - T6, T7: the implement and verify skills each have a "Fix specs" section before their gate. The verify skill's differences are gathered there rather than spread over steps 1, 2a, and 2d.
 - T4: the skip reason is checked in `auto dry-run` and in the `detail` of `auto queue --json`; the plain `auto queue` lists only what it takes.
 - T10: `--plugin-dir` alone was not enough. The shell of a live session found the installed 0.13.3 `jsdd` first, so the runs put this branch's `bin/` first on PATH. Making a fix a feature from a repeated gap (option b) was offered live but not taken; that path is covered by scenario 23's text check only.
+- A1/G1: once the specify skill has made a spec change that a verification approved, `jsdd next` still says "/jsdd:specify <ID>, then /jsdd:implement <ID>" for the `draft` fix, where R10 names the implement skill alone. `jsdd` does not read whether the change was made; a feature gets the same kind of hint, and it ends at the right skill.
+- A1/G4: the ten tasks landed in one commit (0550f67), not one each: they were built before commits were asked for, and they edit the same files.
 
 ## Amendments
+
+### A1 · Verify round 1 (2026-12-28)
+
+Source: verify-report.md round 1, approved by JoDi27, 2026-12-28.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Record a Deviation (option a) | Deviations row A1/G1 |
+| G2 | Fix the code: on a fix, a repair built in any earlier round makes a gap repeated | T11 |
+| G3 | Fix the code: the README's "Verify found gaps" answer is complete for a fix | T12 |
+| G4 | Record a Deviation | Deviations row A1/G4 |
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A1-1 | G1: record a Deviation | (b) change R10; (c) have `records` look for the "Verify round" changelog line | Chosen by JoDi27. Features behave the same way, and the hint ends at the right skill |
+| A1-2 | G2: earlier repairs are read from `tasks.md` | The report's History table; the git history of the report | The report keeps no gaps of older rounds. Repair tasks stay in `tasks.md` under their round's heading, name their AC, and are ticked only when built |
+| A1-3 | G2: the new rule holds for a fix only, and for the same problem, not every gap on the same AC or R | Change the rule for features as well; match on the AC or R alone, as step 2d does | R16 is about fixes and "the same gap", and features behave as before (note in tasks.md). A fix often has one R, so matching on it across all rounds would refuse the repairs R15 promises |
+| A1-4 | G3: the same omission is corrected in the glossary's "Two rounds" entry and in the workflow guide's "Fixes" part | The README alone | R19 covers all three documents, and correcting one would leave them disagreeing |
+
+#### Constitution check
+
+| Article | How the amendment complies |
+| --- | --- |
+| P3 The core never names a channel | The new skill sentence names no client; `check-skills.sh` runs in scenario 23 |
+| 2 Tests prove acceptance criteria | Each task adds its assertions to scenario 23 first and sees them fail |
+| 3 Small, traceable increments | Two tasks, each naming its gap |
+| 4 Documents before code | G1 and G4 are Deviations, and the Design is changed before the code |
+| 5 Decisions are written down | A1-1 to A1-4; none binds later specs, so none needs a DEC row |
+| Architecture checklist | One scenario per workflow: the new assertions join scenario 23 |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-14 | Scenario 23: the verify skill's "Fix specs" text names any earlier round and `tasks.md` as the record. Live, at verification round 2, replacing the round 1 evidence: a fix with a repair built in round 1, whose gap comes back in round 3 and was absent in round 2, is offered the three options and no repair |
+| AC-17 | Scenario 23: the README answer, the glossary entry, and both workflow guides name the third option, and the README names the implement skill for a declined fix |
+
+#### Risks
+
+- **The capability entry for FR-SPEC-12.** Closing merges R10 into `docs/product/capabilities/spec.md`. Copied as written it would contradict Deviation A1/G1, so the entry must carry that exception.
+- **"The same problem" is a judgment.** The verify skill compares the gap with the repair task's text. The person sees the gap and its options, and can say otherwise.

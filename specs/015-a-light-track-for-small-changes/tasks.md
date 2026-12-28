@@ -68,25 +68,39 @@ Notes for every task:
   - For the autopilot half of AC-4, first list `autopilot` under `modes` in the project's `specs/jsdd.yml`, or `jsdd` falls back to `manual`. Record what `jsdd mode` printed.
   - checked: Claude, in this session: ten throwaway projects run with claude -p on this branch's plugin; every criterion marked live behaved as specified, recorded in Evidence (2026-12-28)
 
+### A1 · Follow-up from verify round 1
+
+- [x] **T11** Count a repair from any earlier round as a repeated gap on a fix → AC-14 (A1/G2)
+  - files: `skills/verify/SKILL.md` ("Fix specs", the "Two rounds" bullet), `tests/scenarios/23-light-track.sh`
+  - refs: "The verify skill", "A1 · Verify round 1", A1-2, A1-3
+  - check: `bash tests/scenarios/run.sh 23 15`
+  - Leave step 2d's rule for features unchanged. First add to scenario 23, in the step on the verify skill, that "Fix specs" says "in any earlier round", "### Repairs from verify round <n>", "the same problem", and that a repair built before the spec changed that AC or R does not count, and see it fail.
+
+- [x] **T12** Say in the documents what a fix can do about gaps → AC-17 (A1/G3)
+  - files: `README.md` (FAQ, "Verify found gaps"), `GLOSSARY.md` ("Two rounds"), `starters/specs/README.md` and `specs/README.md` ("Fixes", the same edit in both), `tests/scenarios/23-light-track.sh`
+  - refs: "Documents", "A1 · Verify round 1", A1-4
+  - check: `bash tests/scenarios/run.sh 23`
+  - The README answer says that on a fix `/jsdd:implement <ID>` also resumes a declined verification. All four files say that a gap that comes back on a fix can also make it a feature. First add to scenario 23's step on the documents an assertion for each, on the line or paragraph itself (not a phrase the file already has elsewhere), and see it fail.
+
 ## Evidence
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |
 | --- | --- | --- |
-| AC-1 | | |
+| AC-1 | pass | `bash tests/scenarios/run.sh 23` (ok), steps "jsdd new fix makes a valid draft…" and "the older types still work…"; `run.sh 19` (ok) for the type list |
 | AC-2 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. small: a fix went from `draft` to `done` in three commands, with no `plan.md` in its folder and no skill asking for one |
 | AC-3 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. small: a misspelled greeting: proposed a fix, said why, wrote `spec.md` and `tasks.md` in one go. design: a config file whose format was still to choose: a feature. over: "as a feature, not a fix": followed, and recorded in the changelog |
 | AC-4 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. small (manual) and auto (`SDD_MODE=autopilot`; `jsdd mode` printed autopilot): "Approved with its tasks (sam); implementing.", `in-progress`, the task built, no plan step; both ended by naming the verify skill, with the spec still open |
 | AC-5 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. broken1 (open marker), broken2 (no task), broken3 (no check): each named what was missing and left the spec `draft`, with nothing claimed |
-| AC-6 | | |
+| AC-6 | pass | `bash tests/scenarios/run.sh 23` (ok), step "a fix's task is ticked only by the session that claimed it…" |
 | AC-7 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. small: the plan skill changed nothing and named the implement skill |
-| AC-8 | | |
-| AC-9 | | |
-| AC-10 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. grow: a second task that added another behavior: stopped before claiming it, named the broken limit, and asked |
+| AC-8 | pass | `bash tests/scenarios/run.sh 23` (ok), step "a changed check needs a Deviation, read from the fix's own tasks.md" |
+| AC-9 | pass | `bash tests/scenarios/run.sh 23` (ok), step "jsdd next names the skill for each state of a fix, and never the plan skill", in text and JSON |
+| AC-10 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. grow: a second task that added another behavior: stopped before claiming it, named the broken limit, and asked. Verify round 1, the criterion's own cases: fourth (four tasks) and choice (a design choice left open in the task): each stopped with nothing changed or claimed, named that limit, and asked |
 | AC-11 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. grow: became a feature with its ID, text, and T1's tick kept, `draft`, and the reason in the changelog; `jsdd next` named the specify skill, which added Scope and User scenarios; the plan skill then wrote `plan.md`, kept T1, and rewrote T2 |
-| AC-12 | | |
+| AC-12 | pass | `bash tests/scenarios/run.sh 23` (ok), step "a fix is ready for review only with a fresh, committed pass of the full suite": none, failed, stale, and fresh |
 | AC-13 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. small, no Capability changes line: no reviewer, and the report says why. norow, `adds` FR-GREET-03: one `sdd-reviewer` pass in a fresh context |
-| AC-14 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. gap: a test the fix broke elsewhere became G1; once approved, the implement skill wrote T2 under "Repairs from verify round 1" with "(G1)" and its own check, and no `plan.md`; verification ran again. The gap was then brought back: only a spec change, a feature, or dropping it were offered |
+| AC-14 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. gap: a failing test, added after the fix was built to create a gap, became G1; once approved, the implement skill wrote T2 under "Repairs from verify round 1" with "(G1)" and its own check, and no `plan.md`; verification ran again. The gap was then brought back: only a spec change, a feature, or dropping it were offered |
 | AC-15 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. norow: a behavior no row described: added FR-GREET-03 to the requirements, and the fix cites it |
-| AC-16 | | |
-| AC-17 | | |
-| AC-18 | | |
+| AC-16 | pass | `bash tests/scenarios/run.sh 23` (ok), step "closed like a feature: ready, covered, merged into the capabilities, and closing its issue" |
+| AC-17 | pass | `bash tests/scenarios/run.sh 23` (ok), step "the documents describe the light track…", and the documents read by the reviewer; one README sentence is G3 of the report |
+| AC-18 | pass | `bash tests/scenarios/run.sh 23` (ok), steps "unattended runs skip a fix…" and "an invalid fix is still reported as invalid" |

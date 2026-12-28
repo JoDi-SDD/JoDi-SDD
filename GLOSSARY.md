@@ -64,7 +64,7 @@ One line per term, alphabetical. The full reference for statuses, IDs, and file 
 | Starter | A template file init copies into a project. Never overwritten once it exists. |
 | Status | Where a spec is: `draft`, `approved`, `planned`, `in-progress`, `done`, `blocked`, `dropped`. |
 | Task (T1, T2, …) | A step of half a day at most in `tasks.md`, with its files, its check, and the criterion it serves. Written as a head line with the checkbox and indented sub-bullets, or as one line when short. `[P]` marks tasks that can run in parallel. |
-| tasks.md | A feature spec's ordered tasks and its evidence table. |
+| tasks.md | A feature or fix spec's ordered tasks and its evidence table; for a fix, also its Deviations. |
 | Two rounds | A gap that survives two rounds of fixes gets only two options: change the spec, or drop the gap. On a fix there is a third: make it a feature. |
 | Verify | `/jsdd:verify`: checks every criterion and the code against every requirement, then closes the spec or reports gaps. |
 | Worktree | A git feature giving one repository several checkouts. Claims are shared across them on one machine. |

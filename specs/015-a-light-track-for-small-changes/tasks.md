@@ -82,6 +82,20 @@ Notes for every task:
   - check: `bash tests/scenarios/run.sh 23`
   - The README answer says that on a fix `/jsdd:implement <ID>` also resumes a declined verification. All four files say that a gap that comes back on a fix can also make it a feature. First add to scenario 23's step on the documents an assertion for each, on the line or paragraph itself (not a phrase the file already has elsewhere), and see it fail.
 
+### A2 · Follow-up from verify round 2
+
+- [x] **T13** Report an invalid fix as invalid also when it is blocked or parked → AC-18 (A2/G1)
+  - files: `bin/jsdd` (`queue_rows`), `tests/scenarios/23-light-track.sh`
+  - refs: "The queue", "A2 · Verify round 2", A2-2
+  - check: `bash tests/scenarios/run.sh 23 08 09 19`
+  - Keep the order of reasons for other types: scenario 19 holds it for a blocked feature, and scenario 23 gets an assertion that a parked, invalid feature is still `parked` (it passes before the change too). First extend scenario 23's step "an invalid fix is still reported as invalid" with a `blocked` and a parked fix, in both modes, checking the code and that the detail names `jsdd validate`, and see it fail.
+
+- [x] **T14** Name fixes in the README's command table and the glossary's tasks.md entry → AC-17 (A2/G2)
+  - files: `README.md` (the `/jsdd:specify` and `/jsdd:implement` rows), `GLOSSARY.md` (`tasks.md`), `tests/scenarios/23-light-track.sh`
+  - refs: "Documents", "A2 · Verify round 2", A2-3
+  - check: `bash tests/scenarios/run.sh 23`
+  - First add a `gap_line` assertion on each of the three lines to scenario 23's step on the documents, and see it fail.
+
 ## Evidence
 
 | Acceptance criterion | Result | Evidence (test, command output, manual check) |
@@ -99,8 +113,8 @@ Notes for every task:
 | AC-11 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. grow: became a feature with its ID, text, and T1's tick kept, `draft`, and the reason in the changelog; `jsdd next` named the specify skill, which added Scope and User scenarios; the plan skill then wrote `plan.md`, kept T1, and rewrote T2 |
 | AC-12 | pass | `bash tests/scenarios/run.sh 23` (ok), step "a fix is ready for review only with a fresh, committed pass of the full suite": none, failed, stale, and fresh |
 | AC-13 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. small, no Capability changes line: no reviewer, and the report says why. norow, `adds` FR-GREET-03: one `sdd-reviewer` pass in a fresh context |
-| AC-14 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. gap: a failing test, added after the fix was built to create a gap, became G1; once approved, the implement skill wrote T2 under "Repairs from verify round 1" with "(G1)" and its own check, and no `plan.md`; verification ran again. The gap was then brought back: only a spec change, a feature, or dropping it were offered |
+| AC-14 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. gap: a failing test, added after the fix was built to create a gap, became G1; once approved, the implement skill wrote T2 under "Repairs from verify round 1" with "(G1)" and its own check, and no `plan.md`; verification ran again. The gap was then brought back: only a spec change, a feature, or dropping it were offered. Verify round 2, the rule of T11 (third): with G1 repaired in round 1, round 2 found another problem on the same criterion, called it new, and offered a repair (built as T3); in round 3 the round 1 problem was back, was named a repeat of G1 whose repair T2 was built, and got the three options and no repair |
 | AC-15 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. norow: a behavior no row described: added FR-GREET-03 to the requirements, and the fix cites it |
 | AC-16 | pass | `bash tests/scenarios/run.sh 23` (ok), step "closed like a feature: ready, covered, merged into the capabilities, and closing its issue" |
-| AC-17 | pass | `bash tests/scenarios/run.sh 23` (ok), step "the documents describe the light track…", and the documents read by the reviewer; one README sentence is G3 of the report |
+| AC-17 | pass | `bash tests/scenarios/run.sh 23` (ok), step "the documents describe the light track…", which since T12 also checks the README answer, the glossary entry, and both workflow guides on a repeated gap; the documents read by the reviewer |
 | AC-18 | pass | `bash tests/scenarios/run.sh 23` (ok), steps "unattended runs skip a fix…" and "an invalid fix is still reported as invalid" |

@@ -55,7 +55,7 @@ Add `fix` to the spec types and reuse everything a feature already has: the same
 
 ### The queue
 
-`queue_rows` first checks the frontmatter, so an invalid fix keeps `invalid_spec` and its reason, and then checks for a fix, before `blocked` and every other reason, because those name the plan skill. For other types the order of reasons stays as it is. It prints `unattended runs do not take fixes yet: a person runs /jsdd:<skill> <ID>` with the code `type_out_of_scope`. The skill is `verify` when every task is ticked, `specify` when markers are open or a spec change waits, else `implement`. `docs/machine-output.md` says that the code covers a fix in every mode. The auto skill's Type check in step 1 names a fix as a type no mode runs, so a run started by ID refuses it as well.
+`queue_rows` first checks the frontmatter, so an invalid fix keeps `invalid_spec` and its reason, also when it is `blocked` or parked (changed in A2), and then checks for a fix, before `blocked` and every other reason, because those name the plan skill. For other types the order of reasons stays as it is. It prints `unattended runs do not take fixes yet: a person runs /jsdd:<skill> <ID>` with the code `type_out_of_scope`. The skill is `verify` when every task is ticked, `specify` when markers are open or a spec change waits, else `implement`. `docs/machine-output.md` says that the code covers a fix in every mode. The auto skill's Type check in step 1 names a fix as a type no mode runs, so a run started by ID refuses it as well.
 
 ### The specify skill
 
@@ -108,7 +108,7 @@ The plan skill also stops on a spec that is still a fix: "a fix has no plan", an
 ### Documents
 
 - `starters/specs/README.md`, and the same edits in this project's `specs/README.md`: a "Fixes" part under Lifecycle with a small flowchart, the table of when to use a fix, a feature, or `[meta]`, how a fix grows; the status table; the Artifacts table (a Fix column); the `type` values; the command lines for specify, plan, and implement.
-- `README.md`: "Is this for me?" describes the light track instead of sending small fixes away, "How it works" mentions it, and the "My commit was blocked" answer no longer names a quick fix as work outside the kit. The "Verify found gaps" answer says that on a fix the implement skill also resumes a declined verification, and that a repeated gap has a third option, becoming a feature; the "Two rounds" entry of `GLOSSARY.md` and the "Fixes" part of both `specs/README.md` files name that option too. (changed in A1)
+- `README.md`: "Is this for me?" describes the light track instead of sending small fixes away, "How it works" mentions it, and the "My commit was blocked" answer no longer names a quick fix as work outside the kit. The "Verify found gaps" answer says that on a fix the implement skill also resumes a declined verification, and that a repeated gap has a third option, becoming a feature; the "Two rounds" entry of `GLOSSARY.md` and the "Fixes" part of both `specs/README.md` files name that option too. (changed in A1) The README's command table says that the specify skill creates a feature or fix spec, and that on a fix the implement skill also approves the spec and turns a verification's gaps into tasks; the glossary's `tasks.md` entry covers both. (changed in A2)
 - `GLOSSARY.md`: a Fix entry, and Deviation, Spec, Converged, and Full suite mention it.
 - `docs/first-feature.md` says that a fix skips the plan too, and `docs/autonomous-mode.md` that a run does not take fixes yet.
 - `docs/product/requirements.md`, "Open questions": already updated with this plan.
@@ -192,6 +192,8 @@ Scenario 23, `tests/scenarios/23-light-track.sh`, drives `jsdd` on fix specs and
 - T10: `--plugin-dir` alone was not enough. The shell of a live session found the installed 0.13.3 `jsdd` first, so the runs put this branch's `bin/` first on PATH. Making a fix a feature from a repeated gap (option b) was offered live but not taken; that path is covered by scenario 23's text check only.
 - A1/G1: once the specify skill has made a spec change that a verification approved, `jsdd next` still says "/jsdd:specify <ID>, then /jsdd:implement <ID>" for the `draft` fix, where R10 names the implement skill alone. `jsdd` does not read whether the change was made; a feature gets the same kind of hint, and it ends at the right skill.
 - A1/G4: the ten tasks landed in one commit (0550f67), not one each: they were built before commits were asked for, and they edit the same files.
+- A2/G3: T11 and T12 share one commit (3181156) as well, for the same reason as A1/G4.
+- T13 and T14 are built together before a commit too, for the same reason.
 
 ## Amendments
 
@@ -237,3 +239,44 @@ Source: verify-report.md round 1, approved by JoDi27, 2026-12-28.
 
 - **The capability entry for FR-SPEC-12.** Closing merges R10 into `docs/product/capabilities/spec.md`. Copied as written it would contradict Deviation A1/G1, so the entry must carry that exception.
 - **"The same problem" is a judgment.** The verify skill compares the gap with the repair task's text. The person sees the gap and its options, and can say otherwise.
+
+### A2 · Verify round 2 (2026-12-28)
+
+Source: verify-report.md round 2, approved by JoDi27, 2026-12-28.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Fix the code (option a): an invalid fix is `invalid_spec`, also when it is blocked or parked | T13 |
+| G2 | Fix the wording: the README's command table and the glossary's `tasks.md` entry cover a fix | T14 |
+| G3 | Record a Deviation | Deviations row A2/G3 |
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A2-1 | G1: fix the code | (b) record a Deviation | Chosen by JoDi27. The Design already says it, and the queue should not name a skill that refuses the spec |
+| A2-2 | G1: only a fix is checked for validity before the blocked and parked reasons | Move the validity check first for every type | The Design keeps the order of reasons for other types, and tools read the codes (P4) |
+| A2-3 | G2: T14 also covers the README's `/jsdd:implement` row | Leave it as it is | Added by JoDi27 when approving A2: the row leaves out fixes in the same way |
+
+#### Constitution check
+
+| Article | How the amendment complies |
+| --- | --- |
+| P2 Plain Markdown and one script | One more branch in `queue_rows`, bash 3.2 |
+| P4 The machine contract is stable | No new reason code: a fix that was reported as `blocked` or `parked` is now `invalid_spec`, and `fix` is not released yet |
+| 2 Tests prove acceptance criteria | Each task adds its assertions to scenario 23 first and sees them fail |
+| 3 Small, traceable increments | Two tasks, each naming its gap |
+| 4 Documents before code | G3 is a Deviation, and the Design is changed before the code |
+| 5 Decisions are written down | A2-1 to A2-3; none binds later specs, so none needs a DEC row |
+| Architecture checklist | The rule stays in `bin/jsdd`; the new assertions join scenario 23 |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-18 | Scenario 23: an invalid fix is `invalid_spec`, with the reason that names `jsdd validate`, as `draft`, `blocked`, and parked, in both modes; scenario 19: other types keep the order, with `blocked` and parked before `invalid_spec`; scenarios 08 and 09: the rest of the queue is unchanged |
+| AC-17 | Scenario 23: the README's `/jsdd:specify` and `/jsdd:implement` rows and the glossary's `tasks.md` entry name a fix |
+
+#### Risks
+
+- **The capability entry for FR-AUTO-08.** `docs/product/capabilities/auto.md` says `invalid_spec` comes after blocked and parked. At the close, the entry must say that an invalid fix is `invalid_spec` before both, and that other types keep the order. R20 as written does not mention this.

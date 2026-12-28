@@ -180,12 +180,24 @@ skipped specify
 says "$KIT/skills/auto/SKILL.md" 'a fix (`type: fix`) in either mode' "unattended runs do not take fixes yet"
 says "$KIT/docs/machine-output.md" "a fix in every mode"
 
-step "an invalid fix is still reported as invalid"
+step "an invalid fix is reported as invalid, also when it is blocked or parked; a parked feature keeps its reason"
 frontmatter "$q" updated never
-for m in autopilot autonomous; do
-  [ "$(SDD_MODE=$m "$KIT/bin/jsdd" auto queue --json | jq -r --arg id "$qid" '.data.skip[] | select(.id == $id) | .reason' | tr -d '\r')" = invalid_spec ] \
-    || fail "$m: an invalid fix is not invalid_spec"
-done
+# in_queue <reason: detail>: both queues skip the spec with exactly this.
+in_queue() {
+  local m row
+  for m in autopilot autonomous; do
+    row=$(SDD_MODE=$m "$KIT/bin/jsdd" auto queue --json | jq -r --arg id "$qid" '.data.skip[] | select(.id == $id) | "\(.reason): \(.detail)"' | tr -d '\r')
+    [ "$row" = "$1" ] || fail "$m: the reason is '$row', not '$1'"
+  done
+}
+invalid="invalid_spec: invalid frontmatter: run jsdd validate $qid"
+in_queue "$invalid"
+frontmatter "$q" status blocked; in_queue "$invalid"
+frontmatter "$q" status in-progress
+edit "$q" 's/^updated:.*/&\
+parked: "spec.change: x"/'
+in_queue "$invalid"
+frontmatter "$q" type feature; in_queue "parked: parked at spec.change: x"
 rm -rf "$qdir"
 
 # part <skill> <heading start>: that "## " section of the skill, in $TMP/part.md.
@@ -295,6 +307,9 @@ gap_line() {
 }
 gap_line "$KIT/README.md" "**Verify found gaps. What now?**" 'On a fix, `/jsdd:implement <ID>` also resumes a declined verification' "make it a feature"
 gap_line "$KIT/GLOSSARY.md" "| Two rounds |" "make it a feature"
+gap_line "$KIT/README.md" '| `/jsdd:specify <' "Creates or refines a feature or fix spec"
+gap_line "$KIT/README.md" '| `/jsdd:implement <' "On a fix, it also approves the spec and turns the gaps of a verification into tasks"
+gap_line "$KIT/GLOSSARY.md" "| tasks.md |" "A feature or fix spec's ordered tasks"
 for f in "$KIT/starters/specs/README.md" "$KIT/specs/README.md"; do
   gap_line "$f" "When verification finds gaps, the repairs" "A gap that comes back after its repair was built" "make it a feature"
 done

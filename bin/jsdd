@@ -3478,8 +3478,9 @@ queue_rows() {
     }' | while IFS="$(printf '\t')" read -r id type st phase deps _ _ open _ dir _ tnote parked _ waiting; do
     num=${dir%%-*}; why=""; code=""
     refs=$(fm "$SPECS_DIR/$dir/spec.md" refs); refs=${refs//[][\"\']/}; refs=${refs//,/ }
-    # A fix comes before the other reasons, which name the plan skill; only invalid frontmatter comes first.
-    if [ "$type" = fix ] && [ "${inv#*" $num "}" = "$inv" ]; then
+    # A fix comes before the other reasons, which name the plan skill; only its own invalid frontmatter comes first.
+    if [ "$type" = fix ] && [ "${inv#*" $num "}" != "$inv" ]; then why="invalid frontmatter: run jsdd validate $num"; code=invalid_spec
+    elif [ "$type" = fix ]; then
       code=type_out_of_scope; why=implement
       if [ "$tnote" = "all tasks done" ]; then why=verify
       elif [ "$open" -gt 0 ] || [ "$tnote" = "verify spec change" ]; then why=specify; fi

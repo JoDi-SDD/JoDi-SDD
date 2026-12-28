@@ -22,18 +22,15 @@ else marks=specs/.claims/session-names; fi
 [ "${CLAUDE_CODE_ENTRYPOINT:-}" = claude-desktop ] || [ -z "$(json '.session_title // empty')" ] || exit 0
 
 # The spec ID of a kit command that works on one. The app can put
-# <system-reminder> blocks before what the person typed.
-prompt=$(json '.prompt // empty')
-while :; do
-  prompt=${prompt#"${prompt%%[![:space:]]*}"}
-  case $prompt in
-    "<system-reminder>"*"</system-reminder>"*) prompt=${prompt#*"</system-reminder>"} ;;
-    *) break ;;
-  esac
-done
+# <system-reminder> blocks before what the person typed. jq removes them: bash 3.2
+# takes 47 seconds for a block of 400 KB. (Only functions that jq 1.6 has.)
+prompt=$(json 'def typed: sub("\\A\\s+"; "")
+    | if startswith("<system-reminder>") and contains("</system-reminder>")
+      then split("</system-reminder>")[1:] | join("</system-reminder>") | typed else . end;
+  .prompt // empty | typed | .[0:200]')
 id=""
 re='^/jsdd:(specify|plan|implement|verify|spike|baseline|auto)[[:space:]]+([0-9][0-9][0-9])([^A-Za-z0-9]|$)'
-[[ ! ${prompt:0:200} =~ $re ]] || id=${BASH_REMATCH[2]}
+[[ ! $prompt =~ $re ]] || id=${BASH_REMATCH[2]}
 
 title=$(CLAUDE_CODE_SESSION_ID=$sid "$SDD" session-title ${id:+"$id"} 2>/dev/null | tr -d '\r')
 [ -n "$title" ] || exit 0

@@ -130,6 +130,17 @@ You are in a worktree. /jsdd:plan 004
 
 /jsdd:implement 003"
 
+step "a very large block before the command does not hold the prompt up"
+# (On stdin only: Linux and Windows limit the size of an argument.)
+start=$SECONDS
+out=$(awk -v c="$PROJ" 'BEGIN {
+  printf "{\"session_id\":\"large\",\"cwd\":\"%s\",\"prompt\":\"<system-reminder>", c
+  for (i = 0; i < 40000; i++) printf "ten chars "
+  printf "</system-reminder>\\n/jsdd:implement 003\"}" }' | bash "$KIT/hooks/name-session.sh" 2>&1) || fail "the hook failed on a large prompt: $out"
+took=$((SECONDS - start))
+[ "$(printf '%s' "$out" | jq -r .hookSpecificOutput.sessionTitle | tr -d '\r')" = "003 Invite flow" ] || fail "a large prompt did not name the session: $out"
+[ "$took" -lt 20 ] || fail "the hook took ${took}s on a 400 KB prompt"
+
 step "prose, other commands, and an ID no spec has do not"
 for p in "what did 003 change?" "/jsdd:status 003" "please run /jsdd:implement 003" "/jsdd:implement" "/jsdd:implement next" \
   "/jsdd:implement 3" "/jsdd:plan 03" "/jsdd:specify 003b" "/jsdd:specify 0034" "/jsdd:planner 003" "/jsdd:implement 999" "" "<system-reminder>/jsdd:plan 003"; do

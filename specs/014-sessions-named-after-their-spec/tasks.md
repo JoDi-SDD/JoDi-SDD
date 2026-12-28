@@ -45,12 +45,13 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
   - files: `tests/scenarios/22-session-names.sh`
   - refs: "The hook", "A1 · Verify round 1 (2026-12-28)"
   - check: `bash tests/scenarios/run.sh 22`
-  - Use `/jsdd:implement 3`, since spec 003 exists there. See the test fail with a hook that accepts one to three digits, then put the hook back.
+  - Use `/jsdd:implement 3`, since spec 003 exists there. See the test fail with a hook that accepts one to three digits, then put the hook back. (Seen failing that way, 2026-12-28.)
 
-- [ ] **T7** Read the prompt in time that does not grow with the square of its length → AC-2 (A1/G2)
+- [x] **T7** Read the prompt in time that does not grow with the square of its length → AC-2 (A1/G2)
   - files: `hooks/name-session.sh`, `tests/scenarios/22-session-names.sh`
   - refs: "The hook", "A1 · Verify round 1 (2026-12-28)", A1-2
   - check: `bash tests/scenarios/run.sh 22`
+  - Use only functions that jq 1.6 has: `json` hides jq's errors, so a missing one would lose the ID without a message.
   - Test first: a 400 KB block before the command, written to the hook's stdin and never passed as an argument (Linux and Windows limit those).
 
 ## Evidence

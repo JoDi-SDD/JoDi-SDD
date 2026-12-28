@@ -185,7 +185,7 @@ rm -rf tests
 cp "$tmp/spec.valid" "$spec"
 rm -f specs/STATUS.md
 
-step "session-start and stop hooks"
+step "session-start, stop, and prompt hooks"
 out=$(hook session-start "{\"cwd\":$cwd}")
 has "$out" "Spec board" || fail "session-start printed no board"
 ! has "$out" "jsdd: missing" || fail "session-start did not find jq or Python: $out"
@@ -197,6 +197,10 @@ out=$(hook stop-claims "$mine")
 has "$out" "still holds jsdd claims: 001" || fail "the stop hook did not warn about a held claim: $out"
 out=$(hook stop-claims "$other")
 [ -z "$out" ] || fail "the stop hook warned another session: $out"
+out=$(hook name-session "$mine")
+[ "$(printf '%s' "$out" | jq -r .hookSpecificOutput.sessionTitle | tr -d '\r')" = "001 Password reset by email" ] || fail "the prompt hook did not name the session after its claim: $out"
+out=$(hook name-session "$mine")
+[ -z "$out" ] || fail "the prompt hook named the session twice: $out"
 
 step "capabilities"
 # 003 added FR-AUTH-01 and is done; 001 is about to change it.

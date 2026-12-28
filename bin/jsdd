@@ -299,6 +299,10 @@ Usage: jsdd <command>
   context <ID>                  Where the implement skill works on the spec's tasks: in its session,
                                 or each in a fresh context, and why (implement: in
                                 specs/jsdd.yml; \$SDD_CONTEXT for one session)
+  session-title [<ID>]          The title for a session that works on a spec, its ID and title: the
+                                given spec, else the one this session holds a claim on. Prints
+                                nothing when there is none, or when session names are off (\$SDD_SESSION_NAMES,
+                                git config jsdd.sessionNames, or session_names in specs/jsdd.yml: on or off)
   budget <name>                 Print a run budget in the current mode (attempts_per_task,
                                 wall_time_hours, specs_per_run)
 
@@ -2225,17 +2229,26 @@ claims_remote_json() {
 
 claims_mode() { if remote_mode; then echo remote; else echo local; fi; }
 
+# claims_held: the claims this session holds and has not finished, lowest ID
+# first, separated by spaces, into REPLY.
+claims_held() {
+  local c n held=""
+  for c in "$CLAIMS"/[0-9]*/; do
+    [ -d "$c" ] && [ ! -f "$c/done" ] || continue
+    c=${c%/}; n=${c##*/}
+    ! mine "$n" || held="$held $n"
+  done
+  REPLY=${held# }
+}
+
 cmd_claims() {
-  local out c held=""
+  local out
   case ${1:-} in
     --prune) prune_claims ;;
     --mine)
       # The claims this session still holds: what the Stop hook warns about.
-      for c in "$CLAIMS"/[0-9]*/; do
-        [ -d "$c" ] && [ ! -f "$c/done" ] || continue
-        mine "$(basename "$c")" && held="$held $(basename "$c")"
-      done
-      [ -z "$held" ] || echo "${held# }"
+      claims_held
+      [ -z "$REPLY" ] || echo "$REPLY"
       return 0 ;;
     "") ;;
     *) echo "usage: jsdd claims [--prune | --mine]" >&2; exit 2 ;;
@@ -2250,6 +2263,39 @@ cmd_claims() {
   local_leftovers
   out=$(list_claims all)
   printf '%s\n' "${out:-  (no claims)}"
+}
+
+# --- the session's title ----------------------------------------------------
+
+# session_names_on: sessions are named after their spec. The first valid value
+# wins: $SDD_SESSION_NAMES, git config jsdd.sessionNames, session_names in
+# specs/jsdd.yml; on when there is none.
+session_names_on() {
+  local v
+  gitcfg_jsdd jsdd.sessionnames; v=$REPLY
+  jsdd_yml_top session_names
+  for v in "${SDD_SESSION_NAMES:-}" "$v" "$REPLY"; do
+    case $v in on) return 0 ;; off) return 1 ;; esac
+  done
+  return 0
+}
+
+# cmd_session_title [<ID>]: "<ID> <title>" of the spec this session works on:
+# the given one, else the lowest one it holds a claim on. Prints nothing when
+# there is none, or when naming is off. It reads the claims as last fetched and
+# never goes to the claims remote, so a client can run it on every prompt.
+cmd_session_title() {
+  local id="" c dir title
+  [ $# -le 1 ] || { echo "usage: jsdd session-title [<ID>]" >&2; exit 2; }
+  [ $# -eq 0 ] || id=$(norm_id "$1") || exit 2
+  session_names_on || return 0
+  claims_held
+  for c in $id $REPLY; do
+    dir=$(spec_dir "${c%%-*}" 2>/dev/null) && [ -f "$dir/spec.md" ] || continue
+    title=$(fm "$dir/spec.md" title)
+    [ -z "$title" ] || printf '%s %s\n' "${c%%-*}" "$title"
+    return 0
+  done
 }
 
 # --- requirement coverage -------------------------------------------------
@@ -2710,12 +2756,13 @@ config_errors() {
             default) default=$v; dline=$n ;;
             claims) case $v in local|remote) ;; *) echo "$f:$n: claims: '$v' is not one of local, remote" ;; esac ;;
             test_command) ;;
+            session_names) case $v in on|off) ;; *) echo "$f:$n: session_names: '$v' is not one of on, off" ;; esac ;;
             docs_dir) [ -z "$(docs_dir_problem "$v")" ] || echo "$f:$n: docs_dir: '$v' $(docs_dir_problem "$v")" ;;
             *)
               if [ -n "$(mode_field "$k" 2)" ]; then echo "$f:$n: '$k' is a section: put its gates on the lines below it"
               elif [ "$k" = tickets ]; then echo "$f:$n: tickets is a section: put system: github on the line below it"
               elif [ "$k" = implement ]; then echo "$f:$n: implement is a section: put context: $v on the line below it"
-              else echo "$f:$n: unknown key '$k' (top-level keys: version, modes, default, claims, test_command, docs_dir, tickets, implement, and one section per mode)"; fi ;;
+              else echo "$f:$n: unknown key '$k' (top-level keys: version, modes, default, claims, test_command, docs_dir, tickets, implement, session_names, and one section per mode)"; fi ;;
           esac
         elif [ "$s" = tickets ]; then
           if [ "$k" != system ]; then echo "$f:$n: unknown key '$k' in tickets (its only key is system)"
@@ -5119,6 +5166,7 @@ main() {
     gate) shift; cmd_gate "$@" ;;
     budget) shift; cmd_budget "$@" ;;
     context) shift; cmd_context "$@" ;;
+    session-title) shift; cmd_session_title "$@" ;;
     park) shift; cmd_park "$@" ;;
     unpark) shift; cmd_unpark "$@" ;;
     run) shift; cmd_run "$@" ;;

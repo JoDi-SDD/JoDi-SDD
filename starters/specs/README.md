@@ -1,6 +1,6 @@
 # Specs: how work gets done here
 
-A lightweight spec-driven development (SDD) kit. Every piece of work, spike, feature, or baseline, starts as a spec in this folder, moves through a few reviewed steps, and is tracked here until it is done. The kit is a Claude Code plugin (`jsdd`): plain Markdown, one shell script, nine skills, five subagents, and seven hooks. The terms used here are defined in the plugin's [glossary](https://github.com/JoDi-SDD/JoDi-SDD/blob/main/GLOSSARY.md).
+A lightweight spec-driven development (SDD) kit. Every piece of work, spike, feature, or baseline, starts as a spec in this folder, moves through a few reviewed steps, and is tracked here until it is done. The kit is a Claude Code plugin (`jsdd`): plain Markdown, one shell script, nine skills, five subagents, and eight hooks. The terms used here are defined in the plugin's [glossary](https://github.com/JoDi-SDD/JoDi-SDD/blob/main/GLOSSARY.md).
 
 ## Where things live
 
@@ -308,7 +308,24 @@ tickets:
 
 ## Automation
 
-Claude Code hooks keep the kit honest: they print the board and the claims at session start, regenerate `specs/STATUS.md` when a spec, task list, `PLAN.md`, or `docs/requirements.md` changes, report a spec written with invalid frontmatter, block commit messages without a spec ID or `[meta]`, and warn at the end of a session that still holds claims. During an autopilot or autonomous run, they also block edits to the files a run must not change, and keep the session going until the run is done or parked. The hooks, skills, agents, and the `jsdd` script live in the plugin, not in this repository; the hooks do nothing in a project without `specs/constitution.md`.
+Claude Code hooks keep the kit honest: they print the board and the claims at session start, regenerate `specs/STATUS.md` when a spec, task list, `PLAN.md`, or `docs/requirements.md` changes, report a spec written with invalid frontmatter, block commit messages without a spec ID or `[meta]`, warn at the end of a session that still holds claims, and [name the session](#session-names) after its spec. During an autopilot or autonomous run, they also block edits to the files a run must not change, and keep the session going until the run is done or parked. The hooks, skills, agents, and the `jsdd` script live in the plugin, not in this repository; the hooks do nothing in a project without `specs/constitution.md`.
+
+### Session names
+
+In Claude Code, a session that works on a spec is named after it, so the session list reads like the board. The name is the spec's ID and title, such as "003 Invite flow".
+
+- **Which spec.** The one whose ID you give to `/jsdd:specify`, `plan`, `implement`, `verify`, `spike`, `baseline`, or `auto`, as three digits (`/jsdd:implement 003`). Otherwise the spec the session has claimed. Mentioning a spec, or `/jsdd:status 003`, names nothing.
+- **When.** The name changes only when you send a prompt. A spec created or claimed while Claude works shows from your next one.
+- **A session is named once.** It keeps that name when it moves on to another spec. Rename it yourself, or open a new session.
+- **A name you give a session stays.** In a terminal, a session that already has a name is left alone. In the desktop app, the spec's name replaces the app's automatic one, and the app keeps a name you typed. Two limits:
+  - After you rename a session in the desktop app, Claude Code's own list in a terminal may still show the spec's name for it.
+  - A `claude` you start from a shell inside a desktop app session looks like the app, so a name you gave it there can be replaced once.
+
+It is on by default. To turn it off, for the project with `session_names: off` in `specs/jsdd.yml`, for yourself with `git config jsdd.sessionNames off`, or for one session with `SDD_SESSION_NAMES=off`. The last of these wins over the others, then your git config, so `on` there turns it back on for you.
+
+**Upgrade first.** A kit older than this feature reads `session_names` as an error, and then every gate asks. Everyone on the project, and every runner, needs the new version before the setting is committed.
+
+Checked with Claude Code 2.1.358 in the desktop app (20.3155.1), and 2.1.332 and 2.1.358 in a terminal. Claude Code takes a name from a hook since 2.1.94.
 
 ## Artifacts
 
@@ -396,6 +413,7 @@ jsdd status                          # board + next up
 jsdd status --write                  # also regenerates specs/STATUS.md
 jsdd next                            # only what can be worked on now
 jsdd context 003                     # whether 003's tasks run in the session or in fresh contexts, and why
+jsdd session-title 003               # the name a session on 003 gets; with no ID, for the spec this session claimed
 jsdd validate                        # check every spec's frontmatter; jsdd validate 003 checks one
 jsdd validate --staged               # the commit check: the specs the commit in progress adds or changes
 jsdd init --commit-check             # install the git hook that runs it on each commit, in this clone

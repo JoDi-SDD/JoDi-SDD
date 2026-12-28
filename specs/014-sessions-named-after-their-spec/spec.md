@@ -6,7 +6,7 @@ status: in-progress
 phase: 2
 depends_on: []
 refs: ["FR-AUTO-02", "FR-HOOK-01", "FR-HOOK-15", "FR-HOOK-16"]
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # 014 · Sessions named after their spec
@@ -77,7 +77,7 @@ The developer asks a question, or mentions a spec in passing ("what did 003 chan
 ## Requirements
 
 - **R1** (FR-HOOK-01) The plugin shall register a hook that runs when the person sends a prompt, next to the hooks it registers today, which stay as they are.
-- **R2** (FR-HOOK-15) When a prompt starts a kit skill that works on a spec (specify, plan, implement, verify, spike, baseline, or auto) and gives the ID of a spec in the project, the session's spec shall be that one.
+- **R2** (FR-HOOK-15) When a prompt starts a kit skill that works on a spec (specify, plan, implement, verify, spike, baseline, or auto) and gives the ID of a spec in the project, as its three digits, the session's spec shall be that one.
 - **R3** (FR-HOOK-15) When a prompt names no spec as in R2 and the session holds a claim on a spec or on its tasks, the session's spec shall be the claimed one, and the one with the lowest ID if it holds claims on several.
 - **R4** (FR-HOOK-15) When a prompt is sent, the session has a spec by R2 or R3, and it has no custom title, the plugin shall set the session's title to the spec's ID, a space, and the spec's title, for example "014 Sessions named after their spec".
 - **R5** (FR-HOOK-15) When a prompt is sent and the session has no spec by R2 or R3, the plugin shall leave the title as it is.
@@ -94,7 +94,7 @@ The developer asks a question, or mentions a spec in passing ("what did 003 chan
 - **AC-1** Given the plugin, when its hook registrations are read, then a prompt hook is registered and every hook FR-HOOK-01 lists is still registered as before. (R1)
 - **AC-2** Given a project with spec 003 titled "Invite flow", when the prompt `/jsdd:implement 003` is sent in a session with no custom title, then the hook sets the title "003 Invite flow". (R2, R4)
 - **AC-3** Given a session with no custom title that holds a claim on spec 003 or on one of its tasks, when a prompt that names no spec is sent, then the title is set from spec 003; given claims on 003 and 004, then it is set from 003; and given a claim on 003 and the prompt `/jsdd:plan 004`, then it is set from 004. (R2, R3, R4)
-- **AC-4** Given a session with no claims and no custom title, when "what did 003 change?" or `/jsdd:status 003` is sent, then the hook sets no title. (R2, R5)
+- **AC-4** Given a session with no claims and no custom title, when "what did 003 change?" or `/jsdd:status 003` is sent, or a shortened ID (`/jsdd:implement 3`), then the hook sets no title. (R2, R5)
 - **AC-5** Given a session the plugin named after 003, when `/jsdd:plan 004` is sent, or any prompt after the claim on 003 is released, then the hook sets no title. (R6)
 - **AC-6** Given a session in a terminal that the person renamed, before or after the plugin first named it, when `/jsdd:implement 003` is sent, then the hook sets no title; and given a session the person renamed in the desktop app, then the app's session list still shows the person's name after that prompt. (R7)
 - **AC-7** Given no setting, when `/jsdd:implement 003` is sent, then the title is set; given naming turned off for the project, or by the person, then it is not; and given it off for the project and on for the person, then it is set. (R8)
@@ -129,3 +129,6 @@ The developer asks a question, or mentions a spec in passing ("what did 003 chan
 - 2026-12-25 Planning (sdd-reviewer plan round 1), for the owner to confirm with the plan: R12 and AC-12 added, since a wrong value of the new setting makes `specs/jsdd.yml` invalid (FR-AUTO-02); the exception to R7 for a `claude` started inside a desktop app session written into Scope.
 - 2026-12-25 Planned: plan.md and tasks.md (5 tasks), after one sdd-reviewer plan round with no blocking finding; DEC-27 recorded.
 - 2026-12-25 Implementing (plan approved by JoDi27, by asking to start T1; R12, AC-12, and the exception in Scope confirmed with it).
+- 2026-12-28 Verification round 1 found gaps; spec changes approved (G1), see verify-report.md.
+- 2026-12-28 Verify round 1/G1: R2 and AC-4 say that the ID counts only as its three digits, as the plan, the code, and the guide already did.
+- 2026-12-28 Approved again, and amendment A1 planned (T6, T7) and started (by JoDi27, in the session: "Fix both findings, then close 014").

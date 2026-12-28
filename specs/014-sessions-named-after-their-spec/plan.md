@@ -54,7 +54,7 @@ In order, cheapest first:
 1. No `session_id`: exit.
 2. **Named already:** the marker file for this session exists: exit (R6).
 3. **Titled already:** `session_title` is not empty and the client is not the desktop app: exit (R7).
-4. **The ID in the prompt:** remove leading blank space and leading `<system-reminder>…</system-reminder>` blocks, then match `/jsdd:` and one of specify, plan, implement, verify, spike, baseline, auto, blank space, and three digits not followed by a letter or a digit. A shortened ID (`/jsdd:implement 14`) gives none; the claim the skill then makes names the session on the next prompt. Anything else gives no ID, so prose and `/jsdd:status 003` do not count (R2).
+4. **The ID in the prompt** (changed in A1: `jq` removes the blocks and hands over the first 200 characters that are left): remove leading blank space and leading `<system-reminder>…</system-reminder>` blocks, then match `/jsdd:` and one of specify, plan, implement, verify, spike, baseline, auto, blank space, and three digits not followed by a letter or a digit. A shortened ID (`/jsdd:implement 14`) gives none; the claim the skill then makes names the session on the next prompt. Anything else gives no ID, so prose and `/jsdd:status 003` do not count (R2).
 5. Run `CLAUDE_CODE_SESSION_ID=<session_id> jsdd session-title [<ID>]`. Nothing printed: exit.
 6. Write the marker, then print `{"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "sessionTitle": "<title>"}}`, built with `jq -n --arg`.
 
@@ -127,3 +127,37 @@ In order, cheapest first:
 ## Deviations
 
 ## Amendments
+
+### A1 · Verify round 1 (2026-12-28)
+
+Source: verify-report.md round 1, approved by JoDi27 in the session, 2026-12-28.
+
+| Gap | Action | Became |
+| --- | --- | --- |
+| G1 | Change the spec: R2 and AC-4 say that only a three-digit ID counts; test it with an ID that would match | spec.md R2 and AC-4 reworded; T6 |
+| G2 | Fix the code: read a prompt with a very large block before the command quickly | T7 |
+
+#### Decisions
+
+| # | Decision | Alternatives | Why |
+| --- | --- | --- | --- |
+| A1-1 | G1: the spec says what the code does (option a) | Accept one to three digits in the hook (option b) | The owner asked to fix the finding, which was that the spec is silent and the test proves nothing; the approved plan and the guide already say three digits, and the claim names the session on the next prompt |
+| A1-2 | G2: the filter that reads the prompt splits it at the closing tags and drops the leading blocks | A regular expression in `jq`; a limit on the size of the prompt read | bash 3.2 takes quadratic time to cut a prefix with a pattern. A split is linear, while a regular expression over the block can hit its engine's limits, and a size limit would miss the command after a large block |
+
+#### Constitution check
+
+| Article | How the amendment complies |
+| --- | --- |
+| P2 Plain Markdown and one script | `bin/jsdd` does not change; the hook already needs `jq` (DEC-02). |
+| 2 Tests prove acceptance criteria | Each task's test is seen failing: T6 against a looser hook, T7 against the old code. |
+
+#### Test strategy
+
+| Acceptance criterion | Verified by |
+| --- | --- |
+| AC-4 | Scenario 22: `/jsdd:implement 3`, with spec 003 there |
+| AC-2 | Scenario 22: the block cases it has, and a 400 KB block that must be read within 20 seconds |
+
+#### Risks
+
+- The time limit is wide, so a slow CI runner does not fail it. bash 5 may have been fast enough before, so only macOS is sure to catch a return of the old code.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.5 (2026-12-28)
+
 - **Sessions are named after their spec.** With several sessions open, the list did not say which spec each one was on. In Claude Code, a session now gets its spec's ID and title as its name, such as "003 Invite flow", when you send a prompt.
   - The spec is the one in the command (`/jsdd:implement 003`), else the one the session has claimed.
   - A session is named once, and a name you gave it stays. In the desktop app, the spec's name replaces the app's automatic one.

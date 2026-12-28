@@ -14,6 +14,18 @@
 
 - Before you commit the first fix spec, upgrade everyone on the project, every runner, and every tool that pins the kit: an older kit reports `type: fix` as invalid and refuses the spec. A project without fixes has nothing to do.
 
+## 0.13.5 (2026-12-28)
+
+- **Sessions are named after their spec.** With several sessions open, the list did not say which spec each one was on. In Claude Code, a session now gets its spec's ID and title as its name, such as "003 Invite flow", when you send a prompt.
+  - The spec is the one in the command (`/jsdd:implement 003`), else the one the session has claimed.
+  - A session is named once, and a name you gave it stays. In the desktop app, the spec's name replaces the app's automatic one.
+  - On by default. To turn it off: `session_names: off` in `specs/jsdd.yml`, `git config jsdd.sessionNames off`, or `SDD_SESSION_NAMES=off`.
+  - `jsdd session-title [<ID>]` prints the name, for any client.
+
+### Upgrading
+
+- Nothing to do unless you want to turn it off for a project. Before you commit `session_names`, upgrade everyone on the project, and every runner: an older kit reports `specs/jsdd.yml` as invalid, and then every gate asks.
+
 ## 0.13.4 (2026-12-22)
 
 - [meta] Separate open work from finished work in the roadmap, plan, and backlog ([#69](https://github.com/JoDi-SDD/JoDi-SDD/pull/69))

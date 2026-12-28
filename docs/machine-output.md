@@ -43,6 +43,7 @@ A profile never widens what the project allows. The mode it picks must still be 
 | Claims | `SDD_CLAIMS`, else `git config jsdd.claims`, else `claims:` in `specs/jsdd.yml`, else local | remote (`SDD_CLAIMS=remote`) |
 | Context for tasks (`jsdd context`) | `SDD_CONTEXT`, else `implement.context` in `specs/jsdd.yml`, else session | as `local` |
 | Light model | `SDD_LIGHT_MODEL`, else `git config jsdd.lightModel`, else `implement.light_model` in `specs/jsdd.yml`, else none | as `local`; a fresh clone has no git config of yours |
+| Session names (`jsdd session-title`) | `SDD_SESSION_NAMES`, else `git config jsdd.sessionNames`, else `session_names` in `specs/jsdd.yml`, else on | as `local` |
 | `auto doctor` | the checks for a session someone watches | adds the unattended checks, as FIX (`JSDD_UNATTENDED=1`) |
 
 `SDD_PROFILE=cloud SDD_MODE=autonomous` is a hands-off loop in the cloud. `jsdd profile` prints each setting with where it came from, and `jsdd profile --explain` lists the profiles. An unknown profile exits 2.
@@ -66,7 +67,7 @@ These print JSON only with `--json`, because skills and hooks read their text, s
 - `validate`
 - `context`
 
-Other commands refuse `--json` (exit 2). `JSDD_OUTPUT` never changes the commands that skills, hooks, or GitHub read as text: `pr`, `gate`, `budget`, `charter get`, `run next`, `run stop-check`, `claims --mine`, and the seven above. `jsdd auto run` also gives the session it starts `JSDD_OUTPUT=text`.
+Other commands refuse `--json` (exit 2). `JSDD_OUTPUT` never changes the commands that skills, hooks, or GitHub read as text: `pr`, `gate`, `budget`, `charter get`, `run next`, `run stop-check`, `claims --mine`, `session-title`, and the seven above. `jsdd auto run` also gives the session it starts `JSDD_OUTPUT=text`.
 
 Every JSON command prints exactly one document on stdout, also when it fails. stderr becomes `warnings` on success, or the error message on failure.
 

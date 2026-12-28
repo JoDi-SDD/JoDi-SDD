@@ -2,13 +2,13 @@
 
 > How this area of the product works now. `docs/product/requirements.md` lists its rows in one line each; this document holds the detail. `/jsdd:verify` keeps it current: when a spec or baseline closes, its Capability changes are merged here. Edit it only through a spec.
 
-## FR-HOOK-01 · The plugin shall register `session-start.sh` on SessionStart; `pre-commit-message.sh` on PreToolUse for Bash, `protect-run-files.sh` for Edit and Write, and `pre-ask-park.sh` for AskUserQuestion; `post-edit-status.sh` on PostToolUse for Edit and Write; and `stop-autopilot.sh` and `stop-claims.sh` on Stop.
+## FR-HOOK-01 · The plugin shall register `session-start.sh` on SessionStart; `pre-commit-message.sh` on PreToolUse for Bash, `protect-run-files.sh` for Edit and Write, and `pre-ask-park.sh` for AskUserQuestion; `post-edit-status.sh` on PostToolUse for Edit and Write; `stop-autopilot.sh` and `stop-claims.sh` on Stop; and a hook that names the session on UserPromptSubmit.
 
-Last changed: 004 (2026-12-03)
+Last changed: 014 (2026-12-28)
 
-- The plugin shall register `session-start.sh` on SessionStart; `pre-commit-message.sh` on PreToolUse for Bash, `protect-run-files.sh` for Edit and Write, and `pre-ask-park.sh` for AskUserQuestion; `post-edit-status.sh` on PostToolUse for Edit and Write; and `stop-autopilot.sh` and `stop-claims.sh` on Stop. (`hooks/hooks.json`)
+- The plugin shall register `session-start.sh` on SessionStart; `pre-commit-message.sh` on PreToolUse for Bash, `protect-run-files.sh` for Edit and Write, and `pre-ask-park.sh` for AskUserQuestion; `post-edit-status.sh` on PostToolUse for Edit and Write; `stop-autopilot.sh` and `stop-claims.sh` on Stop; and `name-session.sh`, which runs when the person sends a prompt, on UserPromptSubmit. (`hooks/hooks.json`)
 
-**Proven by:** AC-1: manual check, recorded in spec 004 Evidence
+**Proven by:** AC-1 (spec 004): manual check, recorded in spec 004 Evidence; AC-1 (spec 014): `bash tests/scenarios/run.sh 22`
 
 ## FR-HOOK-02 · When the checkout a hook works in (the edited file's for the board refresh, else the input `cwd`'s or `$CLAUDE_PROJECT_DIR`) has no `specs/constitution.md`, every hook shall exit 0 and print nothing.
 
@@ -114,6 +114,30 @@ Last changed: 004 (2026-12-03)
 
 **Proven by:** AC-14: `/bin/bash .github/scripts/smoke.sh`
 
+## FR-HOOK-15 · When a prompt is sent in a session that works on a spec (named in the kit command, else claimed by the session) and has no title, or only the desktop app's automatic name, the plugin shall set the session's title to the spec's ID and title, unless a setting turns naming off.
+
+Last changed: 014 (2026-12-28)
+
+- When a prompt starts a kit skill that works on a spec (specify, plan, implement, verify, spike, baseline, or auto) and gives the ID of a spec in the project, as its three digits, the session's spec shall be that one. (`hooks/name-session.sh`)
+- When a prompt names no spec in that way and the session holds a claim on a spec or on its tasks, the session's spec shall be the claimed one, and the one with the lowest ID if it holds claims on several. (`bin/jsdd claims_held, cmd_session_title`)
+- When a prompt is sent, the session has a spec, and it has no custom title, the plugin shall set the session's title to the spec's ID, a space, and the spec's title, for example "003 Invite flow". (`hooks/name-session.sh; bin/jsdd cmd_session_title`)
+- When a prompt is sent in the desktop app, the session has a spec, and the plugin has not set its title yet, the plugin shall set the title even when the session already has one, so that the spec's title replaces the app's automatic name. (`hooks/name-session.sh`)
+- When a prompt is sent and the session has no spec, the plugin shall leave the title as it is.
+- The plugin shall name sessions unless a setting turns it off (`$SDD_SESSION_NAMES`, then `git config jsdd.sessionNames`, then `session_names` in `specs/jsdd.yml`), for the project or for one person; the person's setting wins over the project's. While it is off, the plugin shall set no title. (`bin/jsdd session_names_on`)
+- If the title cannot be worked out or set (a missing tool, an unreadable spec, an ID no spec has), then the hook shall let the prompt through unchanged, print nothing to the session, and leave the title as it is.
+- The kit's documentation shall say how sessions are named, that the title changes only when a prompt is sent, that the plugin names a session once and keeps the person's own name, how to turn naming off, and which Claude Code version and apps it was checked with. (`starters/specs/README.md`, "Session names")
+
+**Proven by:** AC-2, AC-3, AC-4, AC-7, AC-8, AC-10, AC-11: `bash tests/scenarios/run.sh 22`; AC-9: manual check, recorded in spec 014 Evidence
+
+## FR-HOOK-16 · The plugin shall set a session's title at most once, and a title the person set stays.
+
+Last changed: 014 (2026-12-28)
+
+- The plugin shall set a session's title at most once, also when the session moves on to another spec or its claim is released. (`hooks/name-session.sh`)
+- If the person set the session's title, then the session list shall keep showing it. In a terminal, the plugin shall set no title while the session has a custom one; the one exception is a `claude` started from a shell inside a desktop app session, which looks like the app, so a name given there can be replaced once. In the desktop app, where a hook cannot tell an automatic name from the person's, the app keeps the person's name over the plugin's. (`hooks/name-session.sh`)
+
+**Proven by:** AC-5, AC-6, AC-11: `bash tests/scenarios/run.sh 22`; AC-6 in the desktop app: manual check, recorded in spec 014 Evidence
+
 ## History
 
 | Date | Spec | Row | Change |
@@ -132,3 +156,6 @@ Last changed: 004 (2026-12-03)
 | 2026-12-03 | 004 | FR-HOOK-12 | adds |
 | 2026-12-03 | 004 | FR-HOOK-13 | adds |
 | 2026-12-03 | 004 | FR-HOOK-14 | adds |
+| 2026-12-28 | 014 | FR-HOOK-01 | modifies |
+| 2026-12-28 | 014 | FR-HOOK-15 | adds |
+| 2026-12-28 | 014 | FR-HOOK-16 | adds |

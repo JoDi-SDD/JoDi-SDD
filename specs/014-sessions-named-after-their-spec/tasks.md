@@ -41,7 +41,7 @@ Every task that changes `bin/jsdd`, a hook, or a script also passes `shellcheck 
 
 ### A1 · Follow-up from verify round 1
 
-- [ ] **T6** Test that a shortened ID names nothing → AC-4 (A1/G1)
+- [x] **T6** Test that a shortened ID names nothing → AC-4 (A1/G1)
   - files: `tests/scenarios/22-session-names.sh`
   - refs: "The hook", "A1 · Verify round 1 (2026-12-28)"
   - check: `bash tests/scenarios/run.sh 22`

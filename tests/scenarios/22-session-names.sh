@@ -132,7 +132,7 @@ You are in a worktree. /jsdd:plan 004
 
 step "prose, other commands, and an ID no spec has do not"
 for p in "what did 003 change?" "/jsdd:status 003" "please run /jsdd:implement 003" "/jsdd:implement" "/jsdd:implement next" \
-  "/jsdd:implement 14" "/jsdd:specify 003b" "/jsdd:specify 0034" "/jsdd:planner 003" "/jsdd:implement 999" "" "<system-reminder>/jsdd:plan 003"; do
+  "/jsdd:implement 3" "/jsdd:plan 03" "/jsdd:specify 003b" "/jsdd:specify 0034" "/jsdd:planner 003" "/jsdd:implement 999" "" "<system-reminder>/jsdd:plan 003"; do
   quiet prose "$p"
 done
 

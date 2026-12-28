@@ -63,6 +63,8 @@ Check, and report each problem as a finding:
 6. Apply the architecture checklist below to the changed code.
 7. For each gap (a failed or unproven AC, an R that is not `delivered`, unrequested behavior, plan drift), propose an action: fix the code (with a check and the ACs or Rs it serves), change the spec to match the code, record a Deviation, or move it to BACKLOG.md. Where more than one is sensible, list them as options (a), (b), … and mark one **recommended**, with a one-line reason: prefer fixing the code, unless the code is right and the spec is wrong. An autopilot run takes the recommended option without asking anyone, so recommend only what you would defend. Number them G1, G2, …: the plan skill (`/jsdd:plan`) later turns the approved ones into tasks.
 
+**A fix.** A fix (`type: fix`) has no `plan.md`, and is reviewed only when it changes the behavior of a requirement row. Judge its acceptance criteria, its requirements, and unrequested behavior (items 2, 3, and 4), taking each criterion's check from `tasks.md`. Skip items 5 and 6. In item 7, record a Deviation in `tasks.md`; the implement skill (`/jsdd:implement`) turns the approved gaps into tasks. Do not report the missing plan as a gap.
+
 ## Baseline mode
 
 A baseline spec has no plan or tasks and no code changes: it describes code that already exists.

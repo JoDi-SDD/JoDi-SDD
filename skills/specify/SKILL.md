@@ -1,6 +1,6 @@
 ---
 name: specify
-description: Create a new feature spec in specs/, or refine and clarify an existing one, including the spec changes a verification found. Use when starting a new piece of work, picking up a PLAN.md item, or when the verify skill (/jsdd:verify) left a spec in draft for a spec change; spikes go to the spike skill (/jsdd:spike).
+description: Create a new feature or fix spec in specs/ (a fix is a small change on the light track, its tasks included), or refine and clarify an existing one, including the spec changes a verification found. Use when starting a new piece of work, picking up a PLAN.md item, or when the verify skill (/jsdd:verify) left a spec in draft for a spec change; spikes go to the spike skill (/jsdd:spike).
 argument-hint: <idea | PLAN.md item | spec ID | #n ...>
 ---
 
@@ -35,10 +35,12 @@ In `autonomous` mode (see the auto skill, `/jsdd:auto`), a run follows this skil
 ## 2. Create or open the spec
 
 - If the input is a spec ID (for example `003`), claim it (`jsdd claim 003`), open `specs/003-*/spec.md`, and go to step 4. If another session holds it, stop and report who. If the spec is `draft` and its folder has a `verify-report.md` whose Decision is `approved`, go to step 3a first.
-- Otherwise pick the type: `spike` if the work answers questions or settles decisions (all PLAN.md Phase 0 spikes), `feature` if it delivers working behavior.
+- **A fix that became a feature** (`type: feature`, a changelog line "Became a feature: …", and no `plan.md`): add Scope and User scenarios, which a fix lacks, from the feature template (`jsdd template spec`), and an Open questions section. Settle its marker with the user (step 4) and work the answer into the requirements and criteria. Leave `tasks.md` as it is: the plan skill (`/jsdd:plan`) takes it over. When a `verify-report.md` has kept gaps, step 3a applies too.
+- Otherwise pick the type: `spike` if the work answers questions or settles decisions (all PLAN.md Phase 0 spikes), `fix` or `feature` if it delivers working behavior.
+- **Fix or feature.** Propose a `fix` when the work corrects or adjusts one behavior, needs no choice between real alternatives and no new dependency, and fits in at most three tasks. Propose a `feature` otherwise. Say which type you propose and why, in one line, before you create the spec. The person's choice wins: when the input names a type, or they pick the other one, follow it, and if a limit is broken, say which and record their choice in the changelog ("A fix by <who>'s choice: <the limit>."). Work that changes no product behavior (a release, CI, a docs-only edit) needs no spec: it is a `[meta]` commit.
 - Spikes are created and run as an interview by the spike skill (`/jsdd:spike`), not by this skill. For a spike (new, or an existing spike ID), stop here and follow the spike skill (`/jsdd:spike`) instead. The same goes for a baseline (`type: baseline`): follow the baseline skill (`/jsdd:baseline`).
 - If the work is clearly larger than a few days, propose a split into several specs and confirm it with the user before creating them (gate `spec.split`).
-- Create it: `jsdd new feature "<title>"`, then claim the new ID with `jsdd claim <ID>`. Keep titles short and use the PLAN.md wording when the work comes from there.
+- Create it: `jsdd new feature "<title>"` or `jsdd new fix "<title>"`, then claim the new ID with `jsdd claim <ID>`. Keep titles short and use the PLAN.md wording when the work comes from there. For a fix, write it by step 3b.
 
 ## 2a. Draft from issues
 
@@ -67,19 +69,30 @@ Fill in every section of the template and delete the guidance comments.
 
 ## 3a. Revise the spec for a verification
 
-A verification found gaps and the user chose to change the spec for some of them. The plan and tasks were already built from the old spec; the plan skill (`/jsdd:plan`) will amend them after you.
+A verification found gaps and the user chose to change the spec for some of them. The plan and tasks were already built from the old spec; the plan skill (`/jsdd:plan`) will amend them after you. For a fix, which has no plan, the implement skill (`/jsdd:implement`) does: wherever this step names the plan skill, read the implement skill.
 
 - Read `verify-report.md`. Revise only for the kept gaps whose action (or chosen option) is a spec change; leave the others for the plan skill (`/jsdd:plan`).
 - For each, rework the R or AC with the user, following the rules in step 3, and update the Capability changes lines it affects. When a gap leaves the behavior itself unclear, add a `[NEEDS CLARIFICATION]` marker and ask it in step 4.
 - Add one changelog line per gap that names the round and gap: "Verify round 2/G3: R3 reworded to match the code." Do not edit the report, the plan, or the tasks.
 
+## 3b. Write a fix
+
+A fix has a short spec and a task list, and no plan. The spec and its tasks are written in one go, because the person approves them together. A fix is always a person's work: every gate asks, as in `manual` mode, whatever `jsdd mode` says, and never ask for a plan. While this session has an open run (`jsdd run active` prints something), stop: unattended runs do not take fixes yet.
+
+- **`spec.md`:** fill in every section of its template by the rules of step 3, and delete the guidance comments. A few sentences and one or two requirements are usually enough.
+- **Requirement rows.** A fix cites at least one row in `refs`, and each R is tagged with its row. When no row of `docs/requirements.md` describes the behavior, add the row first, with the next ID in its group and a priority.
+- **Capability changes.** Leave the Capability changes table empty when the fix makes the code do what the row's entry already says. Add a line, as step 3 says, for each row whose behavior changes, and for a row that has no entry yet (`adds`). Tell the person when there is a line: a reviewer then checks the fix at verification.
+- **`tasks.md`:** create it in the spec folder from the template `jsdd template fix-tasks` prints, replacing `{{ID}}` and `{{TITLE}}`. At most three tasks, unless the person chose otherwise. Read the code first, so that each task names its real files. Each has its files, exactly one check (a command in backticks that fails today and passes once the task is done, or `check: manual: …` when no command can prove it), the acceptance criteria it serves, and `refs: none`: its own text and the spec must be enough to do it.
+- When writing it shows that the work breaks a limit of step 2, say so and propose a feature instead.
+- Then clarify (step 4) and finish (step 5).
+
 ## 4. Clarify
 
 - Collect the open markers. Ask the user the most important ones (up to five, those that change scope or behavior most) together, as multiple-choice questions in one call (your client's question tool where it has one), with a recommended answer first where you have one (gate `spec.clarify`).
-- Write each answer into the spec where it belongs, and record it under Open questions as `Q: … A: … (date)`. Leave unanswered markers in place.
+- Write each answer into the spec where it belongs, and record it under Open questions as `Q: … A: … (date)`. Leave unanswered markers in place. A fix has no Open questions section: its answers go into the text, and into the changelog as `Q: … A: … (date)`.
 - Add a changelog line for what changed.
 
 ## 5. Finish
 
 - Keep `status: draft`. Release the spec (`jsdd release <ID>`) and run `jsdd status --write`.
-- Report in a few lines: the spec path, the requirement IDs it covers, any rows of `docs/requirements.md` you changed or added, the rows it adds, modifies, or removes in the capability documents, the number of open questions left, and the next step: the user reviews the spec, then runs the plan skill (`/jsdd:plan <ID>`) (after a verification, it plans the rest of the gaps as an amendment). In `autopilot` or `autonomous` mode, also say that once the user is happy with the spec and no markers are left, the auto skill (`/jsdd:auto <ID>`) runs the rest to a pull request without asking them anything; starting it is their approval of the spec.
+- Report in a few lines: the spec path, the requirement IDs it covers, any rows of `docs/requirements.md` you changed or added, the rows it adds, modifies, or removes in the capability documents, the number of open questions left, and the next step: the user reviews the spec, then runs the plan skill (`/jsdd:plan <ID>`) (after a verification, it plans the rest of the gaps as an amendment). For a fix, the user reviews `spec.md` and `tasks.md`, then runs the implement skill (`/jsdd:implement <ID>`): running it approves the spec and its tasks together (after a verification, it also turns the rest of the gaps into tasks). In `autopilot` or `autonomous` mode, for a spec that is not a fix, also say that once the user is happy with the spec and no markers are left, the auto skill (`/jsdd:auto <ID>`) runs the rest to a pull request without asking them anything; starting it is their approval of the spec.

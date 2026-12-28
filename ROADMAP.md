@@ -8,7 +8,6 @@ Many of the ideas come from other spec-driven development frameworks: [Spec Kit]
 
 | # | Idea | Value | State |
 | --- | --- | --- | --- |
-| [2](#2-a-lighter-track-for-small-changes) | A lighter track for small changes | High | **Next**, in PLAN.md Phase 1 |
 | [4](#4-drift-detection-after-done) | Drift detection after `done` | High | Not started |
 | [5](#5-path-scoped-standards) | Path-scoped standards | Medium | Not started |
 | [6](#6-a-spec-quality-review-before-planning) | A spec-quality review before planning | Medium | Built for autonomous runs only |
@@ -22,21 +21,7 @@ Many of the ideas come from other spec-driven development frameworks: [Spec Kit]
 
 Idea numbers never change, because specs and decisions cite them. A missing number is under [Shipped](#shipped).
 
-**Suggested order:** idea 2 first, because it gets the kit used for everyday work. Then idea 6, whose reviewer already exists. Before extending autonomous mode, try it on a real project (idea 12).
-
-### 2. A lighter track for small changes
-
-*From OpenSpec and BMAD's quick flow.*
-
-**Gap:** a one-line bug fix goes through specify, plan, implement, and verify like any feature. That ceremony is the most common complaint about SDD tools, and it pushes small work outside the kit.
-
-**Shape:** a `fix` spec type with:
-
-- a short spec and no separate plan
-- one or more tasks, each with a check, so "done means the check passed" still holds
-- a verify that runs the checks without a full reviewer pass
-
-It still cites requirements and shows in `jsdd coverage`. The type's name (ND-01) and how much review it gets (ND-02) are open in [decisions.md](docs/product/decisions.md#still-open).
+**Suggested order:** idea 6 first, whose reviewer already exists. Before extending autonomous mode, try it on a real project (idea 12).
 
 ### 4. Drift detection after `done`
 
@@ -159,6 +144,7 @@ It still cites requirements and shows in `jsdd coverage`. The type's name (ND-01
 | # | Idea | Since | Where to read about it |
 | --- | --- | --- | --- |
 | 1 | Living capability specs | 0.7.0 | `jsdd capabilities`, and this project's own [capability documents](docs/product/capabilities/) |
+| 2 | A lighter track for small changes (not in unattended runs yet) | Unreleased | [Fixes](specs/README.md#fixes) and spec [015](specs/015-a-light-track-for-small-changes/spec.md) |
 | 3 | A fresh context for each task (off by default) | 0.13.3 | Spec [013](specs/013-a-fresh-context-for-each-task/spec.md) |
 | 9 | Claims shared through the git remote (opt-in) | 0.7.8 | [Working in parallel](specs/README.md#several-people-claims-through-the-git-remote) |
 | 12 | Autopilot and autonomous modes | 0.7.7, 0.7.10 | [Autonomous mode](docs/autonomous-mode.md); [what is left](#12-autonomous-mode-what-is-left) |

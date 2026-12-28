@@ -15,7 +15,7 @@ You do one task of one spec, in a context of your own. The session that started 
 - **The task**, as written in `tasks.md`: its title, the acceptance criteria it serves (`→ AC-n`), its files, its check, its `refs:`, and its notes.
 - **The notes above the task list**, which hold for every task.
 - **The plan's Deviations so far:** what earlier tasks changed. Where one contradicts the plan, the Deviation is right.
-- **The paths** of `specs/constitution.md` and the spec's `spec.md`, `plan.md`, and `tasks.md`.
+- **The paths** of `specs/constitution.md` and the spec's `spec.md`, `plan.md`, and `tasks.md`. A fix (`type: fix`) has no `plan.md`: its Deviations are in its `tasks.md`, and its tasks need only their own text and the spec.
 - **Run:** whether an unattended run is open, so nobody can answer a question.
 - **On a later attempt:** what failed, with its output, and any earlier changes to undo first.
 

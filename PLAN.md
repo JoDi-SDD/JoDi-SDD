@@ -16,7 +16,7 @@ Smaller follow-ups and open questions are in [BACKLOG.md](BACKLOG.md), longer-te
 
 ### To do
 
-- [ ] **A light track for small changes** (ROADMAP idea 2). Its plan settles ND-01 (the type's name) and ND-02 (how much review it gets). · FR-SPEC-20, FR-SPEC-21, FR-SPEC-22, FR-SPEC-23
+- [ ] **A light track for small changes** (ROADMAP idea 2). Spec [015](specs/015-a-light-track-for-small-changes/spec.md); its plan settled ND-01 (DEC-28) and ND-02 (DEC-29). · FR-SPEC-20, FR-SPEC-21, FR-SPEC-22, FR-SPEC-23
 - [ ] **Deeper spec checks.** The rest of the spec schema, all Should or Could: `jsdd validate --depth` for a spec's sections, content, and traceability, and optional provenance keys. · FR-SPEC-34, FR-SPEC-35, FR-SPEC-36, FR-SPEC-37
 
 ### Done

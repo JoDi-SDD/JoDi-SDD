@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Implement a planned feature spec task by task, ticking each task only when its check passes. Use when a spec in specs/ is planned or in progress.
+description: Implement a spec task by task, ticking each task only when its check passes. For a fix spec, which has no plan, it also approves the spec with its tasks, and turns the gaps a verification found into tasks. Use when a feature spec in specs/ is planned or in progress, or when a fix spec is in draft with nothing left to clarify, approved or blocked after a verification, or in progress.
 argument-hint: <spec ID> [task ID, e.g. T3]
 ---
 
@@ -26,12 +26,31 @@ In `autopilot` and `autonomous` mode (see the auto skill, `/jsdd:auto`), these r
 - **Spec changes** (gate `spec.change`): park, unless the gate is `auto` (autonomous mode, preset `hands-off`). Then release the task and send the question to the product helper, in a fresh context where available, else following its prompt in this session (prompt: `references/sdd-product.md` in the auto skill; in Claude Code, the `sdd-product` agent), as the verify skill's (`/jsdd:verify`) spec-change rule does; when it decides the spec changes, record it in the spec's changelog as `(auto: spec.change, sdd-product, <class>, AS-nn)`, set `status: draft`, and return to the auto skill (`/jsdd:auto`), which runs the specify skill (`/jsdd:specify`) step 3a and the plan skill (`/jsdd:plan`) in amend mode. An answer beyond the product class parks.
 - **Commits** (gate `commit`): after each `jsdd done`, commit only that task's files with a message starting `[<ID>] T<n>`.
 
+## Fix specs
+
+A fix (`type: fix`) is a small change with a short spec and a task list, and no plan. This section says what differs for it; the rest of this skill applies as written.
+
+- **Modes.** A fix is always a person's work. While this session has an open run (`jsdd run active` prints something), stop and say that unattended runs do not take fixes yet. Otherwise the user's start of this skill passes the two approvals below, and every later gate asks, as in `manual` mode, whatever `jsdd mode` says: skip "Autopilot and autonomous rules", and never run `jsdd freeze`.
+- **Status.** It may be `draft`, `approved`, `planned`, `in-progress`, or `blocked` with a `verify-report.md` whose Decision is `declined`. Stop at any other.
+- **Ready to start.** Before you claim or change anything, check that `spec.md` has no `[NEEDS CLARIFICATION` marker, that `tasks.md` exists with at least one task, and that every task has a check. If not, name everything that is missing, change nothing, and stop: suggest the specify skill (`/jsdd:specify <ID>`). Do the same for a `draft` fix with a `verify-report.md` whose Decision is `approved`, when a kept gap is a spec change and the spec's changelog has no line for it ("Verify round <r>/G<n>: …"): the specify skill makes that change first.
+- **Approval.** On a `draft` fix, running this skill is the user's approval of its spec and its tasks together (gates `spec.approve` and `plan.approve`). Set `status: in-progress` and `updated`, and add the changelog line "Approved with its tasks (<who>); implementing."
+- **Reading.** There is no `plan.md`: read `specs/constitution.md`, `spec.md`, and `tasks.md`. Wherever this skill says the plan's Deviations, they go in the Deviations section of `tasks.md`. In step 2a, give the helper the paths that exist.
+- **Gaps from a verification.** When `verify-report.md` has a Decision of `approved` and its **Planned as:** line is not filled in yet, or the fix is `blocked`:
+  1. `blocked`: the user declined the fixes before, and running this skill resumes them. Show the report's Proposed actions and ask which to keep (gate `verify.gaps`), and which option for each gap that has several (gate `verify.gap_option`). First record each answer on its gap (`Chosen: b (<who>)` or `(dropped by <who>)`), and set Decision, naming the implement skill, to `approved (<who>, via /jsdd:implement, <date>)`. If the status is `approved` but a gap with options has no `Chosen:` answer, ask for that too. Never record an answer the user did not give.
+  2. If a kept gap is a spec change the specify skill has not made yet (no changelog line), set `status: draft`, add the changelog line "Spec changes from verification round <r> go through /jsdd:specify first.", run `jsdd status --write`, suggest the specify skill (`/jsdd:specify <ID>`), and stop.
+  3. Turn each kept gap into what its action says, never one the user dropped: a new task under the heading `### Repairs from verify round <n>`, after the last task and numbered on from it, its head line ending `→ AC-n (G1)`; a row in Deviations; or an item in `BACKLOG.md`. A spec change that the specify skill has made becomes a task when the code still has to change, and nothing otherwise.
+  4. Fill in **Planned as:** with what came of it ("T3 and T4 in tasks.md"), set `status: in-progress`, and add a changelog line. With no new task, suggest the verify skill (`/jsdd:verify <ID>`) and stop.
+- **Limits.** A fix changes one behavior and needs no plan. When the work turns out to need a choice between real alternatives, a new dependency, a second behavior, or a fourth task, stop, say which limit it breaks, and ask the user whether to make it a feature or go on as a fix (gate `implement.stuck`). Go on only when they say so, and record it in the changelog ("Goes on as a fix by <who>'s choice: <the limit>."); do not ask again about a limit the changelog already has. Repairs do not count towards the three tasks.
+- **Becoming a feature.** When the user chooses that, or asks for it: set `type: feature` and `status: draft`, and add the changelog line "Became a feature: <why>." Under Problem, add the marker `[NEEDS CLARIFICATION: became a feature because <why>: what is in and out of scope, and what should happen?]`, so nobody plans it before that is settled. Keep the ID, the rest of the text, and `tasks.md` with its ticks. Release this session's claims on it, run `jsdd status --write`, suggest the specify skill (`/jsdd:specify <ID>`), and stop.
+- **Finish.** Once every task is ticked, suggest the verify skill (`/jsdd:verify <ID>`). Never start it yourself.
+
 ## 1. Gate
 
 - Open the spec folder `specs/<ID>-*/`. If no ID was given, run `jsdd next` and ask which one.
 - Run `jsdd validate <ID>`. If it fails, list its problems, change nothing, and stop: for a `draft` spec, or one whose status the kit does not know, suggest the specify skill (`/jsdd:specify <ID>`) or fixing the frontmatter by hand; for any other, fixing it by hand, since a claim on it is refused until it is valid.
 - If the spec is a spike (`type: spike`), stop and follow the spike skill (`/jsdd:spike`) instead.
 - If the spec is a baseline (`type: baseline`), stop: nothing is built. Suggest the verify skill (`/jsdd:verify <ID>`).
+- If the spec is a fix (`type: fix`), follow "Fix specs" above in place of the next three points, then go on at "Where the tasks run".
 - The status must be `planned` or `in-progress`. If it is `draft` or `approved`, stop and suggest the plan skill (`/jsdd:plan <ID>`) (or the specify skill (`/jsdd:specify <ID>`) first, for a `draft` spec with a `verify-report.md` whose Decision is `approved`: its spec is being revised). If it is `blocked` with a `verify-report.md` whose Decision is `declined`, stop and suggest the plan skill (`/jsdd:plan <ID>`), which resumes it by planning the gaps.
 - Running this command is the user's approval of the plan (gate `plan.approve`). If the status is `planned`, set it to `in-progress` and add a changelog line.
 - Read `specs/constitution.md`, `spec.md`, `plan.md`, and `tasks.md`.

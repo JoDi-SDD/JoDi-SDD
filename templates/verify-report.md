@@ -6,12 +6,14 @@ Written by /jsdd:verify, one round per run. The latest round replaces the sectio
 /jsdd:plan {{ID}} plans them as an amendment in plan.md. If a kept action changes the spec, it goes back to `draft`
 instead: /jsdd:specify {{ID}} makes the spec changes, then /jsdd:plan {{ID}} plans the rest. If the user declines, the spec is `blocked` and this report is
 all that changes; /jsdd:plan {{ID}} resumes it.
+A fix has no plan: for one, /jsdd:implement {{ID}} takes the place of /jsdd:plan. It turns the approved gaps into tasks, and
+Deviations go in tasks.md.
 -->
 
 **Round:** 1 · **Date:** {{DATE}} · **Git range:** <main..HEAD, or the commits>
 **Outcome:** converged | gaps found
 **Decision:** none needed | pending | approved (<by whom, date>) | declined (<by whom, date>)
-**Planned as:** <amendment A-n in plan.md, once /jsdd:plan has planned it>
+**Planned as:** <amendment A-n in plan.md, once /jsdd:plan has planned it; for a fix, the task IDs>
 
 ## Acceptance criteria
 

@@ -1,0 +1,92 @@
+# 015 · Tasks: A light track for small changes
+
+Notes for every task:
+
+- `bin/jsdd` stays bash 3.2 and POSIX awk, and passes `shellcheck -S warning`.
+- Scenario 23 is `tests/scenarios/23-light-track.sh`, in the style of scenario 21 (`step`, `expect`, `refuses`, `says`). Each task adds its steps first, sees them fail, then makes them pass.
+- Skill text names a skill as "the implement skill (`/jsdd:implement`)" and a helper as DEC-19 says; `.github/scripts/check-skills.sh` must pass after any change under `skills/`.
+- Features, spikes, and baselines behave as before.
+
+## Tasks
+
+- [x] **T1** Add the fix type and its templates → AC-1, AC-2
+  - files: `bin/jsdd` (`SPEC_TYPES`, `cmd_new`, usage), `templates/fix.md`, `templates/fix-tasks.md`, `CONTRIBUTING.md` (the `templates/` row), `tests/scenarios/19-spec-schema.sh`, `tests/scenarios/23-light-track.sh` (new)
+  - refs: "The type and its templates", D1, D3, D6
+  - check: `bash tests/scenarios/run.sh 23 19 13`
+  - The scenario also checks that the template has only the sections the design lists, and that a new fix passes `jsdd validate`.
+
+- [x] **T2** Name the right next step for a fix → AC-9, AC-14, AC-2
+  - files: `bin/jsdd` (`next_rows`, `records` comments, `cmd_context`), `tests/scenarios/23-light-track.sh`
+  - refs: "What to run next", D5
+  - check: `bash tests/scenarios/run.sh 23 02 21`
+  - Cover every row of the design's table, the blocked fix, and `next --json`'s action.
+
+- [x] **T3** Hold a fix to the suite, and read its Deviations from tasks.md → AC-6, AC-8, AC-12, AC-16, AC-2
+  - files: `bin/jsdd` (`deviations_file`, `needs_suite`, `cmd_freeze`, `pr_ready`, `cmd_pr`), `tests/scenarios/23-light-track.sh`
+  - refs: "Deviations, suite, and pull request", D3
+  - check: `bash tests/scenarios/run.sh 23 11 06 14`
+  - The scenario takes one fix from `draft` to `done` without a `plan.md`: claim, a failing and a passing check, the suite, the board, coverage, a merged capability change, and `Closes` in the pull request text. A second fix has an empty Capability changes table and passes `jsdd capabilities --check`.
+
+- [x] **T4** Skip fixes in unattended runs, with a reason → AC-18
+  - files: `bin/jsdd` (`queue_rows`), `docs/machine-output.md`, `skills/auto/SKILL.md` (step 1, Type), `tests/scenarios/23-light-track.sh`
+  - refs: "The queue"
+  - check: `bash tests/scenarios/run.sh 23 08 09`
+
+- [x] **T5** Teach the specify skill to propose and write a fix → AC-3, AC-15
+  - files: `skills/specify/SKILL.md`, `tests/scenarios/23-light-track.sh`
+  - refs: "The specify skill", "The type and its templates", "The implement skill" (Modes), D1, D3, D6, D7
+  - check: `bash tests/scenarios/run.sh 23 15`
+  - From this task on, the scenario runs `check-skills.sh` on the kit.
+  - Leave out how a fix becomes a feature: T8 adds that.
+
+- [x] **T6** Let the implement skill approve, build, and repair a fix → AC-4, AC-5, AC-10, AC-14
+  - files: `skills/implement/SKILL.md`, `skills/implement/references/sdd-implementer.md`, `agents/sdd-implementer.md` (by `sync-agents.sh`), `bin/jsdd` (`GATES` descriptions), `tests/scenarios/23-light-track.sh`
+  - refs: "The implement skill", D3, D4, D5, D7
+  - check: `bash tests/scenarios/run.sh 23 21 15 05`
+  - Leave out how a fix becomes a feature (Limits stops and asks; the change of type itself is T8's): T8 adds that.
+
+- [x] **T7** Verify a fix, with a reviewer only when behavior changes → AC-12, AC-13, AC-14
+  - files: `skills/verify/SKILL.md`, `skills/verify/references/sdd-reviewer.md`, `agents/sdd-reviewer.md` (by `sync-agents.sh`), `skills/status/SKILL.md`, `templates/verify-report.md`, `tests/scenarios/23-light-track.sh`
+  - refs: "The verify skill", "The implement skill" (Modes), D2, D5, D7
+  - check: `bash tests/scenarios/run.sh 23 21 15`
+  - Leave out how a fix becomes a feature: T8 adds that.
+
+- [x] **T8** Let a fix become a feature, and stop the plan skill on a fix → AC-7, AC-11
+  - files: `skills/plan/SKILL.md`, `skills/implement/SKILL.md`, `skills/verify/SKILL.md`, `skills/specify/SKILL.md`, `tests/scenarios/23-light-track.sh`
+  - refs: "Growing into a feature", "The specify skill", "The implement skill", "The verify skill", D3
+  - check: `bash tests/scenarios/run.sh 23 21 15`
+
+- [x] **T9** Describe the light track in the documents → AC-17
+  - files: `starters/specs/README.md`, `specs/README.md`, `README.md`, `GLOSSARY.md`, `ROADMAP.md`, `CHANGELOG.md`, `docs/first-feature.md`, `docs/autonomous-mode.md`, `docs/product/intent.md` (its link to ROADMAP idea 2), `tests/scenarios/23-light-track.sh`
+  - refs: "Documents", "The type and its templates", "Deviations, suite, and pull request", "The queue", "The specify skill", "The implement skill", "The verify skill", "Growing into a feature", D1, D2, D3, D7
+  - check: `bash tests/scenarios/run.sh 23 12`
+
+- [x] **T10** Walk fixes through live sessions → AC-2, AC-3, AC-4, AC-5, AC-7, AC-10, AC-11, AC-13, AC-14, AC-15
+  - files: `specs/015-a-light-track-for-small-changes/tasks.md` (Evidence)
+  - refs: "Test strategy", D7, "The specify skill", "The implement skill", "The verify skill", "Growing into a feature"
+  - check: manual: in a throwaway project with the plugin loaded from this branch (`claude --plugin-dir .`), do what each criterion marked "live" in the test strategy says, and record in Evidence what each session did.
+  - For the autopilot half of AC-4, first list `autopilot` under `modes` in the project's `specs/jsdd.yml`, or `jsdd` falls back to `manual`. Record what `jsdd mode` printed.
+  - checked: Claude, in this session: ten throwaway projects run with claude -p on this branch's plugin; every criterion marked live behaved as specified, recorded in Evidence (2026-12-28)
+
+## Evidence
+
+| Acceptance criterion | Result | Evidence (test, command output, manual check) |
+| --- | --- | --- |
+| AC-1 | | |
+| AC-2 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. small: a fix went from `draft` to `done` in three commands, with no `plan.md` in its folder and no skill asking for one |
+| AC-3 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. small: a misspelled greeting: proposed a fix, said why, wrote `spec.md` and `tasks.md` in one go. design: a config file whose format was still to choose: a feature. over: "as a feature, not a fix": followed, and recorded in the changelog |
+| AC-4 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. small (manual) and auto (`SDD_MODE=autopilot`; `jsdd mode` printed autopilot): "Approved with its tasks (sam); implementing.", `in-progress`, the task built, no plan step; both ended by naming the verify skill, with the spec still open |
+| AC-5 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. broken1 (open marker), broken2 (no task), broken3 (no check): each named what was missing and left the spec `draft`, with nothing claimed |
+| AC-6 | | |
+| AC-7 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. small: the plan skill changed nothing and named the implement skill |
+| AC-8 | | |
+| AC-9 | | |
+| AC-10 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. grow: a second task that added another behavior: stopped before claiming it, named the broken limit, and asked |
+| AC-11 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. grow: became a feature with its ID, text, and T1's tick kept, `draft`, and the reason in the changelog; `jsdd next` named the specify skill, which added Scope and User scenarios; the plan skill then wrote `plan.md`, kept T1, and rewrote T2 |
+| AC-12 | | |
+| AC-13 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. small, no Capability changes line: no reviewer, and the report says why. norow, `adds` FR-GREET-03: one `sdd-reviewer` pass in a fresh context |
+| AC-14 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. gap: a test the fix broke elsewhere became G1; once approved, the implement skill wrote T2 under "Repairs from verify round 1" with "(G1)" and its own check, and no `plan.md`; verification ran again. The gap was then brought back: only a spec change, a feature, or dropping it were offered |
+| AC-15 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. norow: a behavior no row described: added FR-GREET-03 to the requirements, and the fix cites it |
+| AC-16 | | |
+| AC-17 | | |
+| AC-18 | | |

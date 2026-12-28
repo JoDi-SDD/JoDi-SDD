@@ -59,14 +59,15 @@ Last changed: 003 (2026-12-03)
 
 **Proven by:** AC-7: `bash tests/scenarios/run.sh 06 08`
 
-## FR-AUTO-08 · When `jsdd auto queue` runs, the system shall list live specs in the order in-progress, planned, approved, draft, then by ID, and skip, with a reason, specs that are blocked, parked, out of the charter's types, phases, or groups, waiting on `depends_on`, claimed or run by another session, a draft baseline with open questions, with an unmerged run branch, a draft spec whose spec change from verify waits for a person, or a spec whose frontmatter fails `jsdd validate` (since 011); in autopilot the scope is features only and specs with open questions are skipped; it exits 3 when it takes nothing.
+## FR-AUTO-08 · When `jsdd auto queue` runs, the system shall list live specs in the order in-progress, planned, approved, draft, then by ID, and skip, with a reason, specs that are blocked, parked, out of the charter's types, phases, or groups, waiting on `depends_on`, claimed or run by another session, a draft baseline with open questions, with an unmerged run branch, a draft spec whose spec change from verify waits for a person, or a spec whose frontmatter fails `jsdd validate` (since 011); in autopilot the scope is features only, a fix is skipped in every mode until unattended runs take fixes (015), and specs with open questions are skipped; it exits 3 when it takes nothing.
 
-Last changed: 011 (2026-12-20)
+Last changed: 015 (2026-12-28)
 
 - When `jsdd auto queue` runs, the system shall list live specs in the order in-progress, planned, approved, draft, then by ID, and skip, with a reason, specs that are blocked, parked, out of the charter's types, phases, or groups, waiting on `depends_on`, claimed or run by another session, a draft baseline with open questions, with an unmerged run branch, a draft spec whose spec change from verify waits for a person, or a spec whose frontmatter is invalid (the reason `invalid_spec`, after blocked and parked, under the number its folder starts with); in autopilot the scope is features only and specs with open questions are skipped; it exits 3 when it takes nothing. (`bin/jsdd queue_rows, open_run_branch, spec_problems`)
+- While a run is in autopilot or autonomous mode, the queue shall skip a fix, whatever its state, with a reason that says unattended runs do not take fixes yet and names the skill a person can run instead (the code `type_out_of_scope`). A fix with invalid frontmatter is `invalid_spec` instead, also when it is blocked or parked; for other types blocked and parked come first. (`bin/jsdd queue_rows; skills/auto/SKILL.md`)
 - If a spec is invalid, then, except for a claim on a spec that is a `draft` or whose status the kit does not know (FR-SPEC-30), `jsdd claim`, `jsdd pr`, and `jsdd auto run` on it shall refuse with a non-zero exit, name its problems, and point to `jsdd validate`; for those that have JSON output (`jsdd claim`, `jsdd auto run`), the refusal in `--json` shall carry the problems. An unattended loop shall not take an invalid spec.
 
-**Proven by:** AC-8: `bash tests/scenarios/run.sh 08 09`; AC-9 (spec 011): `bash tests/scenarios/run.sh 19 06 08 09`
+**Proven by:** AC-8: `bash tests/scenarios/run.sh 08 09`; AC-9 (spec 011): `bash tests/scenarios/run.sh 19 06 08 09`; AC-18 (spec 015): `bash tests/scenarios/run.sh 23 08 09 19`
 
 ## FR-AUTO-09 · When `jsdd auto dry-run` runs, the system shall print the order a loop would take, mark specs beyond `specs_per_run`, say where each would park, list what is left out and why, and say whether specs merge or end at a pull request, changing nothing.
 
@@ -166,3 +167,4 @@ Last changed: 003 (2026-12-03)
 | 2026-12-20 | 011 | FR-AUTO-08 | modifies |
 | 2026-12-22 | 013 | FR-AUTO-02 | modifies |
 | 2026-12-22 | 013 | FR-AUTO-11 | modifies |
+| 2026-12-28 | 015 | FR-AUTO-08 | modifies |

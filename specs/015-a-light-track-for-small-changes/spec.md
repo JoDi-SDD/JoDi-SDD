@@ -2,7 +2,7 @@
 id: 015
 title: "A light track for small changes"
 type: feature
-status: in-progress
+status: done
 phase: 1
 depends_on: []
 refs: ["PLAN.md A light track for small changes", "BACKLOG.md ND-01", "BACKLOG.md ND-02", "ROADMAP.md idea 2", "FR-SPEC-01", "FR-SPEC-08", "FR-SPEC-12", "FR-SPEC-15", "FR-SPEC-20", "FR-SPEC-21", "FR-SPEC-22", "FR-SPEC-23", "FR-AUTO-08"]
@@ -172,3 +172,4 @@ Proposed while drafting, and confirmed by the owner's approval of the spec (2026
 - 2026-12-28 Verification round 2 found gaps; fixes approved, see verify-report.md.
 - 2026-12-28 Amendment A2 planned: G1 and G2 as T13 and T14, G3 as a Deviation, after one sdd-reviewer plan round with no blocking finding.
 - 2026-12-28 Amendment A2 approved by the owner, with the README's implement row added to T14; implementing.
+- 2026-12-28 Verified and closed: round 3 converged, 18/18 criteria, full suite passed on 595a7cb.

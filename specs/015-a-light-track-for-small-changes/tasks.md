@@ -117,4 +117,4 @@ Notes for every task:
 | AC-15 | pass | `bash tests/scenarios/run.sh 23` (ok). T10 live run, Claude Code 2.1.358, Sonnet, 2026-12-28. norow: a behavior no row described: added FR-GREET-03 to the requirements, and the fix cites it |
 | AC-16 | pass | `bash tests/scenarios/run.sh 23` (ok), step "closed like a feature: ready, covered, merged into the capabilities, and closing its issue" |
 | AC-17 | pass | `bash tests/scenarios/run.sh 23` (ok), step "the documents describe the light track…", which since T12 also checks the README answer, the glossary entry, and both workflow guides on a repeated gap; the documents read by the reviewer |
-| AC-18 | pass | `bash tests/scenarios/run.sh 23` (ok), steps "unattended runs skip a fix…" and "an invalid fix is still reported as invalid" |
+| AC-18 | pass | `bash tests/scenarios/run.sh 23` (ok), steps "unattended runs skip a fix…" and "an invalid fix is reported as invalid, also when it is blocked or parked; a parked feature keeps its reason" |

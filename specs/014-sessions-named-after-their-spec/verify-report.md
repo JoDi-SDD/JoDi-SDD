@@ -1,11 +1,11 @@
 # 014 · Verify report: Sessions named after their spec
 
-**Round:** 1 · **Date:** 2026-12-28 · **Git range:** origin/main..434c67b (1 commit)
-**Outcome:** gaps found
-**Decision:** approved (JoDi27, in the session, 2026-12-28)
-**Planned as:** A1 in plan.md
+**Round:** 2 · **Date:** 2026-12-28 · **Git range:** origin/main..94a61c6 (4 commits; round 1 looked at 434c67b)
+**Outcome:** converged
+**Decision:** none needed
+**Planned as:** A1 in plan.md (round 1)
 
-Full suite: not finished on 434c67b. Scenarios 01 to 16 passed; it was stopped during 17 once the fixes were approved, because they change the code. Round 2 runs it.
+Full suite: pass, 22 of 22 scenarios on 94a61c6 (`suite-result.txt`), on macOS; Linux and Windows run in CI. G1 and G2 of round 1 are closed (amendment A1).
 
 ## Acceptance criteria
 
@@ -27,11 +27,14 @@ None.
 
 ## Proposed actions
 
-- **G1** Only a three-digit ID counts, as the plan and the guide say, but the spec does not say it, and the test (`/jsdd:implement 14`) would pass either way, as its project has no spec 014. Options: (a) say it in the spec and test it with an ID that would match; (b) accept one to three digits. Chosen: a (JoDi27 asked to fix the finding as it was described)
-- **G2** fix the code: a `<system-reminder>` block before the command is removed in quadratic time in bash 3.2 (0.6 s for 40 KB, 3.8 s for 100 KB; the largest of 97 recent desktop prompts was under 5 KB) · `hooks/name-session.sh` · check: `bash tests/scenarios/run.sh 22` → AC-2 (R2)
+None. Closed from round 1:
+
+- **G1** (chosen: a) R2 and AC-4 say that only a three-digit ID counts, and the test uses an ID that would match (T6).
+- **G2** `jq` removes the blocks before the command (T7). The reviewer compared the old and the new reading on 700 prompts and found no difference, so the manual checks for AC-6 and AC-9, made with the old one, stand. Checked with jq 1.7.1; the functions used are in jq 1.6, which was not run.
 
 ## History
 
 | Round | Date | Outcome | Decision |
 | --- | --- | --- | --- |
 | 1 | 2026-12-28 | gaps found: G1, G2 | approved (JoDi27, in the session, 2026-12-28) |
+| 2 | 2026-12-28 | converged | none needed |

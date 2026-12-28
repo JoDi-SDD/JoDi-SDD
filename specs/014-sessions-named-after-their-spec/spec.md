@@ -2,7 +2,7 @@
 id: 014
 title: "Sessions named after their spec"
 type: feature
-status: in-progress
+status: done
 phase: 2
 depends_on: []
 refs: ["FR-AUTO-02", "FR-HOOK-01", "FR-HOOK-15", "FR-HOOK-16"]
@@ -132,3 +132,4 @@ The developer asks a question, or mentions a spec in passing ("what did 003 chan
 - 2026-12-28 Verification round 1 found gaps; spec changes approved (G1), see verify-report.md.
 - 2026-12-28 Verify round 1/G1: R2 and AC-4 say that the ID counts only as its three digits, as the plan, the code, and the guide already did.
 - 2026-12-28 Approved again, and amendment A1 planned (T6, T7) and started (by JoDi27, in the session: "Fix both findings, then close 014").
+- 2026-12-28 Verified and closed: round 2 converged, every AC passes, and the full suite passes on 94a61c6.

@@ -38,7 +38,7 @@ case $_git in *"$_nl"*"$_nl"*) _top=${_git%%"$_nl"*}; _common=${_git#*"$_nl"}; _
 ROOT="${SDD_ROOT:-${_top:-$PWD}}"
 SPECS_DIR="$ROOT/specs"
 STATUSES="draft approved planned in-progress done blocked dropped"
-SPEC_TYPES="feature spike baseline"
+SPEC_TYPES="feature fix spike baseline"
 GIT_COMMON=""
 if [ -n "$_common" ]; then
   case $_common in /*|[A-Za-z]:*) ;; *) _common="$_here/$_common" ;; esac
@@ -236,7 +236,7 @@ Usage: jsdd <command>
                                 checks the specs in each commit (validate --staged); over a hook
                                 the kit did not write it changes nothing and exits 1
 
-  new <feature|spike|baseline> <title>
+  new <feature|fix|spike|baseline> <title>
                                 Create specs/NNN-slug/spec.md from a template
   paths [--docs]                Where the kit's documents live: the docs folder (docs_dir in
                                 specs/jsdd.yml, default docs) and each document; --docs prints
@@ -560,10 +560,10 @@ records() {
     known_status "$status" || echo "warning: $num has unknown status '$status'" >&2
     [ -d "$CLAIMS/$num" ] && sclaim=$(claim_desc "$num")
     case $status in planned|in-progress) [ -f "$d/tasks.md" ] && tnote=$(task_note "$num" "$d/tasks.md") ;; esac
-    # A verification the user declined blocks the spec until /jsdd:plan resumes it.
+    # A verification the user declined blocks the spec until /jsdd:plan (a fix: /jsdd:implement) resumes it.
     if [ "$status" = blocked ] && [ -f "$d/verify-report.md" ] &&
       uncomment "$d/verify-report.md" | grep -q '^\*\*Decision:\*\* declined'; then tnote="verify declined"; fi
-    # An approved spec change sends the spec back to draft for /jsdd:specify, then /jsdd:plan.
+    # An approved spec change sends the spec back to draft for /jsdd:specify, then /jsdd:plan (a fix: /jsdd:implement).
     if [ "$status" = draft ] && [ -f "$d/verify-report.md" ] &&
       uncomment "$d/verify-report.md" | grep -q '^\*\*Decision:\*\* approved'; then tnote="verify spec change"; fi
     parked=$f_parked
@@ -1618,9 +1618,10 @@ cmd_new() {
   local title="$*" tpl id slug dir today esc yesc
   case $type in
     feature) tpl=spec.md ;;
+    fix) tpl=fix.md ;;
     spike) tpl=spike.md ;;
     baseline) tpl=baseline.md ;;
-    *) echo "unknown type '$type' (use feature, spike, or baseline)" >&2; exit 2 ;;
+    *) echo "unknown type '$type' (use feature, fix, spike, or baseline)" >&2; exit 2 ;;
   esac
   # Reserve the ID, so sessions in other worktrees do not take it too.
   id=$(next_id)
@@ -1692,6 +1693,7 @@ next_rows() {
   inv=$(invalid_specs)
   records | sort -t "$_tab" -k10,10 | awk -F '\t' -v inv="$inv" '
     { k = substr($10, 1, 3); id[NR] = k; st[k] = $3; deps[k] = $5; title[k] = $9; open[k] = $8; type[k] = $2; sclaim[k] = $11; tnote[k] = $12; parked[k] = $13; tickets[k] = ($14 == "" ? "-" : $14)
+      build[k] = (type[k] == "fix" ? "implement" : "plan")   # the skill that takes up what verify found
       bad[k] = (index(inv, " " k " ") && $3 != "done" && $3 != "dropped") }
     function row(kind, k, more, sk) { t = title[k]; gsub(/\t/, " ", t); printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", kind, k, type[k], st[k], t, more, tickets[k], (sk == "" ? "-" : sk) }
     END {
@@ -1712,8 +1714,12 @@ next_rows() {
         else if (tnote[k] == "all tasks done") { hint = "/jsdd:verify " k; sk = "verify" }
         else if (tnote[k] ~ /^no task free/) hint = tnote[k]
         else if (st[k] == "in-progress" || st[k] == "planned") { hint = "/jsdd:implement " k (tnote[k] != "-" ? "   (" tnote[k] ")" : ""); sk = "implement" }
-        else if (tnote[k] == "verify spec change") { hint = "/jsdd:specify " k ", then /jsdd:plan " k "   (spec change from verify)"; sk = "specify" }
+        else if (tnote[k] == "verify spec change") { hint = "/jsdd:specify " k ", then /jsdd:" build[k] " " k "   (spec change from verify)"; sk = "specify" }
         else if (open[k] > 0) { hint = "/jsdd:specify " k "   (" open[k] " open questions)"; sk = "specify" }
+        else if (type[k] == "fix") {   # no plan: the implement skill approves it, and writes the repairs verify found
+          sk = "implement"
+          hint = (st[k] == "approved") ? "/jsdd:implement " k "   (repairs from verify)" : "review spec and tasks, then /jsdd:implement " k
+        }
         else if (st[k] == "approved") { hint = "/jsdd:plan " k; sk = "plan" }
         else { hint = "review spec, then /jsdd:plan " k; sk = "plan" }
         row("ready", k, hint, sk)
@@ -1724,7 +1730,7 @@ next_rows() {
         k = id[i]
         if (bad[k]) continue
         if (k in blockedby) row("waiting", k, blockedby[k])
-        else if (st[k] == "blocked" && tnote[k] == "verify declined") row("blocked", k, "verification declined; resume with /jsdd:plan " k, "plan")
+        else if (st[k] == "blocked" && tnote[k] == "verify declined") row("blocked", k, "verification declined; resume with /jsdd:" build[k] " " k, build[k])
         else if (st[k] == "blocked") row("blocked", k, "see spec")
       }
     }'
@@ -2572,14 +2578,14 @@ GATES='spec.split               ask|auto|park  ask  auto  ask   Split a spec lar
 spec.clarify             ask|auto|park  ask  auto  ask   Answer a [NEEDS CLARIFICATION] question about behavior (specify; autonomous: sdd-product, up to the product class of the charter)
 ticket.paraphrase        ask|park       ask  park  ask   Approve the paraphrase of the issues a spec is drafted from (specify)
 depends.override         ask|park       ask  park  park  Go ahead while a spec in depends_on is not done (plan, spike)
-spec.approve             ask|auto|park  ask  auto  auto  Approve a spec for planning (plan)
+spec.approve             ask|auto|park  ask  auto  auto  Approve a spec for planning (plan), or a fix with its tasks (implement)
 plan.approve             ask|auto|park  ask  auto  auto  Approve a plan or amendment for implementing (implement)
 implement.stuck          ask|auto|park  ask  auto  auto  Fix a failing check, a wrong plan, or a decision the plan lacks (implement)
 spec.change              ask|auto|park  ask  park  park  Change behavior, scope, or ACs of an approved spec (implement, verify; autonomous auto: sdd-product decides)
 task.manual_check        ask|park       ask  park  park  Do a check: manual: on a task or acceptance criterion (implement, verify)
 commit                   ask|auto       ask  auto  auto  Commit each finished task (implement)
-verify.gaps              ask|auto|park  ask  auto  auto  Approve, change, or drop the fixes a verification proposes (verify, plan)
-verify.gap_option        ask|auto|park  ask  auto  auto  Pick one option on a gap that has several (verify, plan)
+verify.gaps              ask|auto|park  ask  auto  auto  Approve, change, or drop the fixes a verification proposes (verify, plan; a fix: implement)
+verify.gap_option        ask|auto|park  ask  auto  auto  Pick one option on a gap that has several (verify, plan; a fix: implement)
 verify.partial_ref       ask|auto|park  ask  auto  park  Split or drop a requirement the work only partly delivers (verify)
 verify.capability_merge  ask|auto|park  ask  auto  park  Merge into a capability entry another spec changed since approval (verify)
 baseline.rows            ask|auto|park  ask  auto  ask   Confirm the behavior rows a survey found (baseline)
@@ -3142,7 +3148,11 @@ cmd_context() {
   local id dir
   [ $# -eq 1 ] || { echo "usage: jsdd context <ID>" >&2; exit 2; }
   id=$(norm_id "$1"); dir=$(spec_dir "$id") || exit 1
-  [ -f "$dir/tasks.md" ] || { echo "$id has no tasks.md: plan it first" >&2; exit 1; }
+  if [ ! -f "$dir/tasks.md" ]; then
+    if [ "$(fm "$dir/spec.md" type)" = fix ]; then echo "$id has no tasks.md: the specify skill writes a fix's tasks (/jsdd:specify $id)" >&2
+    else echo "$id has no tasks.md: plan it first" >&2; fi
+    exit 1
+  fi
   resolve_context "$id" "$dir/tasks.md"
   if [ -n "$JSON" ]; then
     jq -n -c --arg id "$id" --arg c "$CTX" --arg set "$CTX_SETTING" --arg src "$CTX_SOURCE" --arg why "$CTX_WHY" --argjson left "$CTX_LEFT" \
@@ -3515,7 +3525,14 @@ queue_rows() {
     }' | while IFS="$(printf '\t')" read -r id type st phase deps _ _ open _ dir _ tnote parked _ waiting; do
     num=${dir%%-*}; why=""; code=""
     refs=$(fm "$SPECS_DIR/$dir/spec.md" refs); refs=${refs//[][\"\']/}; refs=${refs//,/ }
-    if [ "$st" = blocked ]; then why="blocked: a person resumes it (/jsdd:plan $id)"; code=blocked
+    # A fix comes before the other reasons, which name the plan skill; only its own invalid frontmatter comes first.
+    if [ "$type" = fix ] && [ "${inv#*" $num "}" != "$inv" ]; then why="invalid frontmatter: run jsdd validate $num"; code=invalid_spec
+    elif [ "$type" = fix ]; then
+      code=type_out_of_scope; why=implement
+      if [ "$tnote" = "all tasks done" ]; then why=verify
+      elif [ "$open" -gt 0 ] || [ "$tnote" = "verify spec change" ]; then why=specify; fi
+      why="unattended runs do not take fixes yet: a person runs /jsdd:$why $id"
+    elif [ "$st" = blocked ]; then why="blocked: a person resumes it (/jsdd:plan $id)"; code=blocked
     elif [ "$parked" != - ]; then why="parked at $parked"; code=parked
     elif [ "${inv#*" $num "}" != "$inv" ]; then why="invalid frontmatter: run jsdd validate $num"; code=invalid_spec
     elif [ "$tnote" = "verify spec change" ]; then why="a spec change from verify waits for a person (/jsdd:specify $id)"; code=spec_change_waiting
@@ -4077,7 +4094,11 @@ run_commit_push() {
 # check. "freeze" records each task's check in checks.lock in the spec folder
 # when its plan is approved; "done" then refuses a task whose check changed, or
 # a task the lock does not know, until freeze records it again. A changed check
-# needs --accept and a Deviation row in plan.md that names the task.
+# needs --accept and a Deviation row that names the task.
+
+# deviations_file <spec folder>: where the spec records its Deviations: plan.md,
+# or tasks.md for a fix, which has no plan.
+deviations_file() { if [ "$(fm "$1/spec.md" type)" = fix ]; then echo "$1/tasks.md"; else echo "$1/plan.md"; fi; }
 
 # task_checks <tasks.md>: one line per task: ID, TAB, its check command or
 # "manual". Fails on a task with more than one check.
@@ -4102,13 +4123,13 @@ lock_get() {
 
 cmd_freeze() {
   [ $# -ge 1 ] || { echo "usage: jsdd freeze <ID> [--accept <Tn>...]" >&2; exit 2; }
-  local id dir lock t cmd old accept=" " changed="" checks devs tab total added=0
+  local id dir lock t cmd old accept=" " changed="" checks devs devf tab total added=0
   id=$(norm_id "$1"); shift
   if [ "${1:-}" = --accept ]; then shift; for t in "$@"; do accept="$accept$(norm_task "$t") "; done; fi
   dir=$(spec_dir "$id"); lock="$dir/checks.lock"; tab=$(printf '\t')
   [ -f "$dir/tasks.md" ] || { echo "$id has no tasks.md" >&2; exit 1; }
   checks=$(task_checks "$dir/tasks.md")
-  devs=$(section "$dir/plan.md" Deviations)
+  devf=$(deviations_file "$dir"); devs=$(section "$devf" Deviations)
   while IFS="$tab" read -r t cmd; do
     [ -n "$t" ] || continue
     old=$(lock_get "$lock" "$t")
@@ -4117,7 +4138,7 @@ cmd_freeze() {
     case $accept in
       *" $t "*)
         printf '%s\n' "$devs" | grep -Eq "(^|[^0-9A-Za-z])$t([^0-9]|\$)" \
-          || { echo "$t: --accept needs a row in plan.md's Deviations that names $t" >&2; exit 1; } ;;
+          || { echo "$t: --accept needs a row in ${devf##*/}'s Deviations that names $t" >&2; exit 1; } ;;
       *) changed="$changed  $t: frozen \`$old\`, now \`$cmd\`
 " ;;
     esac
@@ -4141,11 +4162,13 @@ CHECKS
 # can pass every check and still break a test no task named. "suite" runs the
 # project's whole test command from the repository root and records the result
 # in the spec folder (suite-result.txt). /jsdd:verify needs a fresh pass to
-# close a feature; a run's result, "pr --ready", and the headless runner refuse
+# close a feature or a fix; a run's result, "pr --ready", and the headless runner refuse
 # a ready pull request without one. The command is test_command in
 # specs/jsdd.yml, else the "Test command" line of the constitution.
 
 SUITE_FILE="suite-result.txt"
+# needs_suite <spec.md>: the spec's type changes code, so it closes only on a pass of the full suite.
+needs_suite() { case $(fm "$1" type) in feature|fix) return 0 ;; esac; return 1; }
 # Paths the kit writes after the suite ran (verify's evidence, the capability
 # documents, the board): changing them never makes a recorded pass stale.
 SUITE_IGNORE="specs $DOCS_REL/requirements.md $DOCS_REL/decisions.md $DOCS_REL/intent.md $DOCS_REL/capabilities PLAN.md BACKLOG.md"
@@ -4239,14 +4262,14 @@ cmd_suite() {
 # --- pull request body -----------------------------------------------------
 
 # pr_ready <ID>: exit 0 when the spec's pull request may be ready for review
-# (not a draft): it is done, not parked, and a feature's full suite passed on
+# (not a draft): it is done, not parked, and the full suite of a feature or a fix passed on
 # its code as it is now. Otherwise say why and exit 1.
 pr_ready() {
   local spec why
   spec="$(spec_dir "$1")/spec.md"
   if [ -n "$(fm "$spec" parked)" ]; then echo "$1 is parked at $(fm "$spec" parked)"; return 1; fi
   if [ "$(fm "$spec" status)" != done ]; then echo "$1 is $(fm "$spec" status), not done"; return 1; fi
-  if [ "$(fm "$spec" type)" = feature ] && ! why=$(suite_state "$1"); then echo "$why"; return 1; fi
+  if needs_suite "$spec" && ! why=$(suite_state "$1"); then echo "$why"; return 1; fi
   echo "$1 is ready for review${why:+: $why}"
 }
 
@@ -4273,7 +4296,7 @@ cmd_pr() {
   refs=$(fm "$spec" refs | tr -d "[]\"'"); parked=$(fm "$spec" parked)
   printf 'Spec [%s](%s/spec.md) · %s · status %s%s\n' "$id" "$rel" "$(fm "$spec" type)" "$(fm "$spec" status)" "${refs:+ · refs $refs}"
   [ -z "$parked" ] || printf '\n> **Parked at %s.** A person must settle this before merging.\n' "$parked"
-  if [ "$(fm "$spec" type)" = feature ]; then
+  if needs_suite "$spec"; then
     suite=$(suite_state "$id") || rc=$?
     if [ $rc -eq 0 ]; then printf '\nFull test suite: %s.\n' "$suite"
     else printf '\n> **Full test suite not passed:** %s. Do not merge until it passes.\n' "$suite"; fi
@@ -4283,7 +4306,8 @@ cmd_pr() {
   out=$(section "$dir/tasks.md" Evidence); [ -z "$out" ] || printf '\n## Acceptance criteria and evidence\n\n%s\n' "$out"
   out=$(section "$dir/tasks.md" Tasks | grep -E '^[[:space:]]*- \[[ xX]\]' || true)
   [ -z "$out" ] || printf '\n## Tasks\n\n%s\n' "$out"
-  out=$(section "$dir/plan.md" Deviations); [ -z "$out" ] || printf '\n## Deviations from the plan\n\n%s\n' "$out"
+  out=$(section "$(deviations_file "$dir")" Deviations)
+  [ -z "$out" ] || printf '\n## Deviations%s\n\n%s\n' "$([ "$(fm "$spec" type)" = fix ] || echo " from the plan")" "$out"
   out=$(section "$dir/run-report.md" 'Product decisions'); [ -z "$out" ] || printf '\n## Product decisions to review (weakest basis first)\n\n%s\n' "$out"
   out=$(section "$dir/run-report.md" 'Decisions made without a person'); [ -z "$out" ] || printf '\n## Decisions made without a person\n\n%s\n' "$out"
   [ ! -f "$dir/run-report.md" ] || printf '\nRun report: [%s/run-report.md](%s/run-report.md)\n' "$rel" "$rel"

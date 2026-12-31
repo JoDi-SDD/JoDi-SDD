@@ -22,16 +22,17 @@ One line per term, alphabetical. The full reference for statuses, IDs, and file 
 | Claim | A lock a session takes on a spec or task before working on it, so parallel sessions don't collide. Lives in `.git/sdd-claims`, never committed. With remote claims, it is a ref under `refs/sdd-claims/` on the git remote instead. |
 | Commit message format | `[003] T3 …` for a task, `[003] …` for a spec, `[meta] …` for housekeeping. The commit hook rejects anything else. |
 | Constitution (`specs/constitution.md`) | The rules every plan is checked against: the kit's engineering articles plus your project's principles, test command, and architecture rules. |
-| Converged | The verdict that closes a spec: every criterion passes, the full suite passes (features), the code matches every requirement, nothing extra, no unrecorded deviation. |
+| Converged | The verdict that closes a spec: every criterion passes, the full suite passes (features and fixes), the code matches every requirement, nothing extra, no unrecorded deviation. |
 | Coverage | `jsdd coverage`: each requirement with the specs that cover it. A requirement is done when every spec covering it is done. |
 | Decision (DEC-nn, ND-nn) | A row in `docs/decisions.md`. `ND` while open, `DEC` once settled. |
-| Deviation | A recorded difference between the plan and what was built, logged in `plan.md`. |
+| Deviation | A recorded difference between the plan and what was built, logged in `plan.md` (for a fix, in `tasks.md`). |
 | EARS | A fixed sentence shape for requirements: "When *trigger*, the system shall *response*." |
 | Evidence | The recorded result of each acceptance criterion's check, kept in `tasks.md`. |
 | Feature | A spec for building something. Goes through specify, plan, implement, verify. |
+| Fix | A spec for a small change: one behavior, at most three tasks, no plan. Goes through specify, implement, verify, with one approval, and becomes a feature under the same ID when it outgrows that. |
 | Fresh context | A subagent that never saw the session that wrote the work, so it judges only what is on disk. |
 | Frozen check | A task's check as recorded in `checks.lock` when a run's plan was approved. `jsdd done` refuses a task whose check changed, unless a Deviation names it. |
-| Full suite | The project's whole test command (`test_command` in `specs/jsdd.yml`, else the constitution's Test command), which `/jsdd:verify` runs with `jsdd suite` before a feature closes, because task checks are narrow. Its result is in `suite-result.txt`; a feature closes, and its pull request leaves draft, only on a pass for its code as it is now. |
+| Full suite | The project's whole test command (`test_command` in `specs/jsdd.yml`, else the constitution's Test command), which `/jsdd:verify` runs with `jsdd suite` before a feature or a fix closes, because task checks are narrow. Its result is in `suite-result.txt`; the spec closes, and its pull request leaves draft, only on a pass for its code as it is now. |
 | Gap (G1, G2, …) | Something verification found that the code or spec doesn't satisfy, with a proposed fix, in `verify-report.md`. |
 | Gate | A named point where a skill waits for a person, like `spec.approve` or `verify.gaps`. The runtime mode says whether it asks, passes on its own, or parks. |
 | Hook | A script Claude Code runs on its own: prints the board, regenerates `STATUS.md`, blocks commits without a spec ID, warns about held claims. Loads at session start. |
@@ -56,14 +57,14 @@ One line per term, alphabetical. The full reference for statuses, IDs, and file 
 | Runtime mode | What happens at every gate. `manual`, where every gate asks, is the default; `autopilot` runs an authored spec to a pull request; `autonomous` works through the queue within a charter. Chosen with `SDD_MODE` among the modes `specs/jsdd.yml` allows. |
 | Session | One Claude Code conversation. Several can work on one project at once. |
 | Skill | A `/jsdd:` command. There are nine. |
-| Spec | One folder under `specs/` describing one slice of work: feature, spike, or baseline. |
+| Spec | One folder under `specs/` describing one slice of work: feature, fix, spike, or baseline. |
 | spec.md | What and why: scenarios, requirements, acceptance criteria. No technology or code. |
 | Spec-driven development (SDD) | Writing down what work must do, in checkable form, before planning or building it. The spec is what Claude works from and is checked against. |
 | Spike | A spec for answering a question rather than building. A research agent writes a briefing, then asks you only what it can't look up. |
 | Starter | A template file init copies into a project. Never overwritten once it exists. |
 | Status | Where a spec is: `draft`, `approved`, `planned`, `in-progress`, `done`, `blocked`, `dropped`. |
 | Task (T1, T2, …) | A step of half a day at most in `tasks.md`, with its files, its check, and the criterion it serves. Written as a head line with the checkbox and indented sub-bullets, or as one line when short. `[P]` marks tasks that can run in parallel. |
-| tasks.md | A feature spec's ordered tasks and its evidence table. |
-| Two rounds | A gap that survives two rounds of fixes gets only two options: change the spec, or drop the gap. |
+| tasks.md | A feature or fix spec's ordered tasks and its evidence table; for a fix, also its Deviations. |
+| Two rounds | A gap that survives two rounds of fixes gets only two options: change the spec, or drop the gap. On a fix there is a third: make it a feature. |
 | Verify | `/jsdd:verify`: checks every criterion and the code against every requirement, then closes the spec or reports gaps. |
 | Worktree | A git feature giving one repository several checkouts. Claims are shared across them on one machine. |

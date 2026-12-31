@@ -7,7 +7,7 @@ Smaller follow-ups and open questions are in [BACKLOG.md](BACKLOG.md), longer-te
 | Phase | Goal | Status |
 | --- | --- | --- |
 | 0. Baselines | Record what the touched areas do today | Done |
-| 1. Next milestone | Spec schema, light track, fresh contexts | **In progress:** the light track is next |
+| 1. Next milestone | Spec schema, light track, fresh contexts | **In progress:** the deeper spec checks are left |
 | 2+. Later | Work through `BACKLOG.md` "Next" | Not started |
 
 **How to read an item.** Each one is delivered by one or more specs in `specs/` ([specs/README.md](specs/README.md)), and `specs/STATUS.md` shows their progress. After the `·` come the requirements it covers, from [requirements.md](docs/product/requirements.md): a full ID means that one, and a group such as `FR-AUTH` means all of it. `jsdd coverage --phase 1 --missing` lists the Phase 1 requirements that still need a spec.
@@ -16,13 +16,13 @@ Smaller follow-ups and open questions are in [BACKLOG.md](BACKLOG.md), longer-te
 
 ### To do
 
-- [ ] **A light track for small changes** (ROADMAP idea 2). Its plan settles ND-01 (the type's name) and ND-02 (how much review it gets). · FR-SPEC-20, FR-SPEC-21, FR-SPEC-22, FR-SPEC-23
 - [ ] **Deeper spec checks.** The rest of the spec schema, all Should or Could: `jsdd validate --depth` for a spec's sections, content, and traceability, and optional provenance keys. · FR-SPEC-34, FR-SPEC-35, FR-SPEC-36, FR-SPEC-37
 
 ### Done
 
 - [x] **An enforced spec schema.** `jsdd validate`, and invalid specs blocked: spec [011](specs/011-spec-frontmatter-checked-and-enforced/spec.md). Checks on commit and in CI: spec [012](specs/012-specs-checked-on-commit-and-in-ci/spec.md). · FR-SPEC-28, FR-SPEC-29, FR-SPEC-30, FR-SPEC-31, FR-SPEC-32, FR-SPEC-33
 - [x] **A fresh context for each task** (ROADMAP idea 3), off by default: spec [013](specs/013-a-fresh-context-for-each-task/spec.md). · FR-SPEC-24, FR-SPEC-25, FR-SPEC-38, FR-SPEC-39
+- [x] **A light track for small changes** (ROADMAP idea 2). Spec [015](specs/015-a-light-track-for-small-changes/spec.md); its plan settled ND-01 (DEC-28) and ND-02 (DEC-29). · FR-SPEC-20, FR-SPEC-21, FR-SPEC-22, FR-SPEC-23
 
 ## Phase 0: Baselines
 

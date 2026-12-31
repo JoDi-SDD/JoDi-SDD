@@ -39,7 +39,7 @@ step "a type and a status the kit does not know are reported with their allowed 
 frontmatter "$s2" type widget; frontmatter "$s2" status banana
 run jsdd validate
 [ $rc = 1 ] || fail "expected exit 1, got $rc: $out"
-has "$out" "$s2: type 'widget' is not allowed (feature, spike, baseline)" || fail "no line for type: $out"
+has "$out" "$s2: type 'widget' is not allowed (feature, fix, spike, baseline)" || fail "no line for type: $out"
 has "$out" "$s2: status 'banana' is not allowed (draft, approved, planned, in-progress, done, blocked, dropped)" || fail "no line for status: $out"
 has "$out" "1 of 3 specs invalid" || fail "no summary: $out"
 [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 3 ] || fail "expected two problems and a summary: $out"
@@ -216,7 +216,7 @@ printf '%s\n' '# Tasks' '' '## Tasks' '' '- [ ] **T1** Do it → AC-1' '  - chec
 frontmatter "$s1" status planned
 run jsdd claim 001
 [ $rc = 1 ] || fail "claim 001 exits $rc, not 1: $out"
-has "$out" "001 is invalid: type 'widget' is not allowed (feature, spike, baseline); fix its frontmatter (jsdd validate 001)" || fail "the refusal does not name the problem: $out"
+has "$out" "001 is invalid: type 'widget' is not allowed (feature, fix, spike, baseline); fix its frontmatter (jsdd validate 001)" || fail "the refusal does not name the problem: $out"
 run jsdd claim 001 next
 [ $rc = 1 ] && has "$out" "001 is invalid" && has "$out" "jsdd validate 001" || fail "claim 001 next was not refused ($rc): $out"
 run jsdd claim 001 T1
@@ -225,7 +225,7 @@ run jsdd claim 001 T1
 rc=0; json=$(jsdd claim 001 --json 2>/dev/null) || rc=$?
 [ $rc = 1 ] || fail "claim --json exits $rc, not 1"
 [ "$(printf '%s' "$json" | jq -c '.data | [.outcome, .reason, .spec, .claim]')" = '["refused","invalid_spec","001",null]' ] || fail "unexpected refusal: $json"
-[ "$(printf '%s' "$json" | jq -c '.data.problems | map([.key, .value, .allowed])')" = '[["type","widget","feature, spike, baseline"]]' ] || fail "the refusal does not carry the problems: $json"
+[ "$(printf '%s' "$json" | jq -c '.data.problems | map([.key, .value, .allowed])')" = '[["type","widget","feature, fix, spike, baseline"]]' ] || fail "the refusal does not carry the problems: $json"
 has "$(printf '%s' "$json" | jq -r '.errors[0].message')" "jsdd validate 001" || fail "the error does not point to jsdd validate: $json"
 grep -q 'invalid_spec' "$KIT/docs/machine-output.md" || fail "docs/machine-output.md does not list invalid_spec"
 
@@ -241,7 +241,7 @@ for opt in "" --title --ready; do
   # shellcheck disable=SC2086  # no option is no argument
   run jsdd pr 001 $opt
   [ $rc = 1 ] || fail "jsdd pr 001 $opt exits $rc, not 1: $out"
-  has "$out" "001 is invalid: type 'widget' is not allowed (feature, spike, baseline); fix its frontmatter (jsdd validate 001)" || fail "jsdd pr 001 $opt does not name the problem: $out"
+  has "$out" "001 is invalid: type 'widget' is not allowed (feature, fix, spike, baseline); fix its frontmatter (jsdd validate 001)" || fail "jsdd pr 001 $opt does not name the problem: $out"
   ! has "$out" "Spec [001]" || fail "jsdd pr 001 $opt still printed a body: $out"
 done
 
@@ -255,7 +255,7 @@ rc=0; json=$(SDD_MODE=autopilot JSDD_CLAUDE=false jsdd auto run 001 --json 2>/de
 [ "$(printf '%s' "$json" | jq -r '.schema, .ok, .errors[0].code')" = "jsdd.auto-run/1
 false
 failed" ] || fail "unexpected envelope: $json"
-has "$(printf '%s' "$json" | jq -r '.errors[0].message')" "type 'widget' is not allowed (feature, spike, baseline); fix its frontmatter (jsdd validate 001)" || fail "auto run --json does not carry the problems: $json"
+has "$(printf '%s' "$json" | jq -r '.errors[0].message')" "type 'widget' is not allowed (feature, fix, spike, baseline); fix its frontmatter (jsdd validate 001)" || fail "auto run --json does not carry the problems: $json"
 [ ! -d .git/jsdd-runs ] || fail "a refused auto run started a run folder"
 
 step "the queue skips an invalid spec, so a loop never takes it"

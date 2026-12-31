@@ -27,7 +27,7 @@ JoDi-SDD adds the part prompts can't guarantee: Claude cannot tick its own boxes
 
 ## How it works
 
-Every feature goes through four commands. Running the next command is how you approve the step before, so nothing moves forward without you.
+Every feature goes through four commands; a [small change](#small-changes) skips one. Running the next command is how you approve the step before, so nothing moves forward without you.
 
 | Step | You run | Claude does | You get |
 | --- | --- | --- | --- |
@@ -47,11 +47,15 @@ Along the way:
 
 Everything is plain Markdown in your repository, driven by one bash script. There's no build step and no service.
 
+### Small changes
+
+A small fix takes three commands instead of four. `/jsdd:specify <what is wrong>` proposes a *fix*: a short spec with one to three tasks and no plan. `/jsdd:implement <ID>` is your one approval, and `/jsdd:verify <ID>` closes it on its checks and your whole test suite, with a reviewer only when the fix changes what a requirement says. If it turns out to be bigger, it becomes a feature and keeps its ID. See [Fixes](starters/specs/README.md#fixes).
+
 ## Is this for me?
 
 JoDi-SDD earns its keep on work that takes more than one session: a feature with several moving parts, a change to code nobody fully remembers, a question that needs research before anyone can decide, or a project where several Claude sessions work at once. The spec is what lets a new session, or a reviewer that never saw the conversation, pick up the work and judge it.
 
-It is not yet a good fit for a one-line fix. Today every feature goes through all four steps, and the ceremony is real. A lighter track for small changes is [on the roadmap](ROADMAP.md#2-a-lighter-track-for-small-changes); until then, do small fixes outside the kit and commit them as `[meta] …`.
+Small changes fit too, on the [light track](#small-changes): one short spec, one approval, the same checks. Work that changes no product behavior, like a release or a CI tweak, needs no spec: commit it as `[meta] …`.
 
 It only works in Claude Code. If you use other coding agents, or want a large ecosystem of extensions, [Spec Kit](https://github.com/github/spec-kit) is the better fit. [docs/comparison.md](docs/comparison.md) says what each does differently.
 
@@ -101,10 +105,10 @@ Then follow [Your first feature](docs/first-feature.md) on a new project, or [Ex
 | --- | --- |
 | `/jsdd:init [notes]` | Sets up the project, then interviews you to fill in its starter files |
 | `/jsdd:status [ID]` | Shows the board, what to do next, and requirement coverage |
-| `/jsdd:specify <idea, PLAN item, ID, or #n>` | Creates or refines a feature spec; with ticketing on, drafts one from a GitHub issue |
+| `/jsdd:specify <idea, PLAN item, ID, or #n>` | Creates or refines a feature or fix spec; with ticketing on, drafts one from a GitHub issue |
 | `/jsdd:spike <topic or ID> [notes]` | Runs a spike: research first, then questions for you |
 | `/jsdd:plan <ID>` | Approves the spec, then writes the plan and tasks; after a verification with gaps, plans the fixes as an amendment |
-| `/jsdd:implement <ID> [task]` | Works through the tasks, in one session or [each in a fresh context](starters/specs/README.md#fresh-contexts-for-tasks) |
+| `/jsdd:implement <ID> [task]` | Works through the tasks, in one session or [each in a fresh context](starters/specs/README.md#fresh-contexts-for-tasks). On a fix, it also approves the spec and turns the gaps of a verification into tasks |
 | `/jsdd:baseline <area or ID>` | Records how an area of existing code works today, checked by its existing tests |
 | `/jsdd:verify <ID>` | Checks the acceptance criteria (or a spike's answers) and the code against the spec, then closes it, or reports gaps for your approval |
 | `/jsdd:auto <ID>` | In autopilot or autonomous mode: runs a spec through plan, implement, and verify to a pull request without asking you anything; parks what only you can decide |
@@ -133,9 +137,9 @@ The four `docs/` entries go in the folder you pick when `/jsdd:init` asks: `docs
 
 **The board didn't print and commits aren't checked.** Hooks load at session start. Start a new session after `/jsdd:init` or after installing the plugin.
 
-**My commit was blocked.** A commit message must start with the spec it belongs to, `[003] T3 …` for a task or `[003] …` for the spec, or `[meta] …` for anything that isn't spec work. Work outside the kit, such as a quick fix, is committed as `[meta]`.
+**My commit was blocked.** A commit message must start with the spec it belongs to, `[003] T3 …` for a task or `[003] …` for the spec, or `[meta] …` for anything that isn't spec work. A quick fix to the product gets a [short spec of its own](#small-changes); a release, CI, or docs-only change is `[meta]`.
 
-**Verify found gaps. What now?** Read `verify-report.md` in the spec folder: one numbered gap (G1, G2, …) with a proposed fix each. Approve, and `/jsdd:plan <ID>` plans the fixes as an amendment, which `/jsdd:implement` then builds. Decline, and the spec is blocked; `/jsdd:plan <ID>` later is your approval to fix them after all. A gap that survives two rounds gets only two options: change the spec, or drop the gap.
+**Verify found gaps. What now?** Read `verify-report.md` in the spec folder: one numbered gap (G1, G2, …) with a proposed fix each. Approve, and `/jsdd:plan <ID>` plans the fixes as an amendment, which `/jsdd:implement` then builds. (For a fix spec, which has no plan, `/jsdd:implement <ID>` does both.) Decline, and the spec is blocked; `/jsdd:plan <ID>` later is your approval to fix them after all. A gap that survives two rounds gets only two options: change the spec, or drop the gap. On a fix, `/jsdd:implement <ID>` also resumes a declined verification, and a gap that comes back after its repair has a third option: make it a feature.
 
 **Where does my data live, and how do I remove the kit?** Everything is Markdown in your repository: `specs/`, the docs folder (`docs/`, or `docs_dir` in `specs/jsdd.yml`), `PLAN.md`, and `BACKLOG.md`. Claims are kept in `.git/sdd-claims` (or `specs/.claims` outside git). Remote claims are refs under `refs/sdd-claims/` on the remote, cached in `.git/sdd-claims-remote`. Uninstall with the scope you installed with (the default is `user`), then delete those files if you no longer want them:
 

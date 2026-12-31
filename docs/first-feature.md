@@ -71,6 +71,6 @@ A feature spec moves through these statuses. The animation walks the happy path 
 - **Declined:** only the report is kept and the spec is `blocked`. Running `/jsdd:plan 001` later is your approval to fix the gaps after all; otherwise, drop the spec.
 - **Two rounds:** a gap on the same criterion that survives two rounds of fixes means the spec or its check is likely wrong, so verify offers only a spec change or dropping the gap, not a third fix.
 
-Spikes and baselines skip the plan: they go `draft → in-progress → done`. The full status table is in [specs/README.md](../starters/specs/README.md#lifecycle).
+Spikes and baselines skip the plan: they go `draft → in-progress → done`. A fix skips the plan too: it is the [light track](../starters/specs/README.md#fixes) for a small change, with one approval. The full status table is in [specs/README.md](../starters/specs/README.md#lifecycle).
 
 The terms are in the [glossary](../GLOSSARY.md).

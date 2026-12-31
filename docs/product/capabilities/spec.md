@@ -2,13 +2,13 @@
 
 > How this area of the product works now. `docs/product/requirements.md` lists its rows in one line each; this document holds the detail. `/jsdd:verify` keeps it current: when a spec or baseline closes, its Capability changes are merged here. Edit it only through a spec.
 
-## FR-SPEC-01 · `jsdd new <type> <title>` with type feature, spike, or baseline creates `specs/NNN-slug/spec.md` from that type's template with status `draft` and prints its path; any other type is refused.
+## FR-SPEC-01 · `jsdd new <type> <title>` with type feature, fix, spike, or baseline creates `specs/NNN-slug/spec.md` from that type's template with status `draft` and prints its path; any other type is refused.
 
-Last changed: 001 (2026-12-03)
+Last changed: 015 (2026-12-28)
 
-- When `jsdd new <type> <title>` runs with type feature, spike, or baseline, the system shall create `specs/NNN-slug/spec.md` from that type's template with status `draft` and print its path; for any other type it shall refuse. (`bin/jsdd cmd_new`)
+- When `jsdd new <type> <title>` runs with type feature, fix, spike, or baseline, the system shall create `specs/NNN-slug/spec.md` from that type's template with status `draft` and print its path; for any other type it shall refuse and name the four types. (`bin/jsdd SPEC_TYPES, cmd_new`)
 
-**Proven by:** AC-1: `bash tests/scenarios/run.sh 02 03`
+**Proven by:** AC-1: `bash tests/scenarios/run.sh 02 03`; AC-1 (spec 015): `bash tests/scenarios/run.sh 23 19`
 
 ## FR-SPEC-02 · A new spec gets the next free ID, reserved first, so IDs never collide across worktrees, nor across clones when claims are remote.
 
@@ -59,13 +59,13 @@ Last changed: 001 (2026-12-03)
 
 **Proven by:** AC-7: `bash tests/scenarios/run.sh 02 10`
 
-## FR-SPEC-08 · After `jsdd freeze`, `done` refuses a task whose check differs from `checks.lock`; `freeze --accept Tn` needs a Deviation in plan.md naming the task.
+## FR-SPEC-08 · After `jsdd freeze`, `done` refuses a task whose check differs from `checks.lock`; `freeze --accept Tn` needs a Deviation naming the task, in plan.md or, for a fix, in its tasks.md.
 
-Last changed: 001 (2026-12-03)
+Last changed: 015 (2026-12-28)
 
-- While a spec's checks are frozen, the system shall refuse `done` on a task whose check differs from `checks.lock`, and `freeze --accept Tn` shall need a Deviation in plan.md naming the task. (`bin/jsdd cmd_freeze, cmd_done`)
+- While a spec's checks are frozen, the system shall refuse `done` on a task whose check differs from `checks.lock`, and `freeze --accept Tn` shall need a Deviation naming the task, in plan.md or, for a fix, in its tasks.md. (`bin/jsdd deviations_file, cmd_freeze, cmd_done`)
 
-**Proven by:** AC-8: `bash tests/scenarios/run.sh 06 10`
+**Proven by:** AC-8: `bash tests/scenarios/run.sh 06 10`; AC-8 (spec 015): `bash tests/scenarios/run.sh 23`
 
 ## FR-SPEC-09 · `jsdd done <ID> AC-n` ticks a baseline's acceptance criterion in spec.md only when its check passes, with the claim on the spec.
 
@@ -93,12 +93,13 @@ Last changed: 001 (2026-12-03)
 
 ## FR-SPEC-12 · `jsdd next` lists ready specs (in-progress, planned, approved, draft) with the command to run; a spec whose `depends_on` are not all done is listed as waiting, a parked spec is listed under "Waiting for you", and a blocked spec as blocked; a spec that fails `jsdd validate` and is not done or dropped is listed once, as invalid, with `jsdd validate <ID>` as the command to run, and in no other list (since 011).
 
-Last changed: 011 (2026-12-20)
+Last changed: 015 (2026-12-28)
 
 - When `jsdd next` runs, the system shall list ready specs in the order in-progress, planned, approved, draft, each with the command to run, list a spec with unfinished `depends_on` as waiting, list a parked spec under "Waiting for you" instead of as ready, and list a blocked spec as blocked. (`bin/jsdd next_rows`)
 - While a spec is invalid and its status is not `done` or `dropped`, `jsdd next` shall not list it as ready, waiting, parked, or blocked; it shall list it once, as invalid, with `jsdd validate <ID>` as the command to run, whatever its status, a status the kit does not know included; and `next --json` shall list it the same way, as an added list, with no skill to run.
+- For a fix, `jsdd next` shall name the implement skill while it is `draft` with no open markers, is `in-progress` with tasks left, or has repairs approved at a verification; the specify skill while it is `draft` with open markers; and the verify skill once every task is ticked; never the plan skill. Exception: a `draft` fix with a spec change approved at a verification is given the specify skill, then the implement skill, also once that change is made. (`bin/jsdd next_rows`)
 
-**Proven by:** AC-12: `bash tests/scenarios/run.sh 02 04 03`; AC-15 (spec 011): `bash tests/scenarios/run.sh 19 16 02 04 14`
+**Proven by:** AC-12: `bash tests/scenarios/run.sh 02 04 03`; AC-15 (spec 011): `bash tests/scenarios/run.sh 19 16 02 04 14`; AC-9 (spec 015): `bash tests/scenarios/run.sh 23`
 
 ## FR-SPEC-13 · After a verification, `jsdd next` follows the report's Decision, and an amendment's new task takes away "ready to verify".
 
@@ -116,13 +117,13 @@ Last changed: 001 (2026-12-03)
 
 **Proven by:** AC-14: `bash tests/scenarios/run.sh 02 12`
 
-## FR-SPEC-15 · `jsdd suite <ID>` runs the full test command and records the result; a feature is not ready for review without a clean, committed pass on unchanged code.
+## FR-SPEC-15 · `jsdd suite <ID>` runs the full test command and records the result; a feature or a fix is not ready for review without a clean, committed pass on unchanged code.
 
-Last changed: 001 (2026-12-03)
+Last changed: 015 (2026-12-28)
 
-- When `jsdd suite <ID>` runs, the system shall run the full test command and record the result, and a feature shall not be ready for review without a clean, committed pass on unchanged code. (`bin/jsdd cmd_suite, suite_state, pr_ready`)
+- When `jsdd suite <ID>` runs, the system shall run the full test command and record the result, and a feature or a fix shall not be ready for review without a clean, committed pass on unchanged code: without one it does not close, and `jsdd pr <ID> --ready` exits non-zero with the reason. (`bin/jsdd cmd_suite, suite_state, needs_suite, pr_ready`)
 
-**Proven by:** AC-15: `bash tests/scenarios/run.sh 11`
+**Proven by:** AC-15: `bash tests/scenarios/run.sh 11`; AC-12 (spec 015): `bash tests/scenarios/run.sh 23`
 
 ## FR-SPEC-16 · `jsdd status --json` and `jsdd next --json` print the board and next as `jsdd.status/1` and `jsdd.next/1` documents, each spec entry with the issues it lists, whether its frontmatter is valid (status, since 011), the invalid specs as a list of their own (next, since 011), its claim and task claims as structured data, and, where next names a skill, an action with the skill and spec; status also carries the coverage summary.
 
@@ -153,6 +154,51 @@ Last changed: 001 (2026-12-03)
 - When `/jsdd:verify` runs on a feature, it shall run the `sdd-reviewer` in a fresh context beside its own checks, fill the Evidence table, run `jsdd suite`, and write `verify-report.md` with an outcome and a decision. (`skills/verify/SKILL.md, agents/sdd-reviewer.md`)
 
 **Proven by:** AC-18: manual check, recorded in spec 001 Evidence
+
+## FR-SPEC-20 · `jsdd new fix <title>` creates a short spec for a small change, with a `tasks.md` but no `plan.md`, approved once, and turned into a feature under the same ID when it outgrows the track (type name per ND-01).
+
+Last changed: 015 (2026-12-28)
+
+- `jsdd new fix <title>` shall create a `draft` spec of type `fix`, in the same ID sequence as every other type, from a short template: Problem, Requirements, Acceptance criteria, Capability changes, and Changelog. Its tasks and their Deviations and evidence are in `tasks.md`; it has no `plan.md`, and no command or skill asks for one. (`bin/jsdd cmd_new, cmd_context; templates/fix.md, templates/fix-tasks.md`)
+- When the specify skill proposes a fix, it shall write the spec and its tasks in one go, each task with exactly one check. (`skills/specify/SKILL.md`)
+- The specify skill shall propose a fix when the work corrects or adjusts one behavior, needs no choice between real alternatives and no new dependency, and fits in at most three tasks, and a feature otherwise. It shall say which and why, and the person's choice wins. (`skills/specify/SKILL.md`)
+- If a fix under way breaks one of those limits, then the implement skill shall stop, say which, and ask whether to make it a feature, and go on as a fix only when the person says so. Repairs from a verification do not count towards the three tasks. (`skills/implement/SKILL.md`)
+- When a fix becomes a feature, it shall keep its ID, its text, and its ticked tasks, go back to `draft` with a changelog line that says why, and continue with the specify and plan skills like any feature. (`skills/{implement,verify,specify,plan}/SKILL.md`)
+
+**Proven by:** AC-1, AC-2, AC-3, AC-10, AC-11 (spec 015): `bash tests/scenarios/run.sh 23`, and the live runs recorded in spec 015 Evidence
+
+## FR-SPEC-21 · Each task of a fix spec carries a check, and `jsdd done` ticks it only when that check passes.
+
+Last changed: 015 (2026-12-28)
+
+- When the person runs the implement skill on a `draft` fix, that shall be their approval of its spec and tasks together: the skill shall record it in the changelog and set the status to `in-progress`. Verifying the fix is a step the person starts. (`skills/implement/SKILL.md`)
+- If a fix has an open clarification marker, no task, or a task with no check, then the implement skill shall name what is missing and start nothing. (`skills/implement/SKILL.md`)
+- Claiming a fix's tasks and ticking them shall work as for a feature: `jsdd done` ticks a task only when the session holds its claim and its check passes. (`bin/jsdd cmd_claim, cmd_done`)
+- When the plan skill is run on a fix, it shall stop, say that a fix has no plan, and name the implement skill. (`skills/plan/SKILL.md`)
+- A helper given a fix's task (FR-SPEC-24) shall get no `plan.md`, and the Deviations from `tasks.md`. (`skills/implement/SKILL.md, skills/implement/references/sdd-implementer.md`)
+
+**Proven by:** AC-4, AC-5, AC-6, AC-7 (spec 015): `bash tests/scenarios/run.sh 23`, and the live runs recorded in spec 015 Evidence
+
+## FR-SPEC-22 · `/jsdd:verify` on a fix spec runs its checks and the full suite, with a reviewer only when the fix changes a requirement row's behavior (ND-02).
+
+Last changed: 015 (2026-12-28)
+
+- When the verify skill runs on a fix, it shall check every acceptance criterion and record the evidence, and run the full suite (FR-SPEC-15). (`skills/verify/SKILL.md`)
+- While a fix changes no requirement row's behavior (its Capability changes table is empty), the verify skill shall close it without a reviewer. While it does change one, the skill shall start the reviewer in a fresh context, on the acceptance criteria and the changed code only. (`skills/verify/SKILL.md, skills/verify/references/sdd-reviewer.md`)
+- If verification of a fix finds a gap, then the skill shall report it and ask the person, as for a feature. An approved repair shall become a new task of the same fix, written and built with the implement skill, with no plan amendment. (`skills/verify/SKILL.md, skills/implement/SKILL.md`)
+- If a repair for the same problem was built in any earlier round and the problem comes back, then the skill shall offer to change the spec, make the fix a feature, or drop the gap, and not another repair. A repair built before the spec changed that AC or R does not count. (`skills/verify/SKILL.md`)
+
+**Proven by:** AC-12, AC-13, AC-14 (spec 015): `bash tests/scenarios/run.sh 23`, and the live runs recorded in spec 015 Evidence
+
+## FR-SPEC-23 · A fix spec cites requirements, and counts in `jsdd coverage` and on the board like any other spec.
+
+Last changed: 015 (2026-12-28)
+
+- A fix shall cite at least one requirement row and tag its requirements with the rows, by the same rules as a feature. When no row describes the behavior, the specify skill shall add one. (`skills/specify/SKILL.md`)
+- A fix shall count in `jsdd coverage`, appear on the board with its type, status, and progress, merge its capability changes when it closes, and close the issues it lists through its pull request, all as a feature does. (`bin/jsdd coverage_rows, cmd_pr; skills/verify/SKILL.md`)
+- The README, the workflow guide, and the glossary shall describe the light track and say when to use a fix, a feature, or a `[meta]` commit. (`README.md, starters/specs/README.md, GLOSSARY.md`)
+
+**Proven by:** AC-15, AC-16, AC-17 (spec 015): `bash tests/scenarios/run.sh 23`, and the live runs recorded in spec 015 Evidence
 
 ## FR-SPEC-24 · When fresh contexts apply (FR-SPEC-38), `/jsdd:implement` hands each task to a fresh context of its own, given the task, which refers to the parts of the plan and spec it needs, so the helper opens those itself (unit per ND-03, wording per DEC-19).
 
@@ -348,3 +394,11 @@ Last changed: 013 (2026-12-22)
 | 2026-12-22 | 013 | FR-SPEC-25 | adds |
 | 2026-12-22 | 013 | FR-SPEC-38 | adds |
 | 2026-12-22 | 013 | FR-SPEC-39 | adds |
+| 2026-12-28 | 015 | FR-SPEC-01 | modifies |
+| 2026-12-28 | 015 | FR-SPEC-08 | modifies |
+| 2026-12-28 | 015 | FR-SPEC-12 | modifies |
+| 2026-12-28 | 015 | FR-SPEC-15 | modifies |
+| 2026-12-28 | 015 | FR-SPEC-20 | adds |
+| 2026-12-28 | 015 | FR-SPEC-21 | adds |
+| 2026-12-28 | 015 | FR-SPEC-22 | adds |
+| 2026-12-28 | 015 | FR-SPEC-23 | adds |

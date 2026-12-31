@@ -1,6 +1,6 @@
 # Specs: how work gets done here
 
-A lightweight spec-driven development (SDD) kit. Every piece of work, spike, feature, or baseline, starts as a spec in this folder, moves through a few reviewed steps, and is tracked here until it is done. The kit is a Claude Code plugin (`jsdd`): plain Markdown, one shell script, nine skills, five subagents, and eight hooks. The terms used here are defined in the plugin's [glossary](https://github.com/JoDi-SDD/JoDi-SDD/blob/main/GLOSSARY.md).
+A lightweight spec-driven development (SDD) kit. Every piece of work, spike, feature, fix, or baseline, starts as a spec in this folder, moves through a few reviewed steps, and is tracked here until it is done. The kit is a Claude Code plugin (`jsdd`): plain Markdown, one shell script, nine skills, five subagents, and eight hooks. The terms used here are defined in the plugin's [glossary](https://github.com/JoDi-SDD/JoDi-SDD/blob/main/GLOSSARY.md).
 
 ## Where things live
 
@@ -44,7 +44,7 @@ flowchart LR
 
 ## Lifecycle
 
-Features, spikes, and baselines take different routes. A feature is specified, planned, and built. A spike is an interview: an agent prepares the questions, you answer and add information over as many sessions as it takes, and it ends with agreed decisions. A baseline records what existing code already does, and is closed by running its existing tests.
+Features, fixes, spikes, and baselines take different routes. A feature is specified, planned, and built. A fix is a small change that skips the plan. A spike is an interview: an agent prepares the questions, you answer and add information over as many sessions as it takes, and it ends with agreed decisions. A baseline records what existing code already does, and is closed by running its existing tests.
 
 ### Features
 
@@ -65,18 +65,47 @@ flowchart LR
 | Status | Meaning | Set by |
 | --- | --- | --- |
 | `draft` | Spec written, may still have open questions. Also: a spec change you approved after verification, waiting for `/jsdd:specify` | `/jsdd:specify`; `/jsdd:verify` |
-| `approved` | Spec reviewed; no open questions. Also: verification gaps you approved, waiting to be planned | `/jsdd:plan` (running it is the approval); `/jsdd:verify` |
+| `approved` | Spec reviewed; no open questions. Also: verification gaps you approved, waiting to be planned (for a fix, to become tasks) | `/jsdd:plan` (running it is the approval); `/jsdd:verify` |
 | `planned` | Plan and tasks written, or an amendment's follow-up tasks | `/jsdd:plan` |
-| `in-progress` | Tasks being done. Once every task is ticked, the board shows `ready to verify` in its Progress column and `jsdd done` names `/jsdd:verify` as the next step; this is not a status of its own, since it comes from the ticks | `/jsdd:implement` (running it is the approval of the plan) |
+| `in-progress` | Tasks being done. Once every task is ticked, the board shows `ready to verify` in its Progress column and `jsdd done` names `/jsdd:verify` as the next step; this is not a status of its own, since it comes from the ticks | `/jsdd:implement` (running it is the approval of the plan, or of a fix's spec and tasks) |
 | `done` | Every acceptance criterion verified with evidence, and the code matches every requirement | `/jsdd:verify` |
-| `blocked` | Cannot continue; the reason is in the spec's changelog. After a declined verification, `verify-report.md` holds the gaps and `/jsdd:plan` resumes it | anyone; `/jsdd:verify` when you decline its fixes |
+| `blocked` | Cannot continue; the reason is in the spec's changelog. After a declined verification, `verify-report.md` holds the gaps and `/jsdd:plan` (for a fix, `/jsdd:implement`) resumes it | anyone; `/jsdd:verify` when you decline its fixes |
 | `dropped` | Will not be done; the reason is in the spec's changelog | anyone |
 
 Each step stops for human review before the next one starts. The human gates are simply running the next command.
 
+### Fixes
+
+A fix is the light track, for a small change: a bug, a wrong message, one behavior adjusted. It has a short spec and a task list and no plan, and you approve it once. It is held to the same proof as a feature: each task is ticked only when its check passes, and the spec closes only when every criterion and the project's whole test suite pass.
+
+```mermaid
+flowchart LR
+  start(["/jsdd:specify"]) --> draft
+  draft -->|"/jsdd:implement<br/>(approves spec and tasks)"| inprogress[in-progress]
+  inprogress -->|"/jsdd:verify<br/>(converged)"| done
+  inprogress -.->|"/jsdd:verify<br/>(gaps, you approve)"| approved
+  approved -.->|"/jsdd:implement<br/>(repairs)"| inprogress
+```
+
+Fixes go `draft → in-progress → done`.
+
+| Use | When |
+| --- | --- |
+| A fix | It corrects or adjusts one behavior, needs no choice between real alternatives and no new dependency, and fits in at most three tasks |
+| A feature | Anything larger, or anything that needs a design |
+| A `[meta]` commit | It changes no product behavior: a release, CI, a docs-only edit |
+
+1. `/jsdd:specify <what is wrong>` proposes a fix or a feature and says why; you decide. For a fix it writes `spec.md` and `tasks.md` together. Like a feature, a fix cites the requirement rows it belongs to, so it counts in `jsdd coverage`.
+2. `/jsdd:implement <ID>` is your approval of both, and works through the tasks. Deviations are recorded in `tasks.md`.
+3. `/jsdd:verify <ID>` checks every criterion and runs the whole suite. The `sdd-reviewer` joins only when the fix changes what a requirement row does, that is, when its Capability changes table has a line.
+
+When verification finds gaps, the repairs you approve become tasks of the same fix, which `/jsdd:implement` writes and builds; it also resumes a fix you had declined to repair. A gap that comes back after its repair was built gets no second repair: change the spec, make it a feature, or drop the gap. When the work turns out to break a limit in the table, `/jsdd:implement` stops and asks. If you make it a feature, it keeps its ID, text, and finished tasks, and goes back to `draft` for `/jsdd:specify` and `/jsdd:plan`.
+
+Unattended runs do not take fixes yet: autopilot and autonomous mode skip them, and say so.
+
 ### The test command
 
-Task checks are narrow on purpose: the tests that prove one task's acceptance criteria. So a change can pass every check and still break a test no task named, say an existing test that pins the full list of an endpoint's parameters. `/jsdd:verify` closes that gap by running the project's whole suite, the command CI runs, with `jsdd suite <ID>`, and a failing test is a gap like any other. The result is recorded in `suite-result.txt` in the spec folder, with the commit it ran on; a feature closes only on a pass for its code as it is now (`jsdd suite <ID> --check`), and changing the code afterwards makes the pass stale. The kit's own documents (`specs/`, `docs/product/requirements.md`, `docs/product/decisions.md`, `docs/product/capabilities/`, `PLAN.md`, `BACKLOG.md`) can change without that.
+Task checks are narrow on purpose: the tests that prove one task's acceptance criteria. So a change can pass every check and still break a test no task named, say an existing test that pins the full list of an endpoint's parameters. `/jsdd:verify` closes that gap by running the project's whole suite, the command CI runs, with `jsdd suite <ID>`, and a failing test is a gap like any other. The result is recorded in `suite-result.txt` in the spec folder, with the commit it ran on; a feature or a fix closes only on a pass for its code as it is now (`jsdd suite <ID> --check`), and changing the code afterwards makes the pass stale. The kit's own documents (`specs/`, `docs/product/requirements.md`, `docs/product/decisions.md`, `docs/product/capabilities/`, `PLAN.md`, `BACKLOG.md`) can change without that.
 
 The command is the first one in backticks on the `Test command:` line of `specs/constitution.md`'s Project specifics, which `/jsdd:init` asks you for. To set it where scripts can read it, add `test_command` to `specs/jsdd.yml`, which wins over the constitution:
 
@@ -329,21 +358,21 @@ Checked with Claude Code 2.1.358 in the desktop app (20.3155.1), and 2.1.332 and
 
 ## Artifacts
 
-| File | Feature | Spike | Baseline | Content |
-| --- | --- | --- | --- | --- |
-| `spec.md` | yes | yes (spike template) | yes (baseline template) | What and why: scenarios, EARS requirements, acceptance criteria. For a spike: inbox, goal questions, briefing, questions for you, log, findings, decisions. For a baseline: area, current behavior, acceptance criteria with their checks, findings, evidence |
-| `plan.md` | yes | no | no | How: design, decisions, constitution check, test strategy, deviations |
-| `tasks.md` | yes | no | no | Ordered, small, checkable tasks, plus verification evidence |
-| `prototype/` | no | yes | no | Throwaway code for a spike, never shipped |
-| `checks.lock` | autopilot, autonomous | no | no | Each task's check, frozen when the plan was approved (`jsdd freeze`) |
-| `run-report.md` | autopilot, autonomous | autonomous | autonomous | What a run did, every decision and product decision it made without a person, and what parked |
+| File | Feature | Fix | Spike | Baseline | Content |
+| --- | --- | --- | --- | --- | --- |
+| `spec.md` | yes | yes (fix template) | yes (spike template) | yes (baseline template) | What and why: scenarios, EARS requirements, acceptance criteria. For a spike: inbox, goal questions, briefing, questions for you, log, findings, decisions. For a baseline: area, current behavior, acceptance criteria with their checks, findings, evidence |
+| `plan.md` | yes | no | no | no | How: design, decisions, constitution check, test strategy, deviations |
+| `tasks.md` | yes | yes | no | no | Ordered, small, checkable tasks, plus verification evidence. For a fix, its deviations too |
+| `prototype/` | no | no | yes | no | Throwaway code for a spike, never shipped |
+| `checks.lock` | autopilot, autonomous | no | no | no | Each task's check, frozen when the plan was approved (`jsdd freeze`) |
+| `run-report.md` | autopilot, autonomous | no | autonomous | autonomous | What a run did, every decision and product decision it made without a person, and what parked |
 
 Templates are in the plugin's `templates/` folder. Frontmatter in `spec.md` is what the tooling reads:
 
 ```yaml
 id: 003                # matches the folder number
 title: "User invites"
-type: feature          # feature | spike | baseline
+type: feature          # feature | fix | spike | baseline
 status: draft          # see Lifecycle
 phase: 1               # PLAN.md phase
 depends_on: [001, 002] # specs that must be done first
@@ -357,7 +386,7 @@ updated: 2026-10-07
 | --- | --- | --- |
 | `id` | mandatory | the three digits the folder name starts with |
 | `title` | mandatory | any text |
-| `type` | mandatory | `feature`, `spike`, or `baseline` |
+| `type` | mandatory | `feature`, `fix`, `spike`, or `baseline` |
 | `status` | mandatory | `draft`, `approved`, `planned`, `in-progress`, `done`, `blocked`, or `dropped` |
 | `updated` | mandatory | a calendar date, `YYYY-MM-DD` |
 | `phase` | optional | a whole number |
@@ -394,9 +423,9 @@ In Claude Code:
 | Command | Does |
 | --- | --- |
 | `/jsdd:spike <ID, PLAN spike number, or topic> [notes]` | Runs a spike as an interview; with notes, records them first |
-| `/jsdd:specify <idea, PLAN item, spec ID, or #n>` | Creates a feature spec (or refines an existing one) and asks the questions that block it; with ticketing on, drafts one from a GitHub issue |
-| `/jsdd:plan <ID>` | Approves the spec, then writes `plan.md` and `tasks.md` |
-| `/jsdd:implement <ID> [task]` | Works through the tasks in order, ticking each when its check passes; can hand each one to a [fresh context](#fresh-contexts-for-tasks) |
+| `/jsdd:specify <idea, PLAN item, spec ID, or #n>` | Creates a feature spec, or a [fix](#fixes) with its tasks (or refines an existing one) and asks the questions that block it; with ticketing on, drafts one from a GitHub issue |
+| `/jsdd:plan <ID>` | Approves the spec, then writes `plan.md` and `tasks.md` (features only) |
+| `/jsdd:implement <ID> [task]` | Approves the plan, or a fix with its tasks, then works through the tasks in order, ticking each when its check passes; can hand each one to a [fresh context](#fresh-contexts-for-tasks) |
 | `/jsdd:baseline <area or ID> [what is about to change]` | Records how an area of existing code works today: rows in `docs/product/requirements.md` and a baseline spec checked by the existing tests |
 | `/jsdd:verify <ID>` | Checks every acceptance criterion (or a spike's answers), records evidence, closes the spec, updates PLAN and BACKLOG |
 | `/jsdd:auto <ID>` | In autopilot or autonomous mode: plans, implements, and verifies a spec, then opens a pull request, without asking anything; parks what only a person can decide |
@@ -408,7 +437,7 @@ In Claude Code:
 From a shell. In Claude Code the plugin puts `jsdd` on the Bash tool's PATH; in your own terminal, use its path in the plugin's `bin/` folder:
 
 ```sh
-jsdd new feature "User invites"      # or: new spike "...", new baseline "..."
+jsdd new feature "User invites"      # or: new fix "...", new spike "...", new baseline "..."
 jsdd status                          # board + next up
 jsdd status --write                  # also regenerates specs/STATUS.md
 jsdd next                            # only what can be worked on now
@@ -451,7 +480,7 @@ Progress is computed from the files: checkboxes in `tasks.md` (for a spike, the 
 - **Small tasks.** Half a day at most, each leaving the build green, test first where it fits.
 - **Checks that run.** Each task's check is a command in backticks, and `jsdd done` ticks the task only when that command exits 0. A check no command can prove is written `check: manual: …`, and `jsdd done --manual "<who checked what>"` records the note on the task. A check that needs more than one short command goes in a script the check runs.
 - **Tasks as blocks.** A task is a head line (`- [ ] **T3** <title> → AC-1`) with indented sub-bullets for its files, its one check, and notes. A short task can still be one line. Blocks keep long tasks readable, and ticks on neighboring tasks in two worktrees merge without a conflict.
-- **Fresh-eyes review.** `/jsdd:plan` and `/jsdd:verify` ask the `sdd-reviewer` agent, which never saw the session that wrote the work, for a second opinion on the plan and on each acceptance criterion.
+- **Fresh-eyes review.** `/jsdd:plan` and `/jsdd:verify` ask the `sdd-reviewer` agent, which never saw the session that wrote the work, for a second opinion on the plan and on each acceptance criterion. A fix gets one only when it changes what a requirement row does.
 - **Living documents.** When reality disagrees with the spec or plan, the document changes first and the change is logged (spec changelog, plan Deviations).
 - **Decisions on record.** Every real choice gets a row with alternatives and rationale. A choice that settles an open decision moves its row in `docs/product/decisions.md` from Still open to Decided, and ticks the BACKLOG item.
 - **Constitution check.** Every plan states how it respects the articles it touches.

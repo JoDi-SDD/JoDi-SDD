@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **A light track for small changes.** A one-line fix had to go through the same four steps as a feature, so people made it outside the kit. A `fix` spec is short, has no plan, and is approved once. It still closes only when its checks and the project's whole test suite pass.
+  - `/jsdd:specify` proposes a fix or a feature and says why; you decide. For a fix it writes the spec and its tasks (at most three) in one go. `jsdd new fix "<title>"` creates one by hand.
+  - `/jsdd:implement` on a draft fix is your approval of both. It also turns the gaps a verification found into tasks, since a fix has no plan to amend.
+  - `/jsdd:verify` starts the `sdd-reviewer` only when the fix changes what a requirement row does.
+  - A fix that outgrows the track becomes a feature and keeps its ID, text, and finished tasks.
+  - Unattended runs do not take fixes yet: the queue skips them and says so.
+  - The JSON documents that carry a spec's `type` can now say `fix`. Nothing else in them changes.
+
+### Upgrading
+
+- Before you commit the first fix spec, upgrade everyone on the project, every runner, and every tool that pins the kit: an older kit reports `type: fix` as invalid and refuses the spec. A project without fixes has nothing to do.
+
 ## 0.13.5 (2026-12-28)
 
 - **Sessions are named after their spec.** With several sessions open, the list did not say which spec each one was on. In Claude Code, a session now gets its spec's ID and title as its name, such as "003 Invite flow", when you send a prompt.

@@ -115,7 +115,7 @@ On failure, `ok` is false, `exit` is the exit code, `errors` is `[{ "code": "<ex
 | `parked` | parked at a gate |
 | `invalid_spec` | its frontmatter has a problem (`jsdd validate <ID>` lists them) |
 | `spec_change_waiting` | a spec change from verify waits for a person |
-| `type_out_of_scope` | its type isn't in the charter's `types`; in autopilot, anything but a feature |
+| `type_out_of_scope` | its type isn't in the charter's `types`; in autopilot, anything but a feature; a fix in every mode |
 | `phase_out_of_scope` | its phase isn't in the charter's `phases` |
 | `waiting` | a `depends_on` spec isn't done |
 | `claimed` | another session claimed it |

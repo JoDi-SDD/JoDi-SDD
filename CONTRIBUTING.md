@@ -52,7 +52,7 @@ Tools and products built on the kit use it only at a pinned release, through `bi
 | `agents/` | The plugin's agents for those helpers: their own frontmatter, and a body copied from the prompt by `.github/scripts/sync-agents.sh` |
 | `hooks/` | Session-start board, `STATUS.md` regeneration, commit-message check, unreleased-claims warning, session names. Registered in `hooks/hooks.json` |
 | `bin/jsdd` | The CLI (bash 3.2 and awk; jq for JSON output and the headless runner; never Python: README, Requirements). It works on the git checkout of the current directory, or `$SDD_ROOT` |
-| `templates/` | `spec.md`, `spike.md`, `baseline.md`, `plan.md`, `tasks.md`, `verify-report.md`, `capability.md`, `run-report.md`, `loop-report.md` |
+| `templates/` | `spec.md`, `fix.md`, `fix-tasks.md`, `spike.md`, `baseline.md`, `plan.md`, `tasks.md`, `verify-report.md`, `capability.md`, `run-report.md`, `loop-report.md` |
 | `starters/` | What `jsdd init` copies into a project |
 | `.claude-plugin/` | `plugin.json`, and `marketplace.json` that makes this repository its own marketplace |
 

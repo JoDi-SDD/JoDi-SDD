@@ -33,13 +33,14 @@ The register of decisions. Settled choices get a `DEC-nn` row; open ones keep th
 | DEC-25 | Unit of work for a fresh context, and who owns its claims | One task per helper, one helper at a time. The coordinating session owns every claim and is the only one that claims, runs `jsdd done`, records deviations, and commits. The helper gets its task, which refers to the parts of the documents it needs | `bin/jsdd` cannot tell a helper from its coordinator (they share a session ID), so the split rests on the helper's instructions, and `jsdd done` still ticks only on a passing check (P1). Settles ND-03 (spec 013) | 2026-12-22 |
 | DEC-26 | Fresh contexts and the light model | Off by default: `implement.context` is `session` unless a project or a person sets it. The kit keeps no list of models: it prints the light model as written, and the skill checks it with the client before the first task | Nothing changes for a project that sets nothing, decided by the owner; a list in the kit would name a client's models (P3) and go stale (spec 013) | 2026-12-22 |
 | DEC-27 | Session names | On by default; `session_names: off` in `specs/jsdd.yml`, `git config jsdd.sessionNames`, or `$SDD_SESSION_NAMES` turns them off (DEC-06 order). `jsdd session-title` decides the session's spec and its title for any client; reading the prompt, and whether a session may still be named, stay in the channel | The rule has one implementation (P3), while a prompt's form and a session's title belong to the client; on by default and named once, decided by the owner (spec 014) | 2026-12-25 |
+| DEC-28 | Name of the light-track spec type | One type, `fix`; no `chore`. Work that touches no product behavior stays a `[meta]` commit | Settles ND-01 with its suggested default; a fix always cites a requirement row, which a chore would not have (spec 015) | 2026-12-28 |
+| DEC-29 | Review on a fix spec | Its checks and the full suite; the reviewer runs only when the fix has a Capability changes line, that is, when it changes what a requirement row does | Settles ND-02, decided by the owner; most rows are Must, so reviewing every fix that touches one would review nearly all of them (spec 015) | 2026-12-28 |
+| DEC-30 | Shape of a fix spec | A short `spec.md` and a `tasks.md`, no `plan.md`, approved once by starting the implement skill. Same IDs, statuses, and claims as a feature; Deviations live in `tasks.md`; one that outgrows the track changes type and keeps its ID. Unattended runs skip fixes for now | The owner chose `tasks.md` and one approval; commands that read tasks work unchanged (spec 015) | 2026-12-28 |
 
 ## Still open
 
 | ID | Decision | Options | Current leaning | Source |
 |---|---|---|---|---|
-| ND-01 | Name of the light-track spec type | `fix`; `chore`; both | `fix` only, adding `chore` if asked | ROADMAP idea 2 |
-| ND-02 | Review on a fix spec | No reviewer; a light reviewer pass; a reviewer only when the change touches a Must row | Checks plus the suite, with a reviewer when the diff touches a Must row | ROADMAP idea 2 |
 
 ## Assumed
 

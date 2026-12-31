@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.0 (2026-12-31)
+
 - **A light track for small changes.** A one-line fix had to go through the same four steps as a feature, so people made it outside the kit. A `fix` spec is short, has no plan, and is approved once. It still closes only when its checks and the project's whole test suite pass.
   - `/jsdd:specify` proposes a fix or a feature and says why; you decide. For a fix it writes the spec and its tasks (at most three) in one go. `jsdd new fix "<title>"` creates one by hand.
   - `/jsdd:implement` on a draft fix is your approval of both. It also turns the gaps a verification found into tasks, since a fix has no plan to amend.
